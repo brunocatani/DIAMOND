@@ -1,0 +1,59 @@
+cmake_minimum_required(VERSION 4.2)
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_BINARY_DIR)
+  message(FATAL_ERROR "Use an out-of-source build")
+endif()
+if(NOT DEFINED VCPKG_ROOT)
+  set(VCPKG_ROOT "$ENV{VCPKG_ROOT}")
+endif()
+set(CMAKE_TOOLCHAIN_FILE "${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" CACHE STRING "")
+set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "")
+project(DIAMOND VERSION 0.1.0 LANGUAGES CXX)
+get_filename_component(WORKSPACE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+set(COMMON_LIB_F4VR_PATH "${WORKSPACE_ROOT}/libraries_and_tools/CommonLibF4VR" CACHE PATH "CommonLibF4VR source")
+set(RPS_SDK_ROOT "${WORKSPACE_ROOT}/my_frameworks_and_sdks/RPS_SDK" CACHE PATH "Released SDK authority")
+set(ENABLE_FALLOUT_F4 OFF CACHE BOOL "" FORCE)
+set(ENABLE_FALLOUT_NG OFF CACHE BOOL "" FORCE)
+set(ENABLE_FALLOUT_VR ON CACHE BOOL "" FORCE)
+set(F4SE_SUPPORT_XBYAK OFF CACHE BOOL "" FORCE)
+add_subdirectory("${COMMON_LIB_F4VR_PATH}/CommonLibF4" "CommonLibF4" EXCLUDE_FROM_ALL)
+find_package(nlohmann_json CONFIG REQUIRED)
+find_package(spdlog CONFIG REQUIRED)
+
+add_library(DiamondProfile STATIC src/Profile.cpp src/Admission.cpp)
+target_compile_features(DiamondProfile PUBLIC cxx_std_23)
+target_include_directories(DiamondProfile PUBLIC src "${RPS_SDK_ROOT}/SDK/ROCK/include")
+target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json)
+
+add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/exports.def)
+target_compile_features(DIAMOND PRIVATE cxx_std_23)
+target_compile_definitions(DIAMOND PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+target_include_directories(DIAMOND PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
+target_link_libraries(DIAMOND PRIVATE DiamondProfile CommonLibF4::CommonLibF4 spdlog::spdlog shell32.lib)
+target_precompile_headers(DIAMOND PRIVATE src/PCH.h)
+target_compile_options(DIAMOND PRIVATE /W4 /permissive- /utf-8 /Zi /EHsc /external:anglebrackets /external:W0)
+target_link_options(DIAMOND PRIVATE /DEF:${CMAKE_CURRENT_SOURCE_DIR}/src/exports.def
+  "$<$<CONFIG:Release>:/DEBUG:FULL;/INCREMENTAL:NO;/OPT:REF;/OPT:ICF>")
+
+# This preset deploys the DLL/PDB only. It does not enable MO2 or install an
+# authoring profile or unfinished magazine assets.
+option(POST_BUILD_COPY_PLUGIN "Deploy DIAMOND DLL/PDB" OFF)
+set(COPY_PLUGIN_BASE_PATH "" CACHE PATH "DIAMOND mod directory")
+if(POST_BUILD_COPY_PLUGIN)
+  if(COPY_PLUGIN_BASE_PATH STREQUAL "")
+    message(FATAL_ERROR "Deployment requires COPY_PLUGIN_BASE_PATH")
+  endif()
+  add_custom_command(TARGET DIAMOND POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:DIAMOND>" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_PDB_FILE:DIAMOND>" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/"
+    COMMENT "Deploying DIAMOND to ${COPY_PLUGIN_BASE_PATH}")
+endif()
+
+add_executable(DiamondProfileCheck tools/ProfileCheck.cpp)
+target_link_libraries(DiamondProfileCheck PRIVATE DiamondProfile)
+enable_testing()
+add_executable(DiamondProfileTests tests/ProfileTests.cpp)
+target_link_libraries(DiamondProfileTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
+target_compile_options(DiamondProfileTests PRIVATE /UNDEBUG)
+add_test(NAME DiamondProfileTests COMMAND DiamondProfileTests)

@@ -1,0 +1,19 @@
+{
+  "version": 3,
+  "configurePresets": [{
+    "name": "fast",
+    "generator": "Visual Studio 17 2022",
+    "architecture": "x64",
+    "toolset": "v143",
+    "binaryDir": "${sourceDir}/build-fast",
+    "environment": { "TEMP": "${sourceDir}/build-fast", "TMP": "${sourceDir}/build-fast" },
+    "cacheVariables": { "POST_BUILD_COPY_PLUGIN": false }
+  }],
+  "buildPresets": [{
+    "name": "fast",
+    "configurePreset": "fast",
+    "configuration": "Release",
+    "targets": ["DIAMOND", "DiamondProfileCheck", "DiamondProfileTests"],
+    "nativeToolOptions": ["/m:1", "/p:CL_MPCount=2"]
+  }]
+}
