@@ -1,0 +1,165 @@
+#include "SlideDriver.h"
+#include <cassert>
+#include <cmath>
+#include <cstring>
+#include <iostream>
+
+namespace {
+using namespace rock::api;
+namespace parts=rock::api::weaponparts;
+core::SnapshotV1 frame;
+paper::api::PaperRuntimeStateV1 paperState;
+weapon::EquippedWeaponStateV1 equipped;
+Transform authorInRoot,authorWorld;
+diamond::Point handPoint;
+std::array<parts::WeaponPartDriveTargetV1,64> submitted;
+std::uint32_t submittedCount{};
+std::uint64_t gripSequence=1;
+bool held{},targets{},paperLease{},inputGate{},handValid=true,refusePaper{},rejectDrive{},noResults{},failClearOnce{};
+Hand firingHand=Hand::Right;
+unsigned targetClears{},driveClears{};
+
+Status ROCK_CALL setTargets(OwnerToken,const parts::WeaponPartTargetV1*,std::uint32_t count) noexcept {targets=count>0;return Status::Ok;}
+Status ROCK_CALL clearTargets(OwnerToken) noexcept {targets=false;++targetClears;return Status::Ok;}
+Status ROCK_CALL drive(OwnerToken,const parts::WeaponPartDriveTargetV1* values,std::uint32_t count) noexcept {
+    assert(paperLease&&inputGate&&count<=submitted.size());submittedCount=count;std::copy_n(values,count,submitted.begin());return Status::Ok;
+}
+Status ROCK_CALL clearDrive(OwnerToken) noexcept {if(failClearOnce){failClearOnce=false;return Status::Busy;}submittedCount=0;++driveClears;return Status::Ok;}
+Status ROCK_CALL getGrip(OwnerToken owner,Hand hand,parts::WeaponPartGripStateV1* out) noexcept {
+    *out={};if(held&&hand==Hand::Left){out->active=out->attachOnly=1;out->hand=hand;out->gripSequence=gripSequence;
+        out->weaponGenerationKey=equipped.weaponGenerationKey;out->providerOwnerToken=owner;out->providerGroupId=1;}
+    return Status::Ok;
+}
+Status ROCK_CALL getHand(OwnerToken,Hand hand,hands::HandFrameV1* out) noexcept {
+    *out={};if(!handValid)return Status::NotReady;
+    out->hand=hand;out->flags=1;out->frameIndex=frame.frameIndex;out->worldGeneration=frame.worldGeneration;
+    out->skeletonGeneration=frame.skeletonGeneration;out->providerGeneration=frame.providerGeneration;
+    out->transform=authorWorld;const auto world=diamond::transformPoint(authorWorld,handPoint);std::copy(world.begin(),world.end(),out->transform.translate);return Status::Ok;
+}
+Status ROCK_CALL getSource(OwnerToken,std::uint64_t generation,std::uint64_t key,parts::SourcePoseV1* out) noexcept {
+    if(key!=9||generation!=equipped.weaponGenerationKey)return Status::GenerationMismatch;
+    *out={};out->sourceKey=key;out->weaponGenerationKey=generation;out->weaponRootLocal=authorInRoot;out->world=authorWorld;return Status::Ok;
+}
+Status ROCK_CALL readWeapon(OwnerToken,weapon::EquippedWeaponStateV1* out) noexcept {*out=equipped;return Status::Ok;}
+Status ROCK_CALL readFiring(OwnerToken,Hand* out) noexcept {*out=firingHand;return Status::Ok;}
+Status ROCK_CALL suppress(OwnerToken,const input::HandInputSuppressionRequestV1* value) noexcept {
+    assert(value->hand==firingHand&&value->leaseFrames==2&&value->flags==16);inputGate=true;return Status::Ok;
+}
+Status ROCK_CALL clearInput(OwnerToken,Hand) noexcept {inputGate=false;return Status::Ok;}
+paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::Request* value) noexcept {
+    assert(value->weaponGenerationKey==equipped.weaponGenerationKey&&value->observedFrame==paperState.frameIndex);
+    if(refusePaper)return paper::api::PaperResultV1::OwnerConflict;paperLease=true;return paper::api::PaperResultV1::Ok;
+}
+paper::api::PaperResultV1 PAPER_CALL clearPaper(std::uint64_t) noexcept {paperLease=false;return paper::api::PaperResultV1::Ok;}
+Status ROCK_CALL results(OwnerToken owner,parts::WeaponPartDriveApplicationResultV1* out,std::uint32_t capacity,std::uint32_t* count) noexcept {
+    assert(capacity>=submittedCount);*count=noResults?0:submittedCount;
+    for(std::uint32_t i=0;i<*count;++i){out[i]={};out[i].ownerToken=owner;out[i].groupId=1;out[i].weaponGenerationKey=equipped.weaponGenerationKey;
+        out[i].frameIndex=frame.frameIndex;out[i].result=rejectDrive?parts::WeaponPartDriveApplicationV1::LostPriority:parts::WeaponPartDriveApplicationV1::Applied;}
+    return Status::Ok;
+}
+diamond::SlideUpdate step(diamond::SlideDriver& driver){++frame.frameIndex;paperState.frameIndex=frame.frameIndex;return driver.update(frame,paperState);}
+float difference(const Transform& a,const Transform& b){float max=0;for(int i=0;i<9;++i)max=std::max(max,std::abs(a.rotate[i]-b.rotate[i]));for(int i=0;i<3;++i)max=std::max(max,std::abs(a.translate[i]-b.translate[i]));return std::max(max,std::abs(a.scale-b.scale));}
+diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& point){
+    // Independent q*v*q^-1 reference for the authoring convention. This checks
+    // the Ni-matrix transpose, not only a compose/inverse round trip.
+    const auto& q=pose.quaternion;
+    const diamond::Point t{2*(q[1]*point[2]-q[2]*point[1]),2*(q[2]*point[0]-q[0]*point[2]),2*(q[0]*point[1]-q[1]*point[0])};
+    const diamond::Point cross{q[1]*t[2]-q[2]*t[1],q[2]*t[0]-q[0]*t[2],q[0]*t[1]-q[1]*t[0]};
+    diamond::Point result;for(int i=0;i<3;++i)result[i]=pose.position[i]+pose.scale*(point[i]+q[3]*t[i]+cross[i]);return result;
+}
+}
+int main(int argc,char** argv) {
+    assert(argc==2);const auto profile=diamond::loadProfile(argv[1]);
+    assert(profile.slideTracks.size()==4);
+    diamond::Pose framePose{{8,-3,4},{0,0,.3826834324f,.9238795325f},1.2f};
+    authorInRoot=diamond::transform(framePose);
+    auto moved=framePose;moved.position={1200,-3400,850};moved.quaternion={.3826834324f,0,0,.9238795325f};
+    authorWorld=diamond::transform(moved);
+    assert(diamond::validTransform(authorWorld));
+    const diamond::Point point{2,3,4};const auto roundtrip=diamond::transformPoint(diamond::inverse(authorWorld),diamond::transformPoint(authorWorld,point));
+    for(int i=0;i<3;++i)assert(std::abs(roundtrip[i]-point[i])<.0005f);
+    const auto combined=diamond::compose(authorWorld,authorInRoot);
+    const auto direct=diamond::transformPoint(combined,point),nested=diamond::transformPoint(authorWorld,diamond::transformPoint(authorInRoot,point));
+    for(int i=0;i<3;++i)assert(std::abs(direct[i]-nested[i])<.001f);
+
+    parts::ApiV1 partsApi;partsApi.setWeaponPartTargetsV1=&setTargets;partsApi.clearWeaponPartTargetsV1=&clearTargets;
+    partsApi.setWeaponPartDriveTargetsV1=&drive;partsApi.clearWeaponPartDriveTargetsV1=&clearDrive;
+    partsApi.getWeaponPartGripStateV1=&getGrip;partsApi.querySourcePose=&getSource;partsApi.copyWeaponPartDriveApplicationResultsV1=&results;
+    hands::ApiV1 handsApi;handsApi.getHandFrameV1=&getHand;
+    weapon::ApiV1 weaponApi;weaponApi.getEquippedWeaponStateV1=&readWeapon;weaponApi.getPrimaryHandV1=&readFiring;
+    input::ApiV1 inputApi;inputApi.setHandInputSuppressionV1=&suppress;inputApi.clearHandInputSuppressionV1=&clearInput;
+    paper::physical_reload::ApiV1 paperApi;paperApi.acquire=&acquire;paperApi.clear=&clearPaper;
+    diamond::SlideDriver driver;driver.connect({1,2,&partsApi,&handsApi,&weaponApi,&inputApi,&paperApi});
+    frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
+    frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
+    frame.deltaSeconds=1.f/90;
+    equipped.weaponFormId=100;equipped.weaponGenerationKey=11;equipped.flags=1|512;
+    paperState.weaponFormId=100;paperState.weaponGenerationKey=11;paperState.worldGeneration=1;paperState.skeletonGeneration=2;paperState.rockProviderGeneration=3;paperState.paperProviderGeneration=4;
+    diamond::SlideBinding binding;binding.weaponForm=100;binding.generation=11;binding.anchorKey=9;
+    for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
+    parts::WeaponPartTargetV1 target;target.flags=2|256;target.sourceKey=binding.trackKeys[profile.slideTrack];
+    target.weaponGenerationKey=11;target.grabMode=parts::WeaponPartGrabModeV1::AttachOnly;target.groupId=1;target.priority=100;
+    const auto bind=[&]{assert(driver.bind(profile,binding,std::span(&target,1))==Status::Ok);};
+    const diamond::Point contact{1.3f,-.4f,.8f};
+    const auto pullTo=[&](float p){handPoint=diamond::transformPoint(diamond::transform(diamond::sampleSlide(profile,profile.slideTrack,p)),contact);};
+    const auto checkFollowers=[&](float p){
+        assert(submittedCount==profile.slideTracks.size());
+        for(std::size_t i=0;i<profile.slideTracks.size();++i){const auto track=profile.slideTracks[i];
+            assert(submitted[i].sourceKey==binding.trackKeys[track]);
+            assert(difference(submitted[i].targetTransform,diamond::compose(authorInRoot,diamond::transform(diamond::sampleSlide(profile,track,p))))<.003f);}
+    };
+    bind();assert(step(driver).event==diamond::SlideEvent::None&&!paperLease&&!inputGate);
+    held=true;pullTo(0);assert(step(driver).event==diamond::SlideEvent::Grabbed);checkFollowers(0);
+    // Every source key in the complete stroke, plus intermediate poses. The
+    // barrel's own translation AND rotation must survive every submitted frame.
+    const auto intervals=profile.closedFrame-profile.openFrame;
+    for(std::uint32_t i=0;i<=intervals*2;++i){
+        const auto p=float(i)/float(intervals*2);pullTo(p);step(driver);assert(std::abs(driver.progress()-p)<.002f);checkFollowers(p);
+        if(i%2==0)for(std::size_t follower=0;follower<profile.slideTracks.size();++follower){
+            const auto& original=profile.tracks[profile.slideTracks[follower]].poses[profile.closedFrame-i/2];
+            const auto expected=quaternionPoint(framePose,quaternionPoint(original,point));
+            const auto actual=diamond::transformPoint(submitted[follower].targetTransform,point);
+            for(int axis=0;axis<3;++axis)assert(std::abs(expected[axis]-actual[axis])<.003f);
+        }
+    }
+    const auto barrel=profile.slideTracks[1];assert(profile.tracks[barrel].name=="WeaponExtra1");
+    const auto closedBarrel=diamond::transform(diamond::sampleSlide(profile,barrel,0)),openBarrel=diamond::transform(diamond::sampleSlide(profile,barrel,1));
+    float rotationChange=0;for(int i=0;i<9;++i)rotationChange=std::max(rotationChange,std::abs(openBarrel.rotate[i]-closedBarrel.rotate[i]));
+    assert(rotationChange>.01f&&std::abs(openBarrel.translate[2]-closedBarrel.translate[2])>.1f);
+    // Rotating/translating the whole gun while holding still relative to it
+    // must not rack the slide; raw hand and weapon are compared in one frame.
+    moved.position={-1700,800,2100};moved.quaternion={0,.70710678f,0,.70710678f};authorWorld=diamond::transform(moved);
+    step(driver);assert(std::abs(driver.progress()-1)<.002f);
+    held=false;assert(step(driver).event==diamond::SlideEvent::Released);
+    bool returned=false;for(int i=0;i<30;++i){const auto event=step(driver);if(event.event==diamond::SlideEvent::Returned){returned=true;break;}}
+    assert(returned&&!paperLease&&!inputGate&&submittedCount==0&&targets);
+
+    // Regrabbing during spring return preserves the current stroke position.
+    ++gripSequence;held=true;pullTo(0);step(driver);pullTo(.8f);step(driver);held=false;step(driver);
+    const auto midway=driver.progress();++gripSequence;held=true;pullTo(midway);
+    assert(step(driver).event==diamond::SlideEvent::Grabbed&&std::abs(driver.progress()-midway)<.002f);
+    held=false;for(int i=0;i<30;++i)step(driver);
+
+    ++gripSequence;held=true;pullTo(0);step(driver);pullTo(.65f);step(driver);assert(driver.progress()>.6f);
+    frame.menuBlocking=1;assert(step(driver).event==diamond::SlideEvent::Cancelled);assert(!targets&&!paperLease&&!inputGate&&submittedCount==0);
+    frame.menuBlocking=0;held=false;bind();step(driver);
+    ++gripSequence;held=true;pullTo(0);refusePaper=true;
+    assert(step(driver).event==diamond::SlideEvent::Failed&&!paperLease&&!inputGate&&submittedCount==0);
+    assert(step(driver).event==diamond::SlideEvent::None); // Failed held gesture is not replayed.
+    refusePaper=false;held=false;step(driver);++gripSequence;held=true;step(driver);
+    rejectDrive=true;assert(step(driver).event==diamond::SlideEvent::Failed&&!paperLease&&!inputGate&&submittedCount==0);rejectDrive=false;
+    held=false;step(driver);++gripSequence;held=true;step(driver);handValid=false;
+    assert(step(driver).event==diamond::SlideEvent::Failed&&!paperLease&&!inputGate);handValid=true;
+    held=false;step(driver);++gripSequence;held=true;step(driver);++equipped.weaponGenerationKey;
+    assert(step(driver).event==diamond::SlideEvent::Cancelled&&!targets&&!paperLease&&!inputGate);
+    --equipped.weaponGenerationKey;held=false;bind();step(driver);++gripSequence;held=true;pullTo(0);step(driver);noResults=true;
+    bool failed=false;for(int i=0;i<5;++i)failed|=step(driver).event==diamond::SlideEvent::Failed;
+    assert(failed&&!paperLease&&!inputGate&&submittedCount==0);noResults=false;
+    held=false;step(driver);++gripSequence;held=true;step(driver);firingHand=Hand::Left;
+    assert(step(driver).event==diamond::SlideEvent::Cancelled&&!targets&&!paperLease&&!inputGate);
+    firingHand=Hand::Right;held=false;bind();step(driver);++gripSequence;held=true;pullTo(0);step(driver);pullTo(.5f);step(driver);
+    failClearOnce=true;assert(driver.clear().event==diamond::SlideEvent::Failed&&paperLease&&inputGate&&submittedCount);
+    assert(step(driver).event==diamond::SlideEvent::Cancelled&&!paperLease&&!inputGate&&!submittedCount&&!targets);
+    driver.clear();assert(driveClears>=5&&targetClears>=2);
+    std::cout<<"PASS: full Glock stroke and independent barrel rotation/translation, moving weapon coordinates, spring return, provider/priority/tracking failures and cleanup\n";
+}

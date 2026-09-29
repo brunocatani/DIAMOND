@@ -44,7 +44,7 @@ extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Query(const F4SE::Query
         if(!f4se||!info||!initializeLog())return false;
         info->infoVersion=F4SE::PluginInfo::kVersion;info->name="DIAMOND";info->version=1;
         if(f4se->IsEditor()||!REL::Module::IsVR()||REL::Module::get().version()!=F4SE::RUNTIME_VR_1_2_72)return false;
-        spdlog::info("DIAMOND Query passed for Fallout4VR.exe 1.2.72");return true;
+        spdlog::info("DIAMOND Query passed for Fallout4VR.exe 1.2.72; build {} {}",__DATE__,__TIME__);return true;
     }catch(...){OutputDebugStringA("DIAMOND Query failed\n");return false;}
 }
 extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadInterface* f4se) noexcept {
@@ -57,7 +57,7 @@ extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadIn
         runtime().load(std::filesystem::path(executable.data()).parent_path()/"Data/F4SE/Plugins/DIAMOND/Glock.json");
         const auto* messaging=F4SE::GetMessagingInterface();
         if(!messaging||!messaging->RegisterListener(&onMessage))return false;
-        spdlog::info("DIAMOND Load complete; foundation build observes readiness, physical reload control is not active");return true;
+        spdlog::info("DIAMOND Load complete; Glock slide pull/return test, native magazine and ammo handling retained");return true;
     }catch(const std::exception& error){try{spdlog::error("DIAMOND Load failed: {}",error.what());}catch(...){}return false;}
     catch(...){OutputDebugStringA("DIAMOND Load failed\n");return false;}
 }

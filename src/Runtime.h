@@ -1,14 +1,14 @@
 #pragma once
 #include "Admission.h"
+#include "SlideDriver.h"
 #include <ROCK/Client.h>
 #include <ROCK/InputV1_2.h>
 #include <PAPERPhysicalReloadApi.h>
 #include <optional>
 
 namespace diamond {
-    // Initial runtime bridge: imports the tested export, negotiates the regular
-    // providers and qualifies the equipped configuration. It deliberately does
-    // not acquire control until the complete physical magazine handover exists.
+    // Glock slide test: configuration admission, normal ROCK part grab, sampled
+    // follower motion and owner-thread cleanup. Ammunition remains native.
     class Runtime {
     public:
         void load(const std::filesystem::path& profilePath);
@@ -19,11 +19,13 @@ namespace diamond {
         static void ROCK_CALL onFrame(const rock::api::core::SnapshotV1*,void*) noexcept;
         void frame(const rock::api::core::SnapshotV1&);
         void report(int state,const char* message);
+        void reportSlide(const SlideUpdate& update);
         std::optional<Profile> profile_;
         ResolvedForms forms_;
         rock::api::Client rock_;
         const rock::api::weapon::ApiV1* weapon_{};
         const rock::api::weaponparts::ApiV1* parts_{};
+        const rock::api::hands::ApiV1* hands_{};
         const rock::api::input::v1_2::Api* input_{};
         const paper::physical_reload::ApiV1* physical_{};
         const paper::api::PaperProviderApiV1* paper_{};
@@ -33,5 +35,9 @@ namespace diamond {
         std::uint32_t world_{},skeleton_{},provider_{};
         int reported_{-1};
         bool faulted_{};
+        bool resetPending_{};
+        SlideDriver slide_;
+        const char* lastSlideFailure_{};
+        std::uint32_t lastSlideFailureStatus_{};
     };
 }
