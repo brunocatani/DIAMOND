@@ -35,7 +35,7 @@ target_compile_options(DIAMOND PRIVATE /W4 /permissive- /utf-8 /Zi /EHsc /extern
 target_link_options(DIAMOND PRIVATE /DEF:${CMAKE_CURRENT_SOURCE_DIR}/src/exports.def
   "$<$<CONFIG:Release>:/DEBUG:FULL;/INCREMENTAL:NO;/OPT:REF;/OPT:ICF>")
 
-# The test build deploys DLL/PDB and its validated standard Glock export.
+# The test build deploys DLL/PDB and the validated Glock slide variant pack.
 # MO2 enablement remains a user action.
 option(POST_BUILD_COPY_PLUGIN "Deploy DIAMOND DLL/PDB" OFF)
 set(COPY_PLUGIN_BASE_PATH "" CACHE PATH "DIAMOND mod directory")
@@ -56,7 +56,7 @@ enable_testing()
 add_executable(DiamondProfileTests tests/ProfileTests.cpp)
 target_link_libraries(DiamondProfileTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
 target_compile_options(DiamondProfileTests PRIVATE /UNDEBUG)
-add_test(NAME DiamondProfileTests COMMAND DiamondProfileTests)
+add_test(NAME DiamondProfileTests COMMAND DiamondProfileTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json")
 
 add_executable(DiamondSlideTests tests/SlideTests.cpp src/SlideDriver.cpp)
 target_link_libraries(DiamondSlideTests PRIVATE DiamondProfile)
@@ -65,11 +65,16 @@ target_compile_options(DiamondSlideTests PRIVATE /UNDEBUG)
 target_compile_definitions(DiamondSlideTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 add_test(NAME DiamondSlideTests COMMAND DiamondSlideTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json")
 
+add_executable(DiamondVariantTests tests/VariantTests.cpp)
+target_link_libraries(DiamondVariantTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
+target_compile_options(DiamondVariantTests PRIVATE /UNDEBUG)
+add_test(NAME DiamondVariantTests COMMAND DiamondVariantTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json")
+
 if(POST_BUILD_COPY_PLUGIN)
   add_custom_target(DiamondTestProfile
     COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/Glock.json"
     DEPENDS DIAMOND DiamondProfileCheck
-    COMMENT "Validating and deploying the authored Glock slide test profile")
+    COMMENT "Validating and deploying the authored Glock slide variant pack")
 endif()

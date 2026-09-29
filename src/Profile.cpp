@@ -41,46 +41,7 @@ namespace {
         require(value.is_array()&&value.size()==N,"Incorrect vector length");
         std::array<float,N> result{};for(std::size_t i=0;i<N;++i)result[i]=number(value[i]);return result;
     }
-    std::vector<std::uint32_t> group(const Json& values,const Profile& profile) {
-        require(values.is_array()&&!values.empty()&&values.size()<=profile.tracks.size(),"Missing/oversized part group");
-        std::vector<std::uint32_t> result;
-        for(const auto& item:values) {
-            const auto index=integer(item.at("track"),static_cast<std::uint32_t>(profile.tracks.size()-1));
-            require(std::find(result.begin(),result.end(),index)==result.end(),"Duplicate part in group");
-            const auto& track=profile.tracks[index];
-            require(form(item.at("record"))==track.record&&text(item.at("name"))==track.name&&
-                text(item.at("path"))==track.path&&text(item.at("model"))==track.model,"Group identity disagrees with recipe track");
-            result.push_back(index);
-        }
-        return result;
-    }
-}
-Profile parseProfile(std::string_view bytes) {
-    require(!bytes.empty()&&bytes.size()<=maximumBytes,"Profile exceeds 16 MiB or is empty");
-    const auto root=Json::parse(bytes);
-    require(root.at("format")=="reload-maker-simulation"&&root.at("version")==1,"Expected Reload Maker simulation export version 1");
-    const auto& recipe=root.at("sourceRecipe");
-    require(recipe.at("format")=="reload-maker-reload-recipe"&&recipe.at("version")==1&&recipe.at("space")=="weapon-local","Unsupported recipe format/space");
-    Profile profile;
-    profile.recipeId=text(root.at("recipeId"));
-    require(profile.recipeId==text(recipe.at("id")),"Recipe ID mismatch");
-    profile.weapon=form(recipe.at("source").at("weaponRecord"));
-    require(profile.weapon==FormKey{"glock19x.esp",0xf9b},"This prototype admits only Glock19x.esp:000f9b");
-    profile.animation=text(recipe.at("source").at("animation"));
-    profile.animationHash=text(recipe.at("source").at("animationSha256"));
-    require(profile.animationHash.size()==64&&profile.animationHash.find_first_not_of("0123456789abcdefABCDEF")==std::string::npos,"Invalid animation SHA-256");
-    profile.frames=integer(recipe.at("frames"),8192);require(profile.frames>=2,"Insufficient recipe frames");
-    profile.duration=number(recipe.at("duration"));require(profile.duration>0&&profile.duration<=120,"Invalid recipe duration");
-    const auto& mods=recipe.at("source").at("mods");
-    require(mods.is_array()&&!mods.empty()&&mods.size()<=64,"Invalid source mod list");
-    for(const auto& mod:mods) {
-        auto key=form(mod.at("record"));
-        require(std::find(profile.mods.begin(),profile.mods.end(),key)==profile.mods.end(),"Duplicate source mod");
-        profile.mods.push_back(std::move(key));
-    }
-    const auto& tracks=recipe.at("tracks");
-    require(tracks.is_array()&&!tracks.empty()&&tracks.size()<=64,"Invalid track count");
-    for(const auto& data:tracks) {
+    Track decodeTrack(const Json& data,const Profile& profile) {
         const auto& anchor=data.at("anchor");
         require(anchor.at("kind")=="animated-part","Only animated-part tracks are supported");
         Track track{form(anchor.at("record")),text(anchor.at("model")),text(anchor.at("path")),text(anchor.at("name"))};
@@ -96,50 +57,81 @@ Profile parseProfile(std::string_view bytes) {
             const auto norm=std::sqrt(length);for(auto& q:decoded.quaternion)q/=norm;
             track.poses.push_back(decoded);
         }
-        profile.tracks.push_back(std::move(track));
+        return track;
     }
-    profile.openFrame=integer(root.at("openFrame"),profile.frames-1);
-    profile.closedFrame=integer(root.at("closedFrame"),profile.frames-1);
-    require(profile.openFrame!=profile.closedFrame,"Open and closed frames are identical");
-    profile.slideTrack=integer(root.at("slideTrack"),static_cast<std::uint32_t>(profile.tracks.size()-1));
-    profile.magazineTrack=integer(root.at("magazineTrack"),static_cast<std::uint32_t>(profile.tracks.size()-1));
-    profile.slideTracks=group(root.at("slideTracks"),profile);
-    profile.magazineTracks=group(root.at("magazineTracks"),profile);
-    require(std::find(profile.slideTracks.begin(),profile.slideTracks.end(),profile.slideTrack)!=profile.slideTracks.end(),"Slide driver missing from group");
-    require(std::find(profile.magazineTracks.begin(),profile.magazineTracks.end(),profile.magazineTrack)!=profile.magazineTracks.end(),"Magazine driver missing from group");
-    profile.springReturn=root.at("springReturn").get<bool>();
-    const auto& rail=root.at("magazineInteraction");
-    require(rail.at("version")==1,"Unsupported magazine interaction version");
-    profile.rail.outward=vector<3>(rail.at("outwardInWeapon"));
-    profile.rail.handle=vector<3>(rail.at("handleInWeapon"));
-    float length=0;for(float v:profile.rail.outward)length+=v*v;
-    require(std::abs(length-1)<.01f,"Magazine rail direction must be unit length");
-    profile.rail.travel=number(rail.at("travel"));
-    profile.rail.captureRadius=number(rail.at("captureRadius"));
-    profile.rail.releaseMargin=number(rail.at("releaseMargin"));
-    profile.rail.animationSeconds=number(rail.at("animationSeconds"));
-    require(profile.rail.travel>0&&profile.rail.captureRadius>0&&profile.rail.releaseMargin>=0&&profile.rail.animationSeconds>0,"Invalid magazine rail geometry/timing");
-    profile.rail.emptyTrack=integer(rail.at("emptyTrack"),static_cast<std::uint32_t>(profile.tracks.size()-1));
-    profile.rail.fullTrack=integer(rail.at("fullTrack"),static_cast<std::uint32_t>(profile.tracks.size()-1));
-    // The original v1 export predates the redundant sharedBody field. The
-    // authoring implementation defines it by equality of these exact tracks.
-    profile.rail.sharedBody=profile.rail.emptyTrack==profile.rail.fullTrack;
-    if(rail.contains("sharedBody"))require(rail.at("sharedBody").get<bool>()==profile.rail.sharedBody,"Inconsistent shared magazine body");
-    for(auto index:{profile.rail.emptyTrack,profile.rail.fullTrack})
-        require(std::find(profile.magazineTracks.begin(),profile.magazineTracks.end(),index)!=profile.magazineTracks.end(),"Magazine presentation track missing from group");
-    const auto& primary=profile.tracks[profile.slideTrack];
-    float travelSquared=0;
-    for(std::size_t i=0;i<3;++i){const auto delta=primary.poses[profile.openFrame].position[i]-primary.poses[profile.closedFrame].position[i];travelSquared+=delta*delta;}
-    require(travelSquared>.0001f,"Slide has no authored travel");
-    return profile;
 }
-Profile loadProfile(const std::filesystem::path& path) {
+namespace {
+std::string readProfile(const std::filesystem::path& path) {
     const auto size=std::filesystem::file_size(path);
     require(size>0&&size<=maximumBytes,"Profile exceeds 16 MiB or is empty");
     std::ifstream file(path,std::ios::binary);
     std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(file.read(bytes.data(),static_cast<std::streamsize>(size))),"Could not read complete profile");
-    return parseProfile(bytes);
+    return bytes;
+}
+}
+SlidePack loadSlidePack(const std::filesystem::path& path) {return parseSlidePack(readProfile(path));}
+SlidePack parseSlidePack(std::string_view bytes) {
+    require(!bytes.empty()&&bytes.size()<=maximumBytes,"Slide pack exceeds 16 MiB or is empty");
+    const auto root=Json::parse(bytes);
+    require(root.at("format")=="reload-maker-glock-slide-pack"&&root.at("version")==1,"Expected native Glock slide pack version 1");
+    SlidePack pack;pack.weapon=form(root.at("weapon"));
+    require(pack.weapon==FormKey{"glock19x.esp",0xf9b},"Only Glock 19X is supported");
+    const auto& slots=root.at("slots");require(slots.is_array()&&!slots.empty()&&slots.size()<=64,"Invalid slot catalog");
+    std::vector<FormKey> catalog;
+    for(const auto& slot:slots) {
+        ConfigurationSlot decoded;decoded.name=text(slot.at("name"));
+        const auto& records=slot.at("records");require(records.is_array()&&!records.empty()&&records.size()<=64,"Invalid slot records");
+        for(const auto& record:records) {
+            auto key=form(record);require(std::find(catalog.begin(),catalog.end(),key)==catalog.end(),"Duplicate configuration record");
+            catalog.push_back(key);decoded.records.push_back(std::move(key));
+        }
+        pack.slots.push_back(std::move(decoded));
+    }
+    const auto receiver=std::find_if(pack.slots.begin(),pack.slots.end(),[](const auto& s){return s.name=="Receiver";});
+    const auto magazine=std::find_if(pack.slots.begin(),pack.slots.end(),[](const auto& s){return s.name=="Magazine";});
+    require(receiver!=pack.slots.end()&&magazine!=pack.slots.end(),"Missing receiver/magazine selectors");
+    require(std::count_if(pack.slots.begin(),pack.slots.end(),[](const auto& s){return s.name=="Receiver";})==1&&
+        std::count_if(pack.slots.begin(),pack.slots.end(),[](const auto& s){return s.name=="Magazine";})==1,"Ambiguous receiver/magazine slots");
+    const auto& variants=root.at("profiles");
+    require(variants.is_array()&&!variants.empty()&&variants.size()<=512&&variants.size()==receiver->records.size()*magazine->records.size(),"Incomplete or oversized receiver/magazine matrix");
+    for(const auto& data:variants) {
+        require(data.at("format")=="reload-maker-slide-profile"&&data.at("version")==1&&data.at("space")=="weapon-local","Invalid slide profile format/space");
+        SlideVariant variant;variant.receiver=form(data.at("receiver"));variant.magazine=form(data.at("magazine"));
+        require(std::find(receiver->records.begin(),receiver->records.end(),variant.receiver)!=receiver->records.end()&&
+            std::find(magazine->records.begin(),magazine->records.end(),variant.magazine)!=magazine->records.end(),"Unknown variant selector");
+        require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==variant.receiver&&v.magazine==variant.magazine;}),"Duplicate variant selector");
+        auto& p=variant.profile;const auto& source=data.at("source");p.weapon=form(source.at("weaponRecord"));
+        require(p.weapon==pack.weapon,"Mismatched weapon in slide pack");p.recipeId=text(data.at("recipeId"));
+        p.animation=text(source.at("animation"));p.animationHash=text(source.at("animationSha256"));
+        require(p.animationHash.size()==64&&p.animationHash.find_first_not_of("0123456789abcdefABCDEF")==std::string::npos,"Invalid source animation digest");
+        const auto& mods=source.at("mods");require(mods.is_array()&&!mods.empty()&&mods.size()<=64,"Invalid profile mod list");
+        for(const auto& mod:mods){auto key=form(mod.at("record"));require(std::find(catalog.begin(),catalog.end(),key)!=catalog.end()&&std::find(p.mods.begin(),p.mods.end(),key)==p.mods.end(),"Unknown/duplicate profile mod");p.mods.push_back(std::move(key));}
+        for(const auto& key:{variant.receiver,variant.magazine})require(std::find(p.mods.begin(),p.mods.end(),key)!=p.mods.end(),"Selector absent from sampled configuration");
+        p.frames=integer(data.at("frames"),8192);require(p.frames>=2,"Insufficient stroke samples");
+        const auto first=integer(data.at("sourceFirstFrame"),8192),last=integer(data.at("sourceLastFrame"),8192),sourceFrames=integer(data.at("sourceFrames"),8193);
+        require(last>=first&&last<sourceFrames&&last-first+1==p.frames,"Incomplete source stroke");
+        p.openFrame=integer(data.at("openFrame"),p.frames-1);p.closedFrame=integer(data.at("closedFrame"),p.frames-1);
+        require(p.openFrame==0&&p.closedFrame==p.frames-1,"Invalid stroke endpoints");
+        p.duration=number(data.at("duration"));require(p.duration>0&&p.duration<=120,"Invalid stroke duration");
+        p.springReturn=data.at("springReturn").get<bool>();require(p.springReturn,"Slide return is disabled");
+        p.framePath=text(data.at("framePath"));require(p.framePath=="Weapon","Expected native Weapon coordinate frame");
+        const auto& tracks=data.at("tracks");require(tracks.is_array()&&tracks.size()>=2&&tracks.size()<=64,"Invalid follower group");
+        for(const auto& track:tracks) {
+            auto decoded=decodeTrack(track,p);decoded.runtimePath=text(track.at("runtimePath"));
+            require(decoded.runtimePath.starts_with(p.framePath+"/")&&decoded.runtimePath.ends_with("/"+decoded.name),"Invalid native rig path");
+            require(decoded.record==variant.receiver||decoded.record==variant.magazine,"Unsupported motion owner");
+            require(std::none_of(p.tracks.begin(),p.tracks.end(),[&](const auto& t){return t.runtimePath==decoded.runtimePath;}),"Duplicate native follower");
+            p.slideTracks.push_back(static_cast<std::uint32_t>(p.tracks.size()));p.tracks.push_back(std::move(decoded));
+        }
+        p.slideTrack=integer(data.at("slideTrack"),static_cast<std::uint32_t>(p.tracks.size()-1));
+        require(p.tracks[p.slideTrack].name=="WeaponBolt","Missing primary slide");
+        require(std::any_of(p.tracks.begin(),p.tracks.end(),[](const auto& t){return t.name=="WeaponExtra1";}),"Missing barrel follower");
+        const auto& slide=p.tracks[p.slideTrack];float travel=0;
+        for(int i=0;i<3;++i){const auto d=slide.poses.front().position[i]-slide.poses.back().position[i];travel+=d*d;}
+        require(travel>.0001f,"No authored slide travel");pack.variants.push_back(std::move(variant));
+    }
+    return pack;
 }
 Pose sampleSlide(const Profile& profile,std::uint32_t track,float pull) {
     require(track<profile.tracks.size()&&std::isfinite(pull),"Invalid slide sample");

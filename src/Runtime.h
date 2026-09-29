@@ -20,8 +20,9 @@ namespace diamond {
         void frame(const rock::api::core::SnapshotV1&);
         void report(int state,const char* message);
         void reportSlide(const SlideUpdate& update);
-        std::optional<Profile> profile_;
-        ResolvedForms forms_;
+        std::optional<SlidePack> pack_;
+        const Profile* profile_{};
+        ResolvedSlidePack forms_;
         rock::api::Client rock_;
         const rock::api::weapon::ApiV1* weapon_{};
         const rock::api::weaponparts::ApiV1* parts_{};
@@ -32,6 +33,7 @@ namespace diamond {
         std::uint64_t callback_{},paperOwner_{};
         std::array<rock::api::weaponparts::SourceV1,rock::api::weaponparts::kMaxSources> sources_{};
         std::uint64_t checkedWeapon_{},checkedComposition_{};
+        std::uint32_t checkedCollision_{};
         std::uint32_t world_{},skeleton_{},provider_{};
         int reported_{-1};
         bool faulted_{};

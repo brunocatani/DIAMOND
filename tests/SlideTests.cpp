@@ -69,7 +69,9 @@ diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& p
 }
 }
 int main(int argc,char** argv) {
-    assert(argc==2);const auto profile=diamond::loadProfile(argv[1]);
+    assert(argc==2);const auto pack=diamond::loadSlidePack(argv[1]);
+    const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[](const auto& v){return v.receiver.localId==0xfaf&&v.magazine.localId==0xfa4;});
+    assert(variant!=pack.variants.end());const auto& profile=variant->profile;
     assert(profile.slideTracks.size()==4);
     diamond::Pose framePose{{8,-3,4},{0,0,.3826834324f,.9238795325f},1.2f};
     authorInRoot=diamond::transform(framePose);

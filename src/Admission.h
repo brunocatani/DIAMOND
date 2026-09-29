@@ -5,13 +5,26 @@
 #include <span>
 
 namespace diamond {
-    struct ResolvedForms {
+    struct ResolvedSlidePack {
         std::uint32_t weapon{};
-        std::array<std::uint32_t,64> mods{};
-        std::size_t modCount{};
+        std::vector<std::vector<std::uint32_t>> slots;
+        struct Variant {std::uint32_t receiver{},magazine{};};
+        std::vector<Variant> variants;
     };
-    bool matchesComposition(const ResolvedForms& expected,const rock::api::weapon::WeaponCompositionStateV1& state,
-        std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries) noexcept;
+    // Returns a unique source-tested receiver/magazine profile. All remaining
+    // active OMODs must belong to the exported, checked slot catalog.
+    int selectSlideVariant(const ResolvedSlidePack&,const rock::api::weapon::WeaponCompositionStateV1&,
+        std::span<const rock::api::weapon::WeaponCompositionEntryV1>) noexcept;
+    enum class SourceBindingStatus {Ready,MissingFrame,MissingPart,WrongSlideParent,NoColliders,TooManyColliders};
+    struct SourceBinding {
+        SourceBindingStatus status{SourceBindingStatus::MissingFrame};
+        std::uint64_t anchor{};
+        std::array<std::uint64_t,64> tracks{};
+        std::array<rock::api::weaponparts::WeaponPartTargetV1,rock::api::weaponparts::kMaxTargets> targets;
+        std::uint32_t count{},failedTrack{};
+    };
+    SourceBinding bindSlideSources(const Profile&,std::uint64_t generation,
+        std::span<const rock::api::weaponparts::SourceV1>) noexcept;
 
     // Catalog keys are valid only for the exact generation supplied. Duplicate
     // native paths fail closed; no "first similarly named node" fallback.

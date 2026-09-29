@@ -21,27 +21,29 @@ namespace diamond {
         FormKey record;
         std::string model, path, name;
         std::vector<Pose> poses;
-    };
-    struct MagazineRail {
-        std::array<float,3> outward{}, handle{};
-        float travel{}, captureRadius{}, releaseMargin{}, animationSeconds{};
-        std::uint32_t emptyTrack{}, fullTrack{};
-        bool sharedBody{};
+        std::string runtimePath;
     };
     struct Profile {
         std::string recipeId, animation, animationHash;
         FormKey weapon;
         std::vector<FormKey> mods;
         std::vector<Track> tracks;
-        std::vector<std::uint32_t> slideTracks, magazineTracks;
-        std::uint32_t slideTrack{}, magazineTrack{}, openFrame{}, closedFrame{}, frames{};
+        std::vector<std::uint32_t> slideTracks;
+        std::uint32_t slideTrack{}, openFrame{}, closedFrame{}, frames{};
         float duration{};
         bool springReturn{};
-        MagazineRail rail;
+        std::string framePath;
     };
+    struct SlideVariant {FormKey receiver,magazine;Profile profile;};
+    struct ConfigurationSlot {std::string name;std::vector<FormKey> records;};
+    struct SlidePack {
+        FormKey weapon;
+        std::vector<ConfigurationSlot> slots;
+        std::vector<SlideVariant> variants;
+    };
+    SlidePack parseSlidePack(std::string_view json);
     // One bounded startup read. Never call from a provider/frame callback.
-    Profile loadProfile(const std::filesystem::path& path);
-    Profile parseProfile(std::string_view json);
+    SlidePack loadSlidePack(const std::filesystem::path& path);
     // Samples the authoring curve directly; pull=0 closed, pull=1 fully open.
     Pose sampleSlide(const Profile& profile,std::uint32_t track,float pull);
 }

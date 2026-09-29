@@ -2,23 +2,32 @@
 #include <algorithm>
 
 namespace diamond {
-bool matchesComposition(const ResolvedForms& expected,const rock::api::weapon::WeaponCompositionStateV1& state,
+int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::WeaponCompositionStateV1& state,
     std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries) noexcept {
-    if(!expected.weapon||state.weaponFormId!=expected.weapon||!state.weaponGenerationKey||
-        expected.modCount==0||expected.modCount>expected.mods.size()||state.entryCount!=entries.size())return false;
-    std::array<std::uint32_t,64> active{};std::size_t count=0;
-    constexpr auto enabled=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Active);
+    if(!pack.weapon||state.weaponFormId!=pack.weapon||!state.weaponGenerationKey||state.entryCount!=entries.size()||
+        pack.slots.empty()||pack.slots.size()>64||entries.size()>64)return -1;
+    std::array<std::uint32_t,64> selected{};
+    constexpr auto active=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Active);
     constexpr auto disabled=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Disabled);
     for(const auto& entry:entries) {
-        if(!(entry.flags&enabled)||(entry.flags&disabled))continue;
-        if(!entry.omodFormId||count==active.size())return false;
-        if(std::find(active.begin(),active.begin()+count,entry.omodFormId)!=active.begin()+count)return false;
-        active[count++]=entry.omodFormId;
+        if(!(entry.flags&active)||(entry.flags&disabled))continue;
+        if(!entry.omodFormId)return -1;
+        std::size_t slot=0;
+        for(;slot<pack.slots.size();++slot)if(std::find(pack.slots[slot].begin(),pack.slots[slot].end(),entry.omodFormId)!=pack.slots[slot].end())break;
+        if(slot==pack.slots.size()||selected[slot])return -1;
+        selected[slot]=entry.omodFormId;
     }
-    if(count!=expected.modCount)return false;
-    for(std::size_t i=0;i<count;++i)
-        if(!expected.mods[i]||std::find(active.begin(),active.begin()+count,expected.mods[i])==active.begin()+count)return false;
-    return true;
+    // Optional slots (for example Agency slide materials) may be absent from
+    // the native composition. Unknown records and duplicate active slots fail.
+    int match=-1;
+    for(std::size_t i=0;i<pack.variants.size();++i) {
+        const auto& v=pack.variants[i];
+        if(!v.receiver||!v.magazine)continue;
+        if(std::find(selected.begin(),selected.end(),v.receiver)!=selected.end()&&std::find(selected.begin(),selected.end(),v.magazine)!=selected.end()) {
+            if(match>=0)return -1;match=static_cast<int>(i);
+        }
+    }
+    return match;
 }
 std::uint64_t resolveSource(std::string_view path,std::uint64_t generation,
     std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {
@@ -50,5 +59,35 @@ std::uint64_t resolveSource(std::string_view path,std::uint64_t generation,
         if(matched){if(result)return 0;result=source.sourceKey;}
     }
     return result;
+}
+SourceBinding bindSlideSources(const Profile& profile,std::uint64_t generation,
+    std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {
+    using namespace rock::api::weaponparts;
+    SourceBinding binding;
+    binding.anchor=resolveSource(profile.framePath,generation,sources);
+    if(!binding.anchor)return binding;
+    for(const auto index:profile.slideTracks) {
+        if(index>=binding.tracks.size()||index>=profile.tracks.size())return binding;
+        binding.tracks[index]=resolveSource(profile.tracks[index].runtimePath,generation,sources);
+        if(!binding.tracks[index]){binding.status=SourceBindingStatus::MissingPart;binding.failedTrack=index;return binding;}
+    }
+    const auto find=[&](std::uint64_t key)->const SourceV1* {
+        for(const auto& node:sources)if(node.sourceKey==key&&node.weaponGenerationKey==generation)return &node;
+        return nullptr;
+    };
+    const auto primaryKey=binding.tracks[profile.slideTrack];const auto* primary=find(primaryKey);
+    if(!primary||primary->parentKey!=binding.anchor){binding.status=SourceBindingStatus::WrongSlideParent;return binding;}
+    for(const auto& source:sources) {
+        if(source.weaponGenerationKey!=generation||source.bodyId==0x7fffffff)continue;
+        const auto* node=&source;bool descendant=false;
+        for(unsigned depth=0;node&&depth<64;++depth){if(node->sourceKey==primaryKey){descendant=true;break;}node=find(node->parentKey);}
+        if(!descendant)continue;
+        if(binding.count==binding.targets.size()){binding.status=SourceBindingStatus::TooManyColliders;return binding;}
+        auto& target=binding.targets[binding.count++];
+        target.flags=static_cast<std::uint32_t>(WeaponPartTargetFlagV1::MatchSourceKey)|static_cast<std::uint32_t>(WeaponPartTargetFlagV1::NonExclusive);
+        target.grabMode=WeaponPartGrabModeV1::AttachOnly;target.weaponGenerationKey=generation;
+        target.sourceKey=source.sourceKey;target.bodyId=source.bodyId;target.groupId=1;target.priority=100;
+    }
+    binding.status=binding.count?SourceBindingStatus::Ready:SourceBindingStatus::NoColliders;return binding;
 }
 }

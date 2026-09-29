@@ -7,13 +7,12 @@
 namespace diamond {
 void Runtime::load(const std::filesystem::path& path) {
     if(!std::filesystem::exists(path)) {
-        spdlog::info("No Glock export at {}; waiting for a tested Reload Maker export",path.string());return;
+        spdlog::info("No Glock slide pack at {}; waiting for a tested Reload Maker export",path.string());return;
     }
     try {
-        profile_=loadProfile(path);
-        spdlog::info("Imported recipe={} mods={} tracks={} frames={} animationSha256={}",
-            profile_->recipeId,profile_->mods.size(),profile_->tracks.size(),profile_->frames,profile_->animationHash);
-    }catch(const std::exception& error){profile_.reset();spdlog::error("Glock export rejected: {}",error.what());}
+        pack_=loadSlidePack(path);
+        spdlog::info("Imported Glock native slide pack: variants={} slots={}",pack_->variants.size(),pack_->slots.size());
+    }catch(const std::exception& error){pack_.reset();spdlog::error("Glock slide pack rejected: {}",error.what());}
 }
 bool Runtime::connect() {
     using namespace rock::api;
@@ -48,16 +47,17 @@ bool Runtime::connect() {
 }
 void Runtime::resolveForms() {
     forms_={};reset();
-    if(!profile_)return;
+    if(!pack_)return;
     auto* handler=RE::TESDataHandler::GetSingleton();if(!handler)return;
     // CommonLib's lookup resolves regular/ESL load indexes from the active game.
-    forms_.weapon=handler->LookupFormID(profile_->weapon.localId,profile_->weapon.plugin);
-    forms_.modCount=profile_->mods.size();
-    for(std::size_t i=0;i<forms_.modCount;++i)forms_.mods[i]=handler->LookupFormID(profile_->mods[i].localId,profile_->mods[i].plugin);
-    spdlog::info("Resolved Glock form={:08X}; {} source mods",forms_.weapon,forms_.modCount);
+    const auto resolve=[&](const FormKey& key){return handler->LookupFormID(key.localId,key.plugin);};
+    forms_.weapon=resolve(pack_->weapon);
+    for(const auto& slot:pack_->slots){std::vector<std::uint32_t> records;for(const auto& record:slot.records)records.push_back(resolve(record));forms_.slots.push_back(std::move(records));}
+    for(const auto& v:pack_->variants)forms_.variants.push_back({resolve(v.receiver),resolve(v.magazine)});
+    spdlog::info("Resolved Glock form={:08X}; {} receiver/magazine variants",forms_.weapon,forms_.variants.size());
 }
 void Runtime::reset() noexcept {
-    checkedWeapon_=checkedComposition_=0;world_=skeleton_=provider_=0;reported_=-1;faulted_=false;resetPending_=true;
+    checkedWeapon_=checkedComposition_=0;checkedCollision_=0;profile_=nullptr;world_=skeleton_=provider_=0;reported_=-1;faulted_=false;resetPending_=true;
 }
 void Runtime::report(int state,const char* message) {
     if(reported_==state)return;
@@ -81,7 +81,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
 void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     using namespace rock::api;
     if(resetPending_){reportSlide(slide_.clear());resetPending_=false;}
-    if(!profile_){report(0,"waiting for Glock.json; no interaction authority acquired");return;}
+    if(!pack_){report(0,"waiting for Glock slide pack; no interaction authority acquired");return;}
     const auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     if(!snapshot.providerReady||!snapshot.frikSkeletonReady||snapshot.menuBlocking||snapshot.configBlocking||(snapshot.lifecycleFlags&writes)!=writes){
         reportSlide(slide_.clear());
@@ -109,7 +109,9 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     weapon::WeaponCompositionStateV1 composition;
     if(weapon_->getWeaponCompositionStateV1(rock_.owner(),&composition)!=Status::Ok||
         composition.weaponGenerationKey!=equipped.weaponGenerationKey||!composition.compositionSignature){reportSlide(slide_.clear());checkedWeapon_=0;report(4,"waiting for weapon composition");return;}
-    if(checkedWeapon_==composition.weaponGenerationKey&&checkedComposition_==composition.compositionSignature){
+    SampleV1 partsSample;
+    if(parts_->getSample(rock_.owner(),&partsSample)!=Status::Ok){reportSlide(slide_.clear());checkedWeapon_=0;report(4,"waiting for weapon-part publication");return;}
+    if(checkedWeapon_==composition.weaponGenerationKey&&checkedComposition_==composition.compositionSignature&&checkedCollision_==partsSample.collisionGeneration){
         const bool wasBound=slide_.bound();const auto update=slide_.update(snapshot,paperState);reportSlide(update);
         if((wasBound||update.event==SlideEvent::Cancelled)&&!slide_.bound())checkedWeapon_=0;
         return;
@@ -118,55 +120,44 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     std::array<weapon::WeaponCompositionEntryV1,weapon::kMaxCompositionEntries> entries;
     std::uint32_t count{};
     if(weapon_->copyWeaponCompositionEntriesV1(rock_.owner(),entries.data(),static_cast<std::uint32_t>(entries.size()),&count)!=Status::Ok||count>entries.size())return;
-    if(!matchesComposition(forms_,composition,std::span(entries).first(count))){
-        checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;
-        report(5,"equipped mods differ from exported configuration");
+    const int selected=selectSlideVariant(forms_,composition,std::span(entries).first(count));
+    if(selected<0){
+        profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
+        report(5,"equipped configuration is outside the exported Glock variant catalog");
         for(const auto& entry:std::span(entries).first(count))spdlog::info("Equipped mod {:08X} flags={}",entry.omodFormId,entry.flags);
-        for(std::size_t i=0;i<forms_.modCount;++i)spdlog::info("Expected mod {:08X}",forms_.mods[i]);
         return;
     }
+    profile_=&pack_->variants[static_cast<std::size_t>(selected)].profile;
     std::uint32_t copied{},total{};
     if(parts_->copySources(rock_.owner(),equipped.weaponGenerationKey,sources_.data(),static_cast<std::uint32_t>(sources_.size()),&copied,&total)!=Status::Ok||
         !copied||copied!=total||copied>sources_.size()){report(6,"waiting for complete native source catalog");return;}
-    checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;
+    checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
+    spdlog::info("Selected slide profile={} receiver={:08X} magazine={:08X} followers={} samples={}",profile_->recipeId,
+        forms_.variants[selected].receiver,forms_.variants[selected].magazine,profile_->slideTracks.size(),profile_->frames);
+    const auto resolved=bindSlideSources(*profile_,equipped.weaponGenerationKey,std::span(sources_).first(copied));
+    if(resolved.status!=SourceBindingStatus::Ready) {
+        report(7,"native slide binding incomplete; control remains inactive");
+        spdlog::warn("Slide sources status={} failedTrack={} colliders={} catalog={}",static_cast<unsigned>(resolved.status),resolved.failedTrack,resolved.count,copied);
+        for(std::uint32_t n=0;n<copied;++n)spdlog::info("Source key={} parent={} body={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].bodyId,sources_[n].name);
+        return;
+    }
     SlideBinding binding;binding.generation=equipped.weaponGenerationKey;binding.weaponForm=equipped.weaponFormId;
-    for(auto i:profile_->slideTracks) {
-        const auto& track=profile_->tracks[i];
-        binding.trackKeys[i]=resolveSource(track.path,equipped.weaponGenerationKey,std::span(sources_).first(copied));
-        if(!binding.trackKeys[i]){
-            report(7,"exported source path missing or ambiguous; control remains inactive");
-            spdlog::warn("Unresolved source path: {} ({})",track.path,track.name);
-            for(std::uint32_t n=0;n<copied;++n)if(track.name==sources_[n].name)
-                spdlog::warn("Candidate source={} parent={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].name);
-            return;
-        }
-        spdlog::info("Slide follower {} -> source {}",track.path,binding.trackKeys[i]);
-    }
-    const auto primaryKey=binding.trackKeys[profile_->slideTrack];
-    const auto find=[&](std::uint64_t key)->const weaponparts::SourceV1*{
-        for(std::uint32_t i=0;i<copied;++i)if(sources_[i].sourceKey==key)return &sources_[i];return nullptr;
-    };
-    const auto* primary=find(primaryKey);if(!primary)return;
-    // The exported primary path is WEAPON/WeaponBolt. Its actual named parent
-    // supplies the authoring-to-runtime frame, including the equipped fit.
-    binding.anchorKey=primary->parentKey;
-    const auto separator=profile_->tracks[profile_->slideTrack].path.find_last_of('/');
-    const auto anchorPath=profile_->tracks[profile_->slideTrack].path.substr(0,separator);
-    if(separator==std::string::npos||resolveSource(anchorPath,binding.generation,std::span(sources_).first(copied))!=binding.anchorKey){report(9,"authoring weapon frame is ambiguous");return;}
-    std::array<weaponparts::WeaponPartTargetV1,weaponparts::kMaxTargets> targets;std::uint32_t targetCount=0;
-    for(std::uint32_t i=0;i<copied;++i) {
-        const auto& source=sources_[i];if(source.bodyId==0x7fffffff)continue;
-        const auto* node=&source;bool descendant=false;
-        for(unsigned depth=0;node&&depth<64;++depth){if(node->sourceKey==primaryKey){descendant=true;break;}node=find(node->parentKey);}
-        if(!descendant)continue;
-        if(targetCount==targets.size()){report(10,"slide collider target capacity exceeded");return;}
-        auto& target=targets[targetCount++];target.flags=static_cast<std::uint32_t>(weaponparts::WeaponPartTargetFlagV1::MatchSourceKey)|
-            static_cast<std::uint32_t>(weaponparts::WeaponPartTargetFlagV1::NonExclusive);
-        target.grabMode=weaponparts::WeaponPartGrabModeV1::AttachOnly;target.weaponGenerationKey=binding.generation;
-        target.sourceKey=source.sourceKey;target.groupId=1;target.priority=100;
-    }
+    binding.anchorKey=resolved.anchor;binding.trackKeys=resolved.tracks;
+    for(const auto i:profile_->slideTracks)spdlog::info("Slide follower {} -> source {}",profile_->tracks[i].runtimePath,binding.trackKeys[i]);
+    const auto& targets=resolved.targets;const auto targetCount=resolved.count;
     const auto status=slide_.bind(*profile_,binding,std::span(targets).first(targetCount));
     if(status!=Status::Ok){report(11,"slide grab target admission failed");spdlog::warn("Slide bind status={} colliders={}",static_cast<unsigned>(status),targetCount);return;}
+    bool accepted=true;
+    for(const auto& target:std::span(targets).first(targetCount)) {
+        weaponparts::WeaponPartResolutionQueryV1 query;query.weaponGenerationKey=binding.generation;query.sourceKey=target.sourceKey;query.bodyId=target.bodyId;
+        weaponparts::WeaponPartResolutionResultV1 resolution;
+        const auto result=parts_->queryWeaponPartTargetResolutionV1(rock_.owner(),&query,&resolution);
+        const bool won=result==Status::Ok&&resolution.matched&&resolution.winningOwnerToken==rock_.owner()&&resolution.groupId==1&&resolution.grabMode==weaponparts::WeaponPartGrabModeV1::AttachOnly;
+        spdlog::info("Slide target source={} body={} status={} matched={} owner={} group={} mode={} accepted={}",
+            target.sourceKey,target.bodyId,static_cast<unsigned>(result),resolution.matched,resolution.winningOwnerToken,resolution.groupId,static_cast<unsigned>(resolution.grabMode),won);
+        accepted=accepted&&won;
+    }
+    if(!accepted){reportSlide(slide_.clear());report(12,"ROCK did not grant every slide grab target");return;}
     spdlog::info("Glock slide ready: colliders={} followers={} authoringFrame={}; grab the slide with the free hand",targetCount,profile_->slideTracks.size(),binding.anchorKey);
     report(8,"slide grab and full follower motion ready");
     reportSlide(slide_.update(snapshot,paperState));
