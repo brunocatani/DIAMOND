@@ -68,7 +68,7 @@ add_test(NAME DiamondSlideTests COMMAND DiamondSlideTests "${CMAKE_CURRENT_SOURC
 add_executable(DiamondVariantTests tests/VariantTests.cpp)
 target_link_libraries(DiamondVariantTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
 target_compile_options(DiamondVariantTests PRIVATE /UNDEBUG)
-add_test(NAME DiamondVariantTests COMMAND DiamondVariantTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json")
+add_test(NAME DiamondVariantTests COMMAND DiamondVariantTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/glock-native-sources.json")
 
 if(POST_BUILD_COPY_PLUGIN)
   add_custom_target(DiamondTestProfile

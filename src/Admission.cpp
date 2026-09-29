@@ -1,5 +1,6 @@
 #include "Admission.h"
 #include <algorithm>
+#include <charconv>
 
 namespace diamond {
 int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::WeaponCompositionStateV1& state,
@@ -29,26 +30,42 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
     }
     return match;
 }
-std::uint64_t resolveSource(std::string_view path,std::uint64_t generation,
+std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
     std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {
     if(path.empty()||!generation)return 0;
     const auto name=[](const auto& node){
         const auto end=std::find(std::begin(node.name),std::end(node.name),'\0');
         return std::string_view(node.name,static_cast<std::size_t>(end-std::begin(node.name)));
     };
+    const auto attachmentWrapper=[weaponForm](std::string_view value,std::string_view expected,std::string_view childBone) {
+        // The observed native Glock assembly retains these attachment frames
+        // between HKX bones. Skip only this contract, never arbitrary ancestors
+        // or another animated bone. The instance wrapper must name this weapon.
+        if(expected!="Weapon")return false;
+        if(value=="P-Receiver")return true;
+        if(value=="P-Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
+        if(!value.starts_with("Weapon  (")||value.size()!=18||value.back()!=')')return false;
+        std::uint32_t form{};const auto* first=value.data()+9;const auto* last=value.data()+17;
+        const auto parsed=std::from_chars(first,last,form,16);
+        return parsed.ec==std::errc{}&&parsed.ptr==last&&form==weaponForm;
+    };
+    const auto leaf=path.substr(path.find_last_of('/')==std::string_view::npos?0:path.find_last_of('/')+1);
     std::uint64_t result=0;
     for(const auto& source:sources) {
-        if(source.weaponGenerationKey!=generation||!source.sourceKey)continue;
+        if(source.weaponGenerationKey!=generation||!source.sourceKey||name(source)!=leaf)continue;
         auto remaining=path;
         const auto* node=&source;
+        std::string_view childBone;
         bool matched=false;
         // Source path depth is bounded independently of a malformed/cyclic catalog.
         for(std::size_t depth=0;depth<64&&node;++depth) {
             const auto separator=remaining.find_last_of('/');
             const auto component=separator==std::string_view::npos?remaining:remaining.substr(separator+1);
-            if(name(*node)!=component)break;
-            if(separator==std::string_view::npos){matched=true;break;}
-            remaining=remaining.substr(0,separator);
+            if(name(*node)==component) {
+                if(separator==std::string_view::npos){matched=true;break;}
+                childBone=component;
+                remaining=remaining.substr(0,separator);
+            }else if(!attachmentWrapper(name(*node),component,childBone))break;
             const auto parentKey=node->parentKey;
             node=nullptr;
             for(const auto& parent:sources)if(parent.sourceKey==parentKey&&parent.weaponGenerationKey==generation){
@@ -60,15 +77,15 @@ std::uint64_t resolveSource(std::string_view path,std::uint64_t generation,
     }
     return result;
 }
-SourceBinding bindSlideSources(const Profile& profile,std::uint64_t generation,
+SourceBinding bindSlideSources(const Profile& profile,std::uint32_t weaponForm,std::uint64_t generation,
     std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {
     using namespace rock::api::weaponparts;
     SourceBinding binding;
-    binding.anchor=resolveSource(profile.framePath,generation,sources);
+    binding.anchor=resolveSource(profile.framePath,weaponForm,generation,sources);
     if(!binding.anchor)return binding;
     for(const auto index:profile.slideTracks) {
         if(index>=binding.tracks.size()||index>=profile.tracks.size())return binding;
-        binding.tracks[index]=resolveSource(profile.tracks[index].runtimePath,generation,sources);
+        binding.tracks[index]=resolveSource(profile.tracks[index].runtimePath,weaponForm,generation,sources);
         if(!binding.tracks[index]){binding.status=SourceBindingStatus::MissingPart;binding.failedTrack=index;return binding;}
     }
     const auto find=[&](std::uint64_t key)->const SourceV1* {
@@ -76,7 +93,7 @@ SourceBinding bindSlideSources(const Profile& profile,std::uint64_t generation,
         return nullptr;
     };
     const auto primaryKey=binding.tracks[profile.slideTrack];const auto* primary=find(primaryKey);
-    if(!primary||primary->parentKey!=binding.anchor){binding.status=SourceBindingStatus::WrongSlideParent;return binding;}
+    if(!primary){binding.status=SourceBindingStatus::MissingPart;return binding;}
     for(const auto& source:sources) {
         if(source.weaponGenerationKey!=generation||source.bodyId==0x7fffffff)continue;
         const auto* node=&source;bool descendant=false;

@@ -15,7 +15,7 @@ namespace diamond {
     // active OMODs must belong to the exported, checked slot catalog.
     int selectSlideVariant(const ResolvedSlidePack&,const rock::api::weapon::WeaponCompositionStateV1&,
         std::span<const rock::api::weapon::WeaponCompositionEntryV1>) noexcept;
-    enum class SourceBindingStatus {Ready,MissingFrame,MissingPart,WrongSlideParent,NoColliders,TooManyColliders};
+    enum class SourceBindingStatus {Ready,MissingFrame,MissingPart,NoColliders,TooManyColliders};
     struct SourceBinding {
         SourceBindingStatus status{SourceBindingStatus::MissingFrame};
         std::uint64_t anchor{};
@@ -23,11 +23,12 @@ namespace diamond {
         std::array<rock::api::weaponparts::WeaponPartTargetV1,rock::api::weaponparts::kMaxTargets> targets;
         std::uint32_t count{},failedTrack{};
     };
-    SourceBinding bindSlideSources(const Profile&,std::uint64_t generation,
+    SourceBinding bindSlideSources(const Profile&,std::uint32_t weaponForm,std::uint64_t generation,
         std::span<const rock::api::weaponparts::SourceV1>) noexcept;
 
     // Catalog keys are valid only for the exact generation supplied. Duplicate
-    // native paths fail closed; no "first similarly named node" fallback.
-    std::uint64_t resolveSource(std::string_view path,std::uint64_t generation,
+    // native paths fail closed. Only the observed Glock attachment wrappers
+    // may separate HKX bones; never choose the first similarly named node.
+    std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
         std::span<const rock::api::weaponparts::SourceV1> sources) noexcept;
 }

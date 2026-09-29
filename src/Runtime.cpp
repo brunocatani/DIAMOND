@@ -134,7 +134,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
     spdlog::info("Selected slide profile={} receiver={:08X} magazine={:08X} followers={} samples={}",profile_->recipeId,
         forms_.variants[selected].receiver,forms_.variants[selected].magazine,profile_->slideTracks.size(),profile_->frames);
-    const auto resolved=bindSlideSources(*profile_,equipped.weaponGenerationKey,std::span(sources_).first(copied));
+    const auto resolved=bindSlideSources(*profile_,equipped.weaponFormId,equipped.weaponGenerationKey,std::span(sources_).first(copied));
     if(resolved.status!=SourceBindingStatus::Ready) {
         report(7,"native slide binding incomplete; control remains inactive");
         spdlog::warn("Slide sources status={} failedTrack={} colliders={} catalog={}",static_cast<unsigned>(resolved.status),resolved.failedTrack,resolved.count,copied);

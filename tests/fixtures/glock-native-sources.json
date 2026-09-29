@@ -1,0 +1,479 @@
+{
+  "session": "2026-09-29 20:44:55",
+  "weaponForm": "1C000F9B",
+  "provenance": "ROCK WeaponParts source catalog recorded by DIAMOND at 20:45:17 and 20:45:34",
+  "snapshots": [
+    [
+      {
+        "key": 1,
+        "parent": 18,
+        "body": 873,
+        "name": "Sights:0"
+      },
+      {
+        "key": 2,
+        "parent": 19,
+        "body": 878,
+        "name": "SlideStop:0"
+      },
+      {
+        "key": 3,
+        "parent": 22,
+        "body": 876,
+        "name": "Trigger:0"
+      },
+      {
+        "key": 4,
+        "parent": 25,
+        "body": 875,
+        "name": "Button:0"
+      },
+      {
+        "key": 5,
+        "parent": 27,
+        "body": 874,
+        "name": "Barrel:0"
+      },
+      {
+        "key": 6,
+        "parent": 29,
+        "body": 872,
+        "name": "Parts:0"
+      },
+      {
+        "key": 7,
+        "parent": 29,
+        "body": 871,
+        "name": "Slide:0"
+      },
+      {
+        "key": 8,
+        "parent": 29,
+        "body": 870,
+        "name": "SlideSping:0"
+      },
+      {
+        "key": 9,
+        "parent": 31,
+        "body": 881,
+        "name": "MagSecond:0"
+      },
+      {
+        "key": 10,
+        "parent": 35,
+        "body": 880,
+        "name": "Bullet:0"
+      },
+      {
+        "key": 11,
+        "parent": 38,
+        "body": 879,
+        "name": "Mag:0"
+      },
+      {
+        "key": 12,
+        "parent": 13,
+        "body": 2147483647,
+        "name": "P-Scope"
+      },
+      {
+        "key": 13,
+        "parent": 16,
+        "body": 2147483647,
+        "name": "P-Receiver"
+      },
+      {
+        "key": 14,
+        "parent": 13,
+        "body": 2147483647,
+        "name": "P-Mag"
+      },
+      {
+        "key": 15,
+        "parent": 28,
+        "body": 2147483647,
+        "name": "P-Barrel"
+      },
+      {
+        "key": 16,
+        "parent": 17,
+        "body": 2147483647,
+        "name": "Weapon  (1C000F9B)"
+      },
+      {
+        "key": 17,
+        "parent": 0,
+        "body": 2147483647,
+        "name": "Weapon"
+      },
+      {
+        "key": 18,
+        "parent": 30,
+        "body": 2147483647,
+        "name": "SightsGlock19x"
+      },
+      {
+        "key": 19,
+        "parent": 13,
+        "body": 2147483647,
+        "name": "WeaponExtra2"
+      },
+      {
+        "key": 20,
+        "parent": 15,
+        "body": 2147483647,
+        "name": "ProjectileNode"
+      },
+      {
+        "key": 21,
+        "parent": 13,
+        "body": 2147483647,
+        "name": "CovertSidearmReceiver"
+      },
+      {
+        "key": 22,
+        "parent": 23,
+        "body": 2147483647,
+        "name": "WeaponTriggerHelper"
+      },
+      {
+        "key": 23,
+        "parent": 13,
+        "body": 2147483647,
+        "name": "WeaponTrigger"
+      },
+      {
+        "key": 24,
+        "parent": 13,
+        "body": 2147483647,
+        "name": "WeaponOptics2"
+      },
+      {
+        "key": 25,
+        "parent": 26,
+        "body": 2147483647,
+        "name": "WeaponOptics1Helper"
+      },
+      {
+        "key": 26,
+        "parent": 13,
+        "body": 2147483647,
+        "name": "WeaponOptics1"
+      },
+      {
+        "key": 27,
+        "parent": 28,
+        "body": 2147483647,
+        "name": "WeaponExtra1Helper"
+      },
+      {
+        "key": 28,
+        "parent": 13,
+        "body": 2147483647,
+        "name": "WeaponExtra1"
+      },
+      {
+        "key": 29,
+        "parent": 30,
+        "body": 2147483647,
+        "name": "WeaponBoltHelper"
+      },
+      {
+        "key": 30,
+        "parent": 13,
+        "body": 2147483647,
+        "name": "WeaponBolt"
+      },
+      {
+        "key": 31,
+        "parent": 14,
+        "body": 2147483647,
+        "name": "WeaponExtra3"
+      },
+      {
+        "key": 32,
+        "parent": 39,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild3"
+      },
+      {
+        "key": 33,
+        "parent": 39,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild4"
+      },
+      {
+        "key": 34,
+        "parent": 39,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild5"
+      },
+      {
+        "key": 35,
+        "parent": 36,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild2Helper"
+      },
+      {
+        "key": 36,
+        "parent": 39,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild2"
+      },
+      {
+        "key": 37,
+        "parent": 39,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild1"
+      },
+      {
+        "key": 38,
+        "parent": 39,
+        "body": 2147483647,
+        "name": "WeaponMagazineHelper"
+      },
+      {
+        "key": 39,
+        "parent": 14,
+        "body": 2147483647,
+        "name": "WeaponMagazine"
+      }
+    ],
+    [
+      {
+        "key": 40,
+        "parent": 52,
+        "body": 2147483647,
+        "name": "SightsGlock19x"
+      },
+      {
+        "key": 41,
+        "parent": 73,
+        "body": 2147483647,
+        "name": "WeaponExtra2"
+      },
+      {
+        "key": 42,
+        "parent": 75,
+        "body": 2147483647,
+        "name": "ProjectileNode"
+      },
+      {
+        "key": 43,
+        "parent": 73,
+        "body": 2147483647,
+        "name": "CovertSidearmReceiver"
+      },
+      {
+        "key": 44,
+        "parent": 45,
+        "body": 2147483647,
+        "name": "WeaponTriggerHelper"
+      },
+      {
+        "key": 45,
+        "parent": 73,
+        "body": 2147483647,
+        "name": "WeaponTrigger"
+      },
+      {
+        "key": 46,
+        "parent": 73,
+        "body": 2147483647,
+        "name": "WeaponOptics2"
+      },
+      {
+        "key": 47,
+        "parent": 73,
+        "body": 2147483647,
+        "name": "WeaponExtra1"
+      },
+      {
+        "key": 48,
+        "parent": 47,
+        "body": 2147483647,
+        "name": "WeaponExtra1Helper"
+      },
+      {
+        "key": 49,
+        "parent": 73,
+        "body": 2147483647,
+        "name": "WeaponOptics1"
+      },
+      {
+        "key": 50,
+        "parent": 49,
+        "body": 2147483647,
+        "name": "WeaponOptics1Helper"
+      },
+      {
+        "key": 51,
+        "parent": 52,
+        "body": 2147483647,
+        "name": "WeaponBoltHelper"
+      },
+      {
+        "key": 52,
+        "parent": 73,
+        "body": 2147483647,
+        "name": "WeaponBolt"
+      },
+      {
+        "key": 53,
+        "parent": 74,
+        "body": 2147483647,
+        "name": "WeaponExtra3"
+      },
+      {
+        "key": 54,
+        "parent": 71,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild3"
+      },
+      {
+        "key": 55,
+        "parent": 71,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild4"
+      },
+      {
+        "key": 56,
+        "parent": 71,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild5"
+      },
+      {
+        "key": 57,
+        "parent": 73,
+        "body": 2147483647,
+        "name": "P-Scope"
+      },
+      {
+        "key": 58,
+        "parent": 51,
+        "body": 889,
+        "name": "SlideSping:0"
+      },
+      {
+        "key": 59,
+        "parent": 68,
+        "body": 872,
+        "name": "Mag:0"
+      },
+      {
+        "key": 60,
+        "parent": 53,
+        "body": 870,
+        "name": "MagSecond:0"
+      },
+      {
+        "key": 61,
+        "parent": 72,
+        "body": 871,
+        "name": "Bullet:0"
+      },
+      {
+        "key": 62,
+        "parent": 51,
+        "body": 879,
+        "name": "Parts:0"
+      },
+      {
+        "key": 63,
+        "parent": 48,
+        "body": 877,
+        "name": "Barrel:0"
+      },
+      {
+        "key": 64,
+        "parent": 50,
+        "body": 876,
+        "name": "Button:0"
+      },
+      {
+        "key": 65,
+        "parent": 44,
+        "body": 875,
+        "name": "Trigger:0"
+      },
+      {
+        "key": 66,
+        "parent": 41,
+        "body": 873,
+        "name": "SlideStop:0"
+      },
+      {
+        "key": 67,
+        "parent": 40,
+        "body": 878,
+        "name": "Sights:0"
+      },
+      {
+        "key": 68,
+        "parent": 71,
+        "body": 2147483647,
+        "name": "WeaponMagazineHelper"
+      },
+      {
+        "key": 69,
+        "parent": 71,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild1"
+      },
+      {
+        "key": 70,
+        "parent": 71,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild2"
+      },
+      {
+        "key": 71,
+        "parent": 74,
+        "body": 2147483647,
+        "name": "WeaponMagazine"
+      },
+      {
+        "key": 72,
+        "parent": 70,
+        "body": 2147483647,
+        "name": "WeaponMagazineChild2Helper"
+      },
+      {
+        "key": 73,
+        "parent": 76,
+        "body": 2147483647,
+        "name": "P-Receiver"
+      },
+      {
+        "key": 74,
+        "parent": 73,
+        "body": 2147483647,
+        "name": "P-Mag"
+      },
+      {
+        "key": 75,
+        "parent": 47,
+        "body": 2147483647,
+        "name": "P-Barrel"
+      },
+      {
+        "key": 76,
+        "parent": 78,
+        "body": 2147483647,
+        "name": "Weapon  (1C000F9B)"
+      },
+      {
+        "key": 77,
+        "parent": 51,
+        "body": 888,
+        "name": "Slide:0"
+      },
+      {
+        "key": 78,
+        "parent": 0,
+        "body": 2147483647,
+        "name": "Weapon"
+      }
+    ]
+  ]
+}
