@@ -20,7 +20,7 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
         profile.slideTrack>=binding.trackKeys.size()||
         profile.slideTracks.size()>parts::kMaxDrives)return Status::InvalidArgument;
     for(const auto index:profile.slideTracks)if(index>=binding.trackKeys.size()||!binding.trackKeys[index])return Status::TargetUnavailable;
-    if(profile.grabPoints&&!disabled&&(!api_.grabLocations||!api_.grabLocations->setGrabPoints))return Status::UnsupportedMinor;
+    if(profile.grabPoints&&!disabled&&(!api_.grabLocations||!api_.grabLocations->setOperatingGrabPoints))return Status::UnsupportedMinor;
     if(profile.grabPoints&&profile.grabPoints->size()>parts::v1_3::kMaxGrabPoints)return Status::InvalidArgument;
     if(!disabled){
         const auto result=api_.parts->setWeaponPartTargetsV1(api_.owner,targets.data(),static_cast<std::uint32_t>(targets.size()));
@@ -34,7 +34,7 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
                 point.sourceKey=binding.trackKeys[profile.slideTrack];point.groupId=group;
                 point.handMask=saved.hands;point.radiusGame=saved.radius;std::copy(saved.position.begin(),saved.position.end(),point.pointInSource);
             }
-            const auto status=api_.grabLocations->setGrabPoints(api_.owner,points.data(),static_cast<unsigned>(profile.grabPoints->size()));
+            const auto status=api_.grabLocations->setOperatingGrabPoints(api_.owner,points.data(),static_cast<unsigned>(profile.grabPoints->size()));
             if(status!=Status::Ok){(void)clear();return status;}
         }
     }

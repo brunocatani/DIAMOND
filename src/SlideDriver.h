@@ -4,7 +4,7 @@
 #include <ROCK/Hands.h>
 #include <ROCK/InputV1_3.h>
 #include <ROCK/Weapon.h>
-#include <ROCK/WeaponPartsV1_3.h>
+#include <ROCK/WeaponPartsV1_4.h>
 #include <ROCK/Animation.h>
 #include <PAPERPhysicalReloadV2.h>
 #include <utility>
@@ -20,7 +20,7 @@ namespace diamond {
         const paper::physical_reload::v2::Api* paper{};
         bool externalControl{};
         const rock::api::animation::ApiV1* animation{};
-        const rock::api::weaponparts::v1_3::Api* grabLocations{};
+        const rock::api::weaponparts::v1_4::Api* grabLocations{};
     };
     struct SlideBinding {
         std::uint64_t generation{},anchorKey{};

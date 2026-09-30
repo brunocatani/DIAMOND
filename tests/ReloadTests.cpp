@@ -177,8 +177,8 @@ int main(int argc,char** argv) {
         const auto cue=std::find_if(soundProfile->cues.begin(),soundProfile->cues.end(),[&](const auto& c){return c.id==id;});
         return cue==soundProfile->cues.end()?std::ptrdiff_t(0):std::count(playedSounds.begin(),playedSounds.end(),cue->descriptor.localId);
     };
-    weaponparts::v1_3::Api pointApi{};pointApi.setGrabPoints=&registerPoints;
-    auto& partCollision=pointApi.v1_2;auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
+    weaponparts::v1_4::Api pointApi{};pointApi.setOperatingGrabPoints=&registerPoints;
+    auto& partCollision=pointApi.v1_3.v1_2;auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
     parts.getSample=&sample;partCollision.setCollisionSuppression=&suppressInstalledCollision;partCollision.clearCollisionSuppression=&clearInstalledCollision;
     parts.setWeaponPartDriveTargetsV1=&drive;parts.clearWeaponPartDriveTargetsV1=&clearDrive;parts.copyWeaponPartDriveApplicationResultsV1=&results;
     parts.getWeaponPartGripStateV1=&readGrip;parts.querySourcePose=&source;

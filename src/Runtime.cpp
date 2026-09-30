@@ -71,13 +71,13 @@ bool Runtime::connect() {
     spdlog::info("PAPER physical reload V2 connected: support-hand carry retained; manual bolt cycle opt-in available");
     if(rock_.connect(query,"DIAMOND")!=Status::Ok)return false;
     const auto pointApi=rock_.acquire(3,grabLocations_);
-    if(pointApi!=Status::Ok){spdlog::error("WeaponParts 1.3 is required for authored grabs; negotiation status={}",static_cast<unsigned>(pointApi));rock_.close();return false;}
+    if(pointApi!=Status::Ok){spdlog::error("WeaponParts 1.4 is required for authored grabs; negotiation status={}",static_cast<unsigned>(pointApi));rock_.close();return false;}
     const core::ApiV1* core{};
     if(rock_.acquire(5,core)!=Status::Ok||rock_.acquire(1,weapon_)!=Status::Ok||
         rock_.acquire(3,input_)!=Status::Ok||rock_.acquire(1,hands_)!=Status::Ok||
         rock_.acquire(1,collision_)!=Status::Ok||rock_.acquire(3,animation_)!=Status::Ok||rock_.acquire(3,grab_)!=Status::Ok||rock_.acquire(1,references_)!=Status::Ok){rock_.close();return false;}
-    partCollision_=&grabLocations_->v1_2;parts_=&partCollision_->v1;
-    spdlog::info("ROCK WeaponParts 1.3 connected: exact authored grab locations available");
+    partCollision_=&grabLocations_->v1_3.v1_2;parts_=&partCollision_->v1;
+    spdlog::info("ROCK WeaponParts 1.4 connected: driven authored grab locations with palm/thumb/index probes available");
     paper_=paper::api::PaperApi::inst;
     paper::api::PaperConsumerRegistrationV1 registration;
     std::memcpy(registration.modName,"DIAMOND",8);
