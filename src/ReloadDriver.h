@@ -32,6 +32,6 @@ namespace diamond {
         std::uint32_t lastCount_{};
         std::array<std::uint32_t,2> lastRawInput_{};
         bool inputLease_{},paperLease_{},leftGate_{},rightGate_{},handLease_{},reservation_{};
-        bool inputSeen_{},xArmed_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{};
+        bool inputSeen_{},reloadArmed_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{};
     };
 }

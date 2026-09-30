@@ -15,7 +15,7 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
     std::uint32_t count{};
     if(!native_.count(binding.weaponForm,count)||!native_.bindMagazine(profile,api_.slide.owner,*api_.slide.parts,binding.weaponForm,binding.generation,sources))return false;
     profile_=&profile;binding_=binding;lastCount_=count;chambered_=count>0;
-    spdlog::info("Reload ready: capacity={} loaded={} grip={} magazine={:06X}; physical left X eject, left-hand insertion, X/rack release",profile.capacity,count,profile.gripId,profile.record.localId);
+    spdlog::info("Reload ready: capacity={} loaded={} grip={} magazine={:06X}; firing-hand reload button eject/release, left-hand insertion",profile.capacity,count,profile.gripId,profile.record.localId);
     return true;
 }
 bool ReloadDriver::clearHand() noexcept {
@@ -34,7 +34,7 @@ bool ReloadDriver::clear() noexcept {
         const auto status=api_.slide.paper->clear(api_.slide.paperOwner);
         if(status==paper::api::PaperResultV1::Ok||status==paper::api::PaperResultV1::UnknownOwner)paperLease_=false;
     }
-    lastRawInput_.fill(0);inputSeen_=xArmed_=emptyLatched_=chambered_=feedOnClose_=inserted_=false;
+    lastRawInput_.fill(0);inputSeen_=reloadArmed_=emptyLatched_=chambered_=feedOnClose_=inserted_=false;
     return ok&&!rightGate_&&!inputLease_&&!paperLease_;
 }
 bool ReloadDriver::gate(const core::SnapshotV1& frame,Hand hand,std::uint32_t flags) noexcept {
@@ -82,11 +82,14 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     }
     paperLease_=true;
     input::v1_2::ReloadInputRequest capture;capture.weaponFormId=binding_.weaponForm;capture.weaponGenerationKey=binding_.generation;
+    // Match ROCK's firing-hand reload/scope routing, not the supply hand.
+    // In the tested right-hand Glock setup this is physical right A (button 7).
+    capture.hand=firing;
     if(api_.input->v1_1.v1.getSample(api_.slide.owner,&capture.sample)!=Status::Ok||api_.input->setReloadInput(api_.slide.owner,&capture)!=Status::Ok)
-        return fail("X reload input lease unavailable",slide);
+        return fail("firing-hand reload input lease unavailable",slide);
     inputLease_=true;input::v1_2::ReloadInputState button;
-    if(api_.input->getReloadInput(api_.slide.owner,&button)!=Status::Ok||!button.active||button.owner!=api_.slide.owner)return fail("X reload input lease lost",slide);
-    // Input 1.2 owns the game's X routing, but its press stream is intentionally
+    if(api_.input->getReloadInput(api_.slide.owner,&button)!=Status::Ok||!button.active||button.owner!=api_.slide.owner||button.hand!=capture.hand)return fail("firing-hand reload input lease lost",slide);
+    // Input 1.2 owns the game's reload routing, but its press stream is intentionally
     // drained during any SuppressOpenVrGameInput lease (including our right
     // firing gate). The published raw level remains physical. Require release
     // after acquisition/unavailable input; never replay a held UI button.
@@ -103,13 +106,13 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
                 static_cast<unsigned>(button.hand),button.held,button.pressSequence,rightGate_);
             lastRawInput_[index]=signature;
         }
-        if(index==0) {
-            if(!available)xArmed_=false;
-            else if(!raw.held)xArmed_=true;
-            else if(xArmed_){pressed=true;xArmed_=false;}
+        if(physical==capture.hand) {
+            if(!available)reloadArmed_=false;
+            else if(!raw.held)reloadArmed_=true;
+            else if(reloadArmed_){pressed=true;reloadArmed_=false;}
         }
     }
-    if(!inputSeen_)spdlog::info("Reload ownership active: frame={} PAPER flags={:08X} X owner={} hand={}",frame.frameIndex,paperState.statusFlags,button.owner,static_cast<unsigned>(button.hand));
+    if(!inputSeen_)spdlog::info("Reload ownership active: frame={} PAPER flags={:08X} input owner={} hand={}",frame.frameIndex,paperState.statusFlags,button.owner,static_cast<unsigned>(button.hand));
     inputSeen_=true;
     std::uint32_t count{};
     if(!native_.count(binding_.weaponForm,count))return fail("native equipped ammunition unavailable",slide);
@@ -122,11 +125,11 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     }
     if(pressed&&!slide.held()) {
         if(inserted_&&slide.locked()&&magazine_.phase()==MagazinePhase::Seated) {
-            slide.releaseLock();feedOnClose_=true;spdlog::info("Reload: X slide release");
+            slide.releaseLock();feedOnClose_=true;spdlog::info("Reload: captured button slide release");
         }else if(magazine_.phase()==MagazinePhase::Seated) {
             if(!native_.fill(binding_.weaponForm,0))return fail("native magazine removal count failed",slide);
             magazine_.eject();chambered_=false;feedOnClose_=false;inserted_=false;lastCount_=0;
-            spdlog::info("Reload: X magazine removed; waiting for free left hand");
+            spdlog::info("Reload: captured button magazine removed; waiting for free left hand");
         }
     }
     weaponparts::SourcePoseV1 anchor;

@@ -13,7 +13,8 @@ Transform hand;
 std::uint64_t gripSequence=1;
 std::uint32_t rounds=2,shells{},drives{};
 bool busy{},grip{},paperLease{},inputLease{},leftGate{},rightGate{},reservation{},poseLease{},absent{},carried{},failFill{};
-bool xHeld{},rawAvailable=true;
+bool reloadHeld{},leftHeld{},rawAvailable=true;
+Hand capturedHand=Hand::None;
 paper::api::PaperResultV1 paperResult=paper::api::PaperResultV1::Ok;
 animation::HandVisualAuthorityRequestV1 pose;
 Status ROCK_CALL targets(OwnerToken,const weaponparts::WeaponPartTargetV1*,std::uint32_t) noexcept{return Status::Ok;}
@@ -35,11 +36,11 @@ Status ROCK_CALL readHand(OwnerToken,Hand h,hands::HandFrameV1* out) noexcept {
 Status ROCK_CALL suppress(OwnerToken,const input::HandInputSuppressionRequestV1* value) noexcept{(value->hand==Hand::Left?leftGate:rightGate)=true;return Status::Ok;}
 Status ROCK_CALL clearGate(OwnerToken,Hand h) noexcept{(h==Hand::Left?leftGate:rightGate)=false;return Status::Ok;}
 Status ROCK_CALL sample(OwnerToken,SampleV1* s) noexcept{*s={};s->frameIndex=frame.frameIndex;s->worldGeneration=frame.worldGeneration;s->skeletonGeneration=frame.skeletonGeneration;s->providerGeneration=frame.providerGeneration;return Status::Ok;}
-Status ROCK_CALL capture(OwnerToken,const input::v1_2::ReloadInputRequest*) noexcept{inputLease=true;return Status::Ok;}
-Status ROCK_CALL clearCapture(OwnerToken) noexcept{inputLease=false;return Status::Ok;}
-Status ROCK_CALL button(OwnerToken owner,input::v1_2::ReloadInputState* s) noexcept{*s={};s->active=inputLease;s->owner=owner;s->hand=Hand::Left;return Status::Ok;}
+Status ROCK_CALL capture(OwnerToken,const input::v1_2::ReloadInputRequest* request) noexcept{assert(request->hand==Hand::Right);capturedHand=request->hand;inputLease=true;return Status::Ok;}
+Status ROCK_CALL clearCapture(OwnerToken) noexcept{inputLease=false;capturedHand=Hand::None;return Status::Ok;}
+Status ROCK_CALL button(OwnerToken owner,input::v1_2::ReloadInputState* s) noexcept{*s={};s->active=inputLease;s->owner=owner;s->hand=capturedHand;return Status::Ok;}
 Status ROCK_CALL rawButton(OwnerToken,Hand h,std::uint32_t id,input::RawWandButtonStateV1* s) noexcept {
-    assert(id==7);*s={};s->available=rawAvailable;s->held=h==Hand::Left&&xHeld;s->sampleSequence=frame.frameIndex;
+    assert(id==7);*s={};s->available=rawAvailable;s->held=h==Hand::Right?reloadHeld:leftHeld;s->sampleSequence=frame.frameIndex;
     s->availabilityReason=rawAvailable?input::InputAvailabilityReasonV1::Available:input::InputAvailabilityReasonV1::BlockingMenu;return Status::Ok;
 }
 Status ROCK_CALL interaction(OwnerToken,Hand h,grab::HandInteractionStateV1* s) noexcept {
@@ -98,34 +99,37 @@ int main(int argc,char** argv) {
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
-    xHeld=true;bind();step();assert(paperLease&&inputLease&&!rightGate&&!absent);
+    reloadHeld=true;bind();step();assert(paperLease&&inputLease&&!rightGate&&!absent);
     step();assert(!absent); // held at admission never replays a menu accept
-    xHeld=false;step();rawAvailable=false;xHeld=true;step();rawAvailable=true;step();assert(!absent);
-    xHeld=false;step();
+    reloadHeld=false;step();rawAvailable=false;reloadHeld=true;step();rawAvailable=true;step();assert(!absent);
+    reloadHeld=false;step();
+    // The observed runtime press is physical right A. Only that hand is
+    // reserved from native reload and allowed to run the DIAMOND action.
+    leftHeld=true;step();assert(!absent&&capturedHand==Hand::Right);leftHeld=false;step();
     rounds=0;step();assert(slide.locked()&&rightGate&&drives==profile.slideTracks.size());
     // Input 1.2 pressSequence stays zero, as in ROCK while the right firing
-    // gate is active. Raw physical X still starts exactly one removal.
-    busy=true;xHeld=true;step();assert(absent&&!carried&&rounds==0&&!poseLease);
+    // gate is active. Raw firing-hand input still starts exactly one removal.
+    busy=true;reloadHeld=true;step();assert(absent&&!carried&&rounds==0&&!poseLease);
     for(int i=0;i<3;++i)step();assert(!carried); // held X cannot supply repeatedly
-    xHeld=false;step();
+    reloadHeld=false;step();
     busy=false;handAt(100);step();assert(carried&&poseLease&&leftGate&&reservation);
     assert(pose.fingerLocalTransformMask==32767&&pose.flags==3);
     for(int i=0;i<15;++i)for(int j=0;j<9;++j)assert(pose.fingerLocalTransforms[i].rotate[j]==mag.fingers[i].rotate[j]);
     handAt(mag.travel);step();assert(carried);
     handAt(0);step();assert(!absent&&!carried&&rounds==mag.capacity&&!poseLease&&!leftGate&&!reservation&&slide.locked()&&rightGate);
-    xHeld=true;step();xHeld=false;for(int i=0;i<30;++i)step();assert(!slide.locked()&&!slide.active()&&!rightGate&&paperLease&&shells==0);
+    reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();assert(!slide.locked()&&!slide.active()&&!rightGate&&paperLease&&shells==0);
     // Rack a live chamber: exactly one engine shell and one native round.
     grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
     hand=transform(sampleSlide(profile,profile.slideTrack,1));step();assert(shells==1&&rounds==mag.capacity-1);
     for(int i=0;i<5;++i)step();assert(shells==1);
     grip=false;for(int i=0;i<30;++i)step();assert(!rightGate&&paperLease);
     // Native refill/removal failure unwinds all leases without a new clone.
-    failFill=true;xHeld=true;++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
+    failFill=true;reloadHeld=true;++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
     assert(reload.update(frame,test::paper,slide).event==SlideEvent::Failed);
     assert(!reload.bound()&&!carried&&!absent&&!paperLease&&!inputLease&&!leftGate&&!rightGate&&!reservation&&!poseLease);
-    failFill=false;xHeld=false;bind();step();paperResult=paper::api::PaperResultV1::NotReady;
+    failFill=false;reloadHeld=false;bind();step();paperResult=paper::api::PaperResultV1::NotReady;
     ++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;const auto denied=reload.update(frame,test::paper,slide);
     assert(denied.event==SlideEvent::Failed&&denied.status==static_cast<std::uint32_t>(paperResult));
     assert(!reload.bound()&&!paperLease&&!inputLease);
-    std::cout<<"PASS: production reload loop, empty lock, X capture, busy-hand supply, authored insertion, release, single shell/round, failure cleanup\n";
+    std::cout<<"PASS: production reload loop, empty lock, firing-hand capture, busy-hand supply, authored insertion, release, single shell/round, failure cleanup\n";
 }
