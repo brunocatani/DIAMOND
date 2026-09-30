@@ -264,6 +264,30 @@ int main(int argc,char** argv) {
     // fresh spawn or duplicate. It is not necessary to draw another from pouch.
     heldReference=0;step();for(int i=0;i<3;++i)step();assert(spawned==beforeSpare+1);
     heldReference=spare;step();assert(guideLease&&poseLease&&spawned==beforeSpare+1);
+    // Tactical reload: ejecting a loaded magazine retains exactly one round.
+    assert(rounds==1&&!rightGate);
+    handAt(mag.travel);for(int i=0;i<5;++i)step();handAt(0);for(int i=0;i<8;++i)step();
+    assert(!absent&&rounds==mag.capacity+1&&!rightGate&&!slide.active());
+    --rounds;step();assert(rounds==mag.capacity&&!rightGate); // fire immediately, no rack
+    reloadHeld=true;step();reloadHeld=false;for(int i=0;i<5;++i)step();
+    assert(absent&&rounds==1&&!rightGate);
+    rounds=0;step();assert(rightGate); // retained chamber can fire once without a magazine
+    // An empty full manual pull stays back, including over-pull and release.
+    ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
+    hand=transform(sampleSlide(profile,profile.slideTrack,1));step();assert(slide.locked());
+    for(int k=0;k<3;++k)hand.translate[k]+=hand.translate[k]-transform(sampleSlide(profile,profile.slideTrack,0)).translate[k];
+    step();grip=false;for(int i=0;i<30;++i)step();assert(slide.locked()&&rightGate&&rounds==0);
+    reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();assert(!slide.locked()&&!slide.active()&&rightGate&&rounds==0);
+    // Repeating the empty gesture re-latches; explicit release cannot create ammo.
+    ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
+    hand=transform(sampleSlide(profile,profile.slideTrack,1));step();grip=false;for(int i=0;i<30;++i)step();assert(slide.locked());
     assert(reload.clear()&&!guideLease&&!poseLease&&!installedCollisionSuppressed);
+    // With an empty magazine still seated, manually holding the catch also
+    // makes the next button press a slide release, not another magazine drop.
+    rounds=0;reloadHeld=false;bind();step();assert(slide.locked());
+    ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,1));step();
+    grip=false;step();reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();
+    assert(!slide.locked()&&!slide.active()&&!absent&&rounds==0&&rightGate);
+    assert(reload.clear());
     std::cout<<"PASS: production reload loop, empty lock, firing-hand capture, busy-hand supply, authored insertion, release, single shell/round, failure cleanup\n";
 }

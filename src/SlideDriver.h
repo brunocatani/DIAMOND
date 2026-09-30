@@ -45,6 +45,7 @@ namespace diamond {
         void externalControl(bool value) noexcept {api_.externalControl=value;}
         void lockOpen() noexcept {locked_=true;motion_.holdOpen();}
         void releaseLock() noexcept {locked_=false;}
+        void allowManualUnlock(bool value) noexcept {manualUnlock_=value;}
         bool locked() const noexcept {return locked_;}
         bool held() const noexcept {return motion_.held();}
         bool active() const noexcept {return motion_.active()||drive_;}
@@ -61,6 +62,6 @@ namespace diamond {
         std::uint64_t gripSequence_{},blockedSequence_{},firstDriveFrame_{},lastDriveFrame_{};
         rock::api::Hand blockedHand_{rock::api::Hand::None};
         bool targets_{},control_{},inputGate_{},drive_{},applied_{},closing_{},cleanupPending_{},clearTargetsPending_{};
-        bool locked_{},rackLatched_{},rackPending_{};
+        bool locked_{},rackLatched_{},rackPending_{},manualUnlock_{true};
     };
 }

@@ -46,6 +46,6 @@ namespace diamond {
         std::uint64_t magazineCommand_{};
         bool releasingMagazine_{},targetLease_{},contactLease_{};
         bool inputLease_{},paperLease_{},rightGate_{},handLease_{};
-        bool inputSeen_{},reloadArmed_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{};
+        bool inputSeen_{},reloadArmed_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{},manualLock_{};
     };
 }

@@ -49,7 +49,7 @@ bool ReloadDriver::clear() noexcept {
         const auto status=api_.slide.paper->clear(api_.slide.paperOwner);
         if(status==paper::api::PaperResultV1::Ok||status==paper::api::PaperResultV1::UnknownOwner)paperLease_=false;
     }
-    lastRawInput_.fill(0);inputSeen_=reloadArmed_=emptyLatched_=chambered_=feedOnClose_=inserted_=false;
+    lastRawInput_.fill(0);inputSeen_=reloadArmed_=emptyLatched_=chambered_=feedOnClose_=inserted_=manualLock_=false;
     return ok&&!rightGate_&&!inputLease_&&!paperLease_;
 }
 bool ReloadDriver::gate(const core::SnapshotV1& frame,Hand hand,std::uint32_t flags) noexcept {
@@ -86,10 +86,11 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         magazineCommand_=0;
         if(releasingMagazine_) {
             if((held.flags&(1u<<3))&&held.targetFormId==magazineReference_)return false;
-            if(!native_.consumeMagazine(magazineReference_)||!native_.fill(binding_.weaponForm,profile_->capacity))return false;
-            magazineReference_=0;releasingMagazine_=false;magazine_.seat();inserted_=true;emptyLatched_=false;chambered_=false;lastCount_=profile_->capacity;
+            const auto loaded=profile_->capacity+(chambered_?1u:0u);
+            if(!native_.consumeMagazine(magazineReference_)||!native_.fill(binding_.weaponForm,loaded))return false;
+            magazineReference_=0;releasingMagazine_=false;magazine_.seat();inserted_=!chambered_;emptyLatched_=false;lastCount_=loaded;
             if(!clearHand())return false;
-            spdlog::info("Reload: physical magazine seated and retired; native rounds={}; rack or release slide",profile_->capacity);
+            spdlog::info("Reload: physical magazine seated; magazine={} chamber={} total={}; {}",profile_->capacity,chambered_,loaded,chambered_?"ready to fire":"rack or release slide");
             return true;
         }
         if(!handValid||held.targetFormId!=magazineReference_||!(held.flags&(1u<<3)))return false;
@@ -238,19 +239,22 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     std::uint32_t count{};
     if(!native_.count(binding_.weaponForm,count))return fail("native equipped ammunition unavailable",slide);
     if(count!=lastCount_)spdlog::info("Reload native count: {} -> {} magazinePhase={} chamber={} locked={}",lastCount_,count,static_cast<unsigned>(magazine_.phase()),chambered_,slide.locked());
-    if(count<lastCount_)chambered_=count>0;
+    if(count<lastCount_)chambered_=magazine_.phase()==MagazinePhase::Seated&&count>0;
     lastCount_=count;
     if(magazine_.phase()==MagazinePhase::Seated&&count==0&&!emptyLatched_) {
         slide.lockOpen();emptyLatched_=true;chambered_=false;feedOnClose_=false;
         spdlog::info("Reload: empty magazine; full slide/barrel group locked open");
     }
     if(pressed&&!slide.held()) {
-        if(inserted_&&slide.locked()&&magazine_.phase()==MagazinePhase::Seated) {
-            slide.releaseLock();feedOnClose_=true;spdlog::info("Reload: captured button slide release");
+        if(slide.locked()&&(inserted_||manualLock_||magazine_.phase()!=MagazinePhase::Seated)) {
+            slide.releaseLock();manualLock_=false;emptyLatched_=true;
+            feedOnClose_=magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;
+            spdlog::info("Reload: captured button slide release; feed={}",feedOnClose_);
         }else if(magazine_.phase()==MagazinePhase::Seated) {
-            if(!native_.fill(binding_.weaponForm,0)||!native_.startDrop(count>0))return fail("native magazine removal failed",slide);
-            magazine_.eject();chambered_=false;feedOnClose_=false;inserted_=false;lastCount_=0;
-            spdlog::info("Reload: magazine removed; draw from the chest pouch or pick up a matching world magazine");
+            const auto retained=chambered_?1u:0u;
+            if(!native_.fill(binding_.weaponForm,retained)||!native_.startDrop(count>retained))return fail("native magazine removal failed",slide);
+            magazine_.eject();feedOnClose_=false;inserted_=false;lastCount_=retained;
+            spdlog::info("Reload: magazine removed; retained chamber={}; draw from pouch or recover a magazine",retained);
         }
     }
     weaponparts::SourcePoseV1 anchor;
@@ -259,9 +263,11 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     const bool handValid=api_.slide.hands->getHandFrameV1(api_.slide.owner,Hand::Left,&hand)==Status::Ok&&handMatches(hand,frame);
     if(!updateMagazine(frame,anchor.world,hand,handValid,pouchGrab))return fail("physical magazine handoff or guide failed",slide);
     const bool wasLocked=slide.locked();
+    slide.allowManualUnlock(magazine_.phase()==MagazinePhase::Seated&&lastCount_>0);
     auto update=slide.update(frame,paperState);
     if(update.event==SlideEvent::Failed){auto failure=fail(update.reason,slide);failure.status=update.status;return failure;}
     if(!slide.bound())return fail("slide control interrupted physical reload",slide);
+    if(slide.held()&&slide.locked()&&lastCount_==0)manualLock_=true;
     if(slide.takeRack()) {
         if(chambered_) {
             if(!native_.count(binding_.weaponForm,count)||!count||!native_.ejectShell(binding_.weaponForm)||!native_.fill(binding_.weaponForm,count-1))return fail("manual rack shell ejection failed",slide);
@@ -269,8 +275,12 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
             spdlog::info("Reload: manual rack emitted native casing; rounds={}",lastCount_);
         }
         feedOnClose_=magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;
+        if(!feedOnClose_) {
+            slide.lockOpen();manualLock_=true;emptyLatched_=true;
+            spdlog::info("Reload: full manual pull on empty weapon; slide latched until release");
+        }
     }
-    if(wasLocked&&!slide.locked()&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0){feedOnClose_=true;spdlog::info("Reload: manual pull released slide catch");}
+    if(wasLocked&&!slide.locked()&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0){feedOnClose_=true;manualLock_=false;spdlog::info("Reload: manual pull released slide catch");}
     if(update.event==SlideEvent::Returned&&feedOnClose_){chambered_=true;feedOnClose_=false;inserted_=false;spdlog::info("Reload: slide closed; firing enabled");}
     const bool absent=magazine_.phase()!=MagazinePhase::Seated;
     if(absent) {
@@ -289,7 +299,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         magazineCollisionLease_=false;spdlog::info("Reload: seated magazine collision restored");
     }
     if(!native_.present(anchor.world,absent,frame.deltaSeconds))return fail("magazine visual scene changed",slide);
-    if(!chambered_||magazine_.phase()!=MagazinePhase::Seated||slide.active()) {
+    if(!chambered_||slide.active()) {
         if(!gate(frame,Hand::Right,static_cast<std::uint32_t>(input::HandInputSuppressionFlagV1::SuppressOpenVrGameInput)))return fail("physical reload firing gate rejected",slide);
     }else if(rightGate_) {
         if(!cleared(api_.input->v1_1.v1.clearHandInputSuppressionV1(api_.slide.owner,Hand::Right)))return fail("physical reload firing gate cleanup failed",slide);

@@ -125,7 +125,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         hands::HandFrameV1 hand;
         if(!readHand(frame,hand_,hand))return fail("tracked hand lost while pulling");
         motion_.pull(transformPoint(inverse(anchor.world),position(hand.transform)));
-        if(locked_&&motion_.overpulled())locked_=false;
+        if(locked_&&manualUnlock_&&motion_.overpulled())locked_=false;
         if(locked_)motion_.holdOpen();
         if(!rackLatched_&&motion_.progress()>=.98f){rackPending_=true;rackLatched_=true;}
         if(motion_.progress()<.5f)rackLatched_=false;
