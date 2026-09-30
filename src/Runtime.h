@@ -2,6 +2,8 @@
 #include "Admission.h"
 #include "SlideDriver.h"
 #include "ReloadDriver.h"
+#include "AmmoPouch.h"
+#include "MagazineHands.h"
 #include <ROCK/Client.h>
 #include <ROCK/InputV1_2.h>
 #include <PAPERPhysicalReloadApi.h>
@@ -22,6 +24,7 @@ namespace diamond {
         void report(int state,const char* message);
         void reportSlide(const SlideUpdate& update);
         void clearMechanisms();
+        bool pouchInput(const rock::api::core::SnapshotV1&);
         std::optional<SlidePack> pack_;
         const Profile* profile_{};
         ResolvedSlidePack forms_;
@@ -30,6 +33,7 @@ namespace diamond {
         const rock::api::weaponparts::ApiV1* parts_{};
         const rock::api::weaponparts::v1_2::Api* partCollision_{};
         const rock::api::hands::ApiV1* hands_{};
+        const rock::api::references::ApiV1* references_{};
         const rock::api::input::v1_2::Api* input_{};
         const rock::api::animation::ApiV1* animation_{};
         const rock::api::grab::v1_3::Api* grab_{};
@@ -47,6 +51,11 @@ namespace diamond {
         SlideDriver slide_;
         ReloadDriver reload_;
         std::vector<MagazineProfile> magazines_;
+        AmmoPouch pouch_;
+        std::optional<PouchConfig> pouchConfig_;
+        PouchPress pouchPress_;
+        MagazineHands magazineHands_;
+        bool pouchGrab_{},magazineGripFailed_{};
         bool nativeReady_{},cleanupPending_{};
         const char* lastSlideFailure_{};
         std::uint32_t lastSlideFailureStatus_{};

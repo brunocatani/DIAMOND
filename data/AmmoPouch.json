@@ -1,0 +1,9 @@
+{
+  "chestLocal": {
+    "translate": [6.7656, 9.8, 7.8844],
+    "rotate": [0, 0, 1, 1, 0, 0, 0, 1, 0],
+    "scale": 0.8
+  },
+  "grabCenter": [0, 4, 5],
+  "grabHalfExtents": [9, 7, 8]
+}

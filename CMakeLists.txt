@@ -20,12 +20,12 @@ add_subdirectory("${COMMON_LIB_F4VR_PATH}/CommonLibF4" "CommonLibF4" EXCLUDE_FRO
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
-add_library(DiamondProfile STATIC src/Profile.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp)
+add_library(DiamondProfile STATIC src/Profile.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/PouchConfig.cpp)
 target_compile_features(DiamondProfile PUBLIC cxx_std_23)
 target_include_directories(DiamondProfile PUBLIC src "${RPS_SDK_ROOT}/SDK/ROCK/include")
 target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json)
 
-add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/exports.def)
+add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/AmmoPouch.cpp src/MagazineHands.cpp src/exports.def)
 target_compile_features(DIAMOND PRIVATE cxx_std_23)
 target_compile_definitions(DIAMOND PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 target_include_directories(DIAMOND PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
@@ -84,12 +84,23 @@ target_compile_options(DiamondReloadTests PRIVATE /UNDEBUG)
 add_test(NAME DiamondReloadTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json")
 add_test(NAME DiamondDrumReloadTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json" 0x2e6c)
 
+add_executable(DiamondPouchTests tests/PouchTests.cpp)
+target_link_libraries(DiamondPouchTests PRIVATE DiamondProfile)
+target_compile_options(DiamondPouchTests PRIVATE /UNDEBUG)
+add_test(NAME DiamondPouchTests COMMAND DiamondPouchTests "${CMAKE_CURRENT_SOURCE_DIR}/data/AmmoPouch.json")
+add_executable(DiamondMagazineHandsTests tests/MagazineHandsTests.cpp src/MagazineHands.cpp)
+target_link_libraries(DiamondMagazineHandsTests PRIVATE DiamondProfile)
+target_compile_options(DiamondMagazineHandsTests PRIVATE /UNDEBUG)
+add_test(NAME DiamondMagazineHandsTests COMMAND DiamondMagazineHandsTests "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json")
+add_dependencies(DiamondReloadTests DiamondPouchTests DiamondMagazineHandsTests)
+
 if(POST_BUILD_COPY_PLUGIN)
   add_custom_target(DiamondTestProfile
     COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/Glock.json"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/GlockMagazines.json"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/AmmoPouch.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/AmmoPouch.json"
     DEPENDS DIAMOND DiamondProfileCheck
     COMMENT "Validating and deploying the authored Glock slide variant pack")
 endif()

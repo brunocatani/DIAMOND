@@ -20,13 +20,16 @@ namespace diamond {
     public:
         bool connect(ReloadServices services) noexcept {api_=services;return native_.initialize();}
         bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>);
-        SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&);
+        SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&,bool pouchGrab=false);
+        // Until a queued supply is adopted, ordinary world-magazine posing can
+        // handle its actual grab. Only the active insertion path owns the hand.
+        bool ownsMagazineHand() const noexcept {return magazine_.carried();}
         bool clear() noexcept;
         bool bound() const noexcept {return profile_!=nullptr;}
     private:
         bool clearHand() noexcept;
         bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);
-        bool updateMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool handValid);
+        bool updateMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool handValid,bool pouchGrab);
         bool gate(const rock::api::core::SnapshotV1&,rock::api::Hand,std::uint32_t) noexcept;
         SlideUpdate fail(const char*,SlideDriver&,std::uint32_t status=0) noexcept;
         ReloadServices api_;

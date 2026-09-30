@@ -67,7 +67,7 @@ bool ReloadDriver::handPose(const core::SnapshotV1& frame,const Transform& magaz
     if(api_.animation->setHandVisualAuthorityV1(api_.slide.owner,&pose)!=Status::Ok)return false;
     handLease_=true;return true;
 }
-bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform& weaponWorld,const hands::HandFrameV1& hand,bool handValid) {
+bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform& weaponWorld,const hands::HandFrameV1& hand,bool handValid,bool pouchGrab) {
     auto& grabApi=api_.grab->v1_2.v1_1.v1;const auto owner=api_.slide.owner;
     grab::HandInteractionStateV1 held;
     if(grabApi.getHandInteractionStateV1(owner,Hand::Left,&held)!=Status::Ok||!(held.flags&1)||
@@ -94,15 +94,17 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         if(!handValid||held.targetFormId!=magazineReference_||!(held.flags&(1u<<3)))return false;
         magazine_.supply(*profile_,compose(inverse(weaponWorld),hand.transform));
         spdlog::info("Reload: physical magazine held ref={:08X} body={} grip={}",magazineReference_,held.primaryBodyId,held.gripSequence);
+        if(!magazine_.carried())magazineReference_=0; // Spare drawn before ejection: normal world grip owns it.
     }
     if(magazine_.carried()&&(!(held.flags&(1u<<3))||held.targetFormId!=magazineReference_)) {
         spdlog::info("Reload: magazine released to world ref={:08X}",magazineReference_);
         magazineReference_=0;magazine_.dropped();return clearHand();
     }
-    if(magazine_.phase()==MagazinePhase::Waiting&&handValid) {
+    if((magazine_.phase()==MagazinePhase::Waiting||magazine_.phase()==MagazinePhase::Seated)&&handValid) {
         constexpr auto occupied=(1u<<3)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<7)|(1u<<13)|(1u<<14)|(1u<<22)|(1u<<23);
+        if(pouchGrab&&((held.flags&occupied)||held.heldBodyCount))spdlog::info("Ammo pouch draw ignored: left hand occupied flags={:08X} ref={:08X}",held.flags,held.targetFormId);
         Transform recovered;
-        if((held.flags&(1u<<3))&&native_.magazinePose(held.targetFormId,recovered)) {
+        if(magazine_.phase()==MagazinePhase::Waiting&&(held.flags&(1u<<3))&&native_.magazinePose(held.targetFormId,recovered)) {
             // Published interaction state may still describe a released grab.
             // Confirm live ownership before adopting it or logging recovery.
             grab::v1_3::HeldObjectPose live;
@@ -111,13 +113,13 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             if(status!=Status::Ok||live.referenceFormId!=held.targetFormId||live.gripSequence!=held.gripSequence)return false;
             magazineReference_=held.targetFormId;magazine_.supply(*profile_,compose(inverse(weaponWorld),hand.transform));
             spdlog::info("Reload: recovered compatible magazine ref={:08X}",magazineReference_);
-        }else if(!(held.flags&occupied)&&!held.heldBodyCount&&(held.phase==grab::HandInteractionPhaseV1::Idle||held.phase==grab::HandInteractionPhaseV1::Touching)) {
+        }else if(pouchGrab&&!(held.flags&occupied)&&!held.heldBodyCount&&(held.phase==grab::HandInteractionPhaseV1::Idle||held.phase==grab::HandInteractionPhaseV1::Touching)) {
             const auto desired=compose(hand.transform,inverse(profile_->handInMagazine));
             magazineReference_=native_.spawnMagazine(desired);if(!magazineReference_)return false;
             grab::ForceGrabRequestV1 request;request.hand=Hand::Left;request.targetFormId=magazineReference_;request.maxDistanceGame=128;
             request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;request.providerGeneration=frame.providerGeneration;
             if(grabApi.requestForceGrabV1(owner,&request,&magazineCommand_)!=Status::RequestQueued||!magazineCommand_)return false;
-            spdlog::info("Reload: matching full physical magazine supplied ref={:08X}; grab command={}",magazineReference_,magazineCommand_);
+            spdlog::info("Ammo pouch: matching magazine drawn ref={:08X}; grab command={}",magazineReference_,magazineCommand_);
             return true;
         }
     }
@@ -183,7 +185,7 @@ SlideUpdate ReloadDriver::fail(const char* reason,SlideDriver& slide,std::uint32
     slide.clear();clear();slide.externalControl(false);
     return {SlideEvent::Failed,reason,status};
 }
-SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState,SlideDriver& slide) {
+SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState,SlideDriver& slide,bool pouchGrab) {
     if(!profile_)return slide.update(frame,paperState);
     Hand firing{};
     if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&firing)!=Status::Ok||firing!=Hand::Right)
@@ -248,14 +250,14 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         }else if(magazine_.phase()==MagazinePhase::Seated) {
             if(!native_.fill(binding_.weaponForm,0)||!native_.startDrop(count>0))return fail("native magazine removal failed",slide);
             magazine_.eject();chambered_=false;feedOnClose_=false;inserted_=false;lastCount_=0;
-            spdlog::info("Reload: captured button magazine removed; waiting for free left hand");
+            spdlog::info("Reload: magazine removed; draw from the chest pouch or pick up a matching world magazine");
         }
     }
     weaponparts::SourcePoseV1 anchor;
     if(api_.slide.parts->querySourcePose(api_.slide.owner,binding_.generation,binding_.anchorKey,&anchor)!=Status::Ok||!validTransform(anchor.world))return fail("magazine weapon frame unavailable",slide);
     hands::HandFrameV1 hand;
     const bool handValid=api_.slide.hands->getHandFrameV1(api_.slide.owner,Hand::Left,&hand)==Status::Ok&&handMatches(hand,frame);
-    if(!updateMagazine(frame,anchor.world,hand,handValid))return fail("physical magazine handoff or guide failed",slide);
+    if(!updateMagazine(frame,anchor.world,hand,handValid,pouchGrab))return fail("physical magazine handoff or guide failed",slide);
     const bool wasLocked=slide.locked();
     auto update=slide.update(frame,paperState);
     if(update.event==SlideEvent::Failed){auto failure=fail(update.reason,slide);failure.status=update.status;return failure;}

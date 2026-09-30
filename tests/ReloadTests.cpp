@@ -174,7 +174,7 @@ int main(int argc,char** argv) {
     for(auto& source:sources)source.weaponGenerationKey=binding.generation;
     sources[1].parentKey=sources[2].parentKey=9;
     const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources));slide.externalControl(true);};
-    const auto step=[&]{++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto event=reload.update(frame,test::paper,slide);
+    const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto event=reload.update(frame,test::paper,slide,pouchGrab);
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
@@ -191,8 +191,10 @@ int main(int argc,char** argv) {
     busy=true;reloadHeld=true;step();assert(absent&&!carried&&rounds==0&&!poseLease&&installedCollisionSuppressed);
     for(int i=0;i<3;++i)step();assert(!carried); // held X cannot supply repeatedly
     reloadHeld=false;step();
-    busy=false;handAt(100);step();assert(spawned==1&&!carried);
-    step();step();assert(carried&&poseLease&&guideLease&&!leftGate&&!reservation);
+    step(true);assert(spawned==0); // A pouch press cannot replace an occupied hand.
+    busy=false;handAt(100);for(int i=0;i<5;++i)step();assert(spawned==0&&!carried);
+    step(true);assert(spawned==1&&!carried&&!reload.ownsMagazineHand()); // Eject/free hand alone never supplies.
+    step();step();assert(carried&&poseLease&&guideLease&&!leftGate&&!reservation&&reload.ownsMagazineHand());
     assert(pose.fingerLocalTransformMask==32767&&pose.flags==3);
     for(int i=0;i<15;++i)for(int j=0;j<9;++j)assert(pose.fingerLocalTransforms[i].rotate[j]==mag.fingers[i].rotate[j]);
     // A released magazine stays in the world; only the newly supplied one is
@@ -200,7 +202,8 @@ int main(int argc,char** argv) {
     const auto abandoned=heldReference;heldReference=0;staleHeldReference=abandoned;
     for(int i=0;i<4;++i)step();assert(references.contains(abandoned)&&!poseLease&&!guideLease&&!contactLease&&spawned==1);
     staleHeldReference=0;
-    step();step();step();assert(spawned==2&&heldReference!=abandoned&&carried);
+    for(int i=0;i<4;++i)step();assert(spawned==1&&!heldReference);
+    step(true);step();step();assert(spawned==2&&heldReference!=abandoned&&carried);
     // Ordinary carried magazines still collide away from the guide.
     const auto freeBody=references.at(heldReference);blocked=true;handAt(110);
     for(int i=0;i<4;++i)step();assert(!contactLease&&references.at(heldReference).translate[2]==freeBody.translate[2]);
@@ -209,11 +212,11 @@ int main(int argc,char** argv) {
     // Withdrawal clears suppression while retaining the same physical grab.
     handAt(100);for(int i=0;i<4;++i)step();assert(!contactLease&&heldReference==guidedReference&&poseLease);
     heldReference=0;step();assert(!contactLease&&!guideLease&&references.contains(guidedReference));
-    step();step();step();assert(spawned==3&&heldReference!=guidedReference);
+    step(true);step();step();assert(spawned==3&&heldReference!=guidedReference);
     handAt(mag.travel);for(int i=0;i<4;++i)step();assert(carried&&contactLease);
     // Dropping directly on the rail also restores collisions, without consuming.
     const auto railDrop=heldReference;heldReference=0;step();assert(!contactLease&&!guideLease&&references.contains(railDrop)&&consumed==0);
-    handAt(100);step();step();step();assert(spawned==4&&heldReference!=railDrop);
+    handAt(100);step(true);step();step();assert(spawned==4&&heldReference!=railDrop);
     handAt(mag.travel);for(int i=0;i<4;++i)step();assert(contactLease&&carried);
     // All contacts are suppressed on the guide, including with the gun. Keep
     // renewing while stationary, then seat despite the simulated obstruction.
@@ -239,7 +242,7 @@ int main(int argc,char** argv) {
     // A refused collision lease must leave the native object available and
     // unwind only our guide/visual authority; it must not fake a successful seat.
     paperResult=paper::api::PaperResultV1::Ok;rounds=0;bind();step();
-    reloadHeld=true;step();reloadHeld=false;handAt(100);for(int i=0;i<6;++i)step();
+    reloadHeld=true;step();reloadHeld=false;handAt(100);step(true);for(int i=0;i<6;++i)step();
     assert(heldReference&&carried);const auto refusedReference=heldReference;
     denyContacts=true;handAt(mag.travel);bool refused=false;
     for(int i=0;i<5&&!refused;++i) {
@@ -251,5 +254,16 @@ int main(int argc,char** argv) {
     ++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;
     assert(reload.update(frame,test::paper,slide).event==SlideEvent::Failed);
     assert(!reload.bound()&&!installedCollisionSuppressed&&!contactLease&&!guideLease&&!poseLease&&!absent);
+    // Draw and carry a spare while the installed magazine remains seated.
+    denyInstalledCollision=false;reloadHeld=false;heldReference=0;rounds=mag.capacity;handAt(100);bind();step();
+    const auto beforeSpare=spawned;step(true);step(true);step(true);
+    assert(spawned==beforeSpare+1&&heldReference&&!absent&&!installedCollisionSuppressed&&!reload.ownsMagazineHand());
+    const auto spare=heldReference;reloadHeld=true;step();reloadHeld=false;step();
+    assert(absent&&heldReference==spare&&spawned==beforeSpare+1&&poseLease&&guideLease);
+    // A manually recovered magazine uses the same insertion path, without any
+    // fresh spawn or duplicate. It is not necessary to draw another from pouch.
+    heldReference=0;step();for(int i=0;i<3;++i)step();assert(spawned==beforeSpare+1);
+    heldReference=spare;step();assert(guideLease&&poseLease&&spawned==beforeSpare+1);
+    assert(reload.clear()&&!guideLease&&!poseLease&&!installedCollisionSuppressed);
     std::cout<<"PASS: production reload loop, empty lock, firing-hand capture, busy-hand supply, authored insertion, release, single shell/round, failure cleanup\n";
 }
