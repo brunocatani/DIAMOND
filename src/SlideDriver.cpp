@@ -15,12 +15,30 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
     std::span<const parts::WeaponPartTargetV1> targets) noexcept {
     clear();
     if(cleanupPending_)return Status::Busy;
-    if(!api_.parts||!binding.generation||!binding.anchorKey||targets.empty()||targets.size()>parts::kMaxTargets||
+    const bool disabled=profile.grabPoints&&profile.grabPoints->empty();
+    if(!api_.parts||!binding.generation||!binding.anchorKey||(!disabled&&targets.empty())||targets.size()>parts::kMaxTargets||
+        profile.slideTrack>=binding.trackKeys.size()||
         profile.slideTracks.size()>parts::kMaxDrives)return Status::InvalidArgument;
-    for(const auto index:profile.slideTracks)if(!binding.trackKeys[index])return Status::TargetUnavailable;
-    const auto result=api_.parts->setWeaponPartTargetsV1(api_.owner,targets.data(),static_cast<std::uint32_t>(targets.size()));
-    if(result!=Status::Ok)return result;
-    profile_=&profile;binding_=binding;targets_=true;return Status::Ok;
+    for(const auto index:profile.slideTracks)if(index>=binding.trackKeys.size()||!binding.trackKeys[index])return Status::TargetUnavailable;
+    if(profile.grabPoints&&!disabled&&(!api_.grabLocations||!api_.grabLocations->setGrabPoints))return Status::UnsupportedMinor;
+    if(profile.grabPoints&&profile.grabPoints->size()>parts::v1_3::kMaxGrabPoints)return Status::InvalidArgument;
+    if(!disabled){
+        const auto result=api_.parts->setWeaponPartTargetsV1(api_.owner,targets.data(),static_cast<std::uint32_t>(targets.size()));
+        if(result!=Status::Ok)return result;
+        targets_=true;
+        if(profile.grabPoints){
+            std::array<parts::v1_3::GrabPoint,parts::v1_3::kMaxGrabPoints> points{};
+            for(std::size_t i=0;i<profile.grabPoints->size();++i){
+                const auto& saved=(*profile.grabPoints)[i];auto& point=points[i];
+                point.pointId=static_cast<unsigned>(i+1);point.weaponGenerationKey=binding.generation;
+                point.sourceKey=binding.trackKeys[profile.slideTrack];point.groupId=group;
+                point.handMask=saved.hands;point.radiusGame=saved.radius;std::copy(saved.position.begin(),saved.position.end(),point.pointInSource);
+            }
+            const auto status=api_.grabLocations->setGrabPoints(api_.owner,points.data(),static_cast<unsigned>(profile.grabPoints->size()));
+            if(status!=Status::Ok){(void)clear();return status;}
+        }
+    }
+    profile_=&profile;binding_=binding;return Status::Ok;
 }
 std::uint32_t SlideDriver::releaseControl() noexcept {
     const auto released=[](Status s){return s==Status::Ok||s==Status::OwnerNotRegistered||s==Status::OwnerRevoked;};
@@ -105,10 +123,12 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     parts::WeaponPartGripStateV1 grip;
     Hand holding=Hand::None;
     for(auto hand:{Hand::Left,Hand::Right}) {
+        const auto mask=hand==Hand::Left?1u:2u;
+        if(profile_->grabPoints&&std::none_of(profile_->grabPoints->begin(),profile_->grabPoints->end(),[&](const auto& p){return (p.hands&mask)!=0;}))continue;
         parts::WeaponPartGripStateV1 candidate;
         if(api_.parts->getWeaponPartGripStateV1(api_.owner,hand,&candidate)==Status::Ok&&candidate.active&&candidate.attachOnly&&candidate.gripSequence&&
             candidate.weaponGenerationKey==binding_.generation&&candidate.providerOwnerToken==api_.owner&&candidate.providerGroupId==group&&(profile_->mechanism==Mechanism::Pistol?hand!=firing:
-                std::any_of(profile_->operatingHands.begin(),profile_->operatingHands.end(),[&](const auto& fit){return fit.hand==hand;}))){
+                profile_->grabPoints.has_value()||std::any_of(profile_->operatingHands.begin(),profile_->operatingHands.end(),[&](const auto& fit){return fit.hand==hand;}))){
             holding=hand;grip=candidate;break;
         }
     }

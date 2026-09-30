@@ -2,6 +2,7 @@
 #include "Runtime.h"
 #include "NativeAmmoHUD.h"
 #include "NativeCasing.h"
+#include "GrabLocations.h"
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include <cstring>
@@ -20,10 +21,18 @@ bool Runtime::reloadSettings(bool createIfMissing) noexcept {
 void Runtime::load(const std::filesystem::path& path) {
     sounds_.clear();
     catalog_.clear();magazines_.clear();pack_=nullptr;forms_=nullptr;
+    std::vector<GrabLocations> locations;
+    try {
+        const auto file=path.parent_path()/"GrabLocations.json";
+        locations=loadGrabLocations(file);
+        spdlog::info("Imported authored operating grab policies={}",locations.size());
+    }catch(const std::exception& error){spdlog::error("Physical reload disabled: invalid grab locations: {}",error.what());return;}
     for(const auto* name:{"Glock","RU556","M1A","Timberwolf"}) {
         const auto profilePath=path.parent_path()/(std::string(name)+".json");
         try {
             auto pack=loadSlidePack(profilePath);
+            const auto pointed=applyGrabLocations(pack,locations);
+            if(pointed)spdlog::info("{} point-only operating acquisition configured for {} variants",name,pointed);
             auto magazines=loadMagazines(path.parent_path()/(std::string(name)+"Magazines.json"));
             validateMagazineCoverage(pack,magazines);
             spdlog::info("Imported {}: variants={} magazines={}",name,pack.variants.size(),magazines.size());
@@ -36,6 +45,10 @@ void Runtime::load(const std::filesystem::path& path) {
             catalog_.push_back({std::move(pack),{}});
             for(auto& magazine:magazines)magazines_.push_back(std::move(magazine));
         }catch(const std::exception& error){spdlog::error("{} disabled: {}",name,error.what());}
+    }
+    for(const auto& location:locations)if(std::none_of(catalog_.begin(),catalog_.end(),[&](const auto& entry){return entry.pack.weapon==location.weapon;})){
+        spdlog::error("Physical reload disabled: authored grab policy has no valid weapon pack: {}:{:06X}",location.weapon.plugin,location.weapon.localId);
+        catalog_.clear();magazines_.clear();sounds_.clear();return;
     }
 }
 
@@ -57,11 +70,14 @@ bool Runtime::connect() {
         !physical_->acquire||!physical_->clear||!physical_->read)return false;
     spdlog::info("PAPER physical reload V2 connected: support-hand carry retained; manual bolt cycle opt-in available");
     if(rock_.connect(query,"DIAMOND")!=Status::Ok)return false;
+    const auto pointApi=rock_.acquire(3,grabLocations_);
+    if(pointApi!=Status::Ok){spdlog::error("WeaponParts 1.3 is required for authored grabs; negotiation status={}",static_cast<unsigned>(pointApi));rock_.close();return false;}
     const core::ApiV1* core{};
     if(rock_.acquire(5,core)!=Status::Ok||rock_.acquire(1,weapon_)!=Status::Ok||
-        rock_.acquire(3,partCollision_)!=Status::Ok||rock_.acquire(3,input_)!=Status::Ok||rock_.acquire(1,hands_)!=Status::Ok||
+        rock_.acquire(3,input_)!=Status::Ok||rock_.acquire(1,hands_)!=Status::Ok||
         rock_.acquire(1,collision_)!=Status::Ok||rock_.acquire(3,animation_)!=Status::Ok||rock_.acquire(3,grab_)!=Status::Ok||rock_.acquire(1,references_)!=Status::Ok){rock_.close();return false;}
-    parts_=&partCollision_->v1;
+    partCollision_=&grabLocations_->v1_2;parts_=&partCollision_->v1;
+    spdlog::info("ROCK WeaponParts 1.3 connected: exact authored grab locations available");
     paper_=paper::api::PaperApi::inst;
     paper::api::PaperConsumerRegistrationV1 registration;
     std::memcpy(registration.modName,"DIAMOND",8);
@@ -73,7 +89,7 @@ bool Runtime::connect() {
     if(core->registerFrameCallbackForOwnerV1(rock_.owner(),&onFrame,this,&callback_)!=Status::Ok){
         paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;rock_.close();return false;
     }
-    slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,animation_});
+    slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,animation_,grabLocations_});
     nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_},input_,animation_,grab_,contacts_,partCollision_});
     casingReady_=native_casing::install();
     magazineHands_.connect(rock_.owner(),grab_,hands_,references_,animation_);
@@ -296,6 +312,10 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     const auto& targets=resolved.targets;const auto targetCount=resolved.count;
     const auto status=slide_.bind(*profile_,binding,std::span(targets).first(targetCount));
     if(status!=Status::Ok){report(11,"slide grab target admission failed");spdlog::warn("Slide bind status={} colliders={}",static_cast<unsigned>(status),targetCount);return;}
+    if(profile_->grabPoints){
+        spdlog::info("Operating grab locations registered: points={} source={} generation={}; whole-part acquisition disabled",profile_->grabPoints->size(),binding.trackKeys[profile_->slideTrack],binding.generation);
+        for(const auto& point:*profile_->grabPoints)spdlog::info("Grab location '{}' xyz=({:.4f},{:.4f},{:.4f}) radius={:.2f} hands={}",point.name,point.position[0],point.position[1],point.position[2],point.radius,point.hands);
+    }
     bool accepted=true;
     for(const auto& target:std::span(targets).first(targetCount)) {
         weaponparts::WeaponPartResolutionQueryV1 query;query.weaponGenerationKey=binding.generation;query.sourceKey=target.sourceKey;query.bodyId=target.bodyId;

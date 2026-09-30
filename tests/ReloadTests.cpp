@@ -1,4 +1,5 @@
 #include "ReloadDriver.h"
+#include "GrabLocations.h"
 #include <cassert>
 #include <cmath>
 #include <cstring>
@@ -37,6 +38,10 @@ paper::api::PaperResultV1 paperResult=paper::api::PaperResultV1::Ok;
 animation::HandVisualAuthorityRequestV1 pose;
 Status ROCK_CALL targets(OwnerToken,const weaponparts::WeaponPartTargetV1*,std::uint32_t) noexcept{return Status::Ok;}
 Status ROCK_CALL clearTargets(OwnerToken) noexcept{return Status::Ok;}
+Status ROCK_CALL registerPoints(OwnerToken,const weaponparts::v1_3::GrabPoint* points,std::uint32_t count) noexcept {
+    assert(count>0&&count<=32);for(unsigned i=0;i<count;++i)assert(points[i].sourceKey>=100&&points[i].weaponGenerationKey==11&&points[i].groupId==1);
+    return Status::Ok;
+}
 Status ROCK_CALL drive(OwnerToken,const weaponparts::WeaponPartDriveTargetV1* values,std::uint32_t n) noexcept{assert(paperLease);drives=n;for(unsigned i=0;i<n;++i)driven[i]=values[i].targetTransform;return Status::Ok;}
 Status ROCK_CALL clearDrive(OwnerToken) noexcept{drives=0;return Status::Ok;}
 Status ROCK_CALL results(OwnerToken owner,weaponparts::WeaponPartDriveApplicationResultV1* out,std::uint32_t,std::uint32_t* n) noexcept {
@@ -160,7 +165,7 @@ void NativeReload::clear() noexcept{test::absent=false;test::dropFrames=0;}
 int main(int argc,char** argv) {
     using namespace diamond;using namespace test;
     spdlog::set_level(spdlog::level::off);assert(argc>=3&&argc<=5);
-    const auto pack=loadSlidePack(argv[1]);const auto magazines=loadMagazines(argv[2]);
+    auto pack=loadSlidePack(argv[1]);applyGrabLocations(pack,loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE));const auto magazines=loadMagazines(argv[2]);
     const auto magazineId=argc>=4?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
     const auto& profile=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==pack.standardReceiver&&v.magazine.localId==magazineId;})->profile;
     const auto& mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
@@ -172,7 +177,8 @@ int main(int argc,char** argv) {
         const auto cue=std::find_if(soundProfile->cues.begin(),soundProfile->cues.end(),[&](const auto& c){return c.id==id;});
         return cue==soundProfile->cues.end()?std::ptrdiff_t(0):std::count(playedSounds.begin(),playedSounds.end(),cue->descriptor.localId);
     };
-    weaponparts::v1_2::Api partCollision{};auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
+    weaponparts::v1_3::Api pointApi{};pointApi.setGrabPoints=&registerPoints;
+    auto& partCollision=pointApi.v1_2;auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
     parts.getSample=&sample;partCollision.setCollisionSuppression=&suppressInstalledCollision;partCollision.clearCollisionSuppression=&clearInstalledCollision;
     parts.setWeaponPartDriveTargetsV1=&drive;parts.clearWeaponPartDriveTargetsV1=&clearDrive;parts.copyWeaponPartDriveApplicationResultsV1=&results;
     parts.getWeaponPartGripStateV1=&readGrip;parts.querySourcePose=&source;
@@ -196,6 +202,7 @@ int main(int argc,char** argv) {
     expectedPhysicalFlags=profile.mechanism==Mechanism::ManualBolt?1u:0u;
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
     SlideServices services{1,2,&parts,&hands,&weapons,&input,&paperApi,true};
+    services.grabLocations=&pointApi;
     SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision}));
     weaponparts::WeaponPartTargetV1 target;
     std::array<weaponparts::SourceV1,3> sources{};

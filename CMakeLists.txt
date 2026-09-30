@@ -20,7 +20,7 @@ add_subdirectory("${COMMON_LIB_F4VR_PATH}/CommonLibF4" "CommonLibF4" EXCLUDE_FRO
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
-add_library(DiamondProfile STATIC src/Profile.cpp src/WeaponPack.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/PouchConfig.cpp src/ReloadSounds.cpp)
+add_library(DiamondProfile STATIC src/Profile.cpp src/WeaponPack.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/PouchConfig.cpp src/ReloadSounds.cpp src/GrabLocations.cpp)
 target_compile_features(DiamondProfile PUBLIC cxx_std_23)
 target_include_directories(DiamondProfile PUBLIC src include "${RPS_SDK_ROOT}/SDK/ROCK/include")
 target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json)
@@ -75,6 +75,13 @@ target_include_directories(DiamondSlideTests PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/
 target_compile_options(DiamondSlideTests PRIVATE /UNDEBUG)
 target_compile_definitions(DiamondSlideTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 add_test(NAME DiamondSlideTests COMMAND DiamondSlideTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json")
+add_executable(DiamondGrabLocationTests tests/GrabLocationsTests.cpp src/SlideDriver.cpp)
+target_link_libraries(DiamondGrabLocationTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
+target_include_directories(DiamondGrabLocationTests PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
+target_compile_options(DiamondGrabLocationTests PRIVATE /UNDEBUG)
+target_compile_definitions(DiamondGrabLocationTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+add_dependencies(DiamondSlideTests DiamondGrabLocationTests)
+add_test(NAME DiamondGrabLocationTests COMMAND DiamondGrabLocationTests "${CMAKE_CURRENT_SOURCE_DIR}/data" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/operating-grab-locations.json")
 
 add_executable(DiamondVariantTests tests/VariantTests.cpp)
 target_link_libraries(DiamondVariantTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
@@ -90,6 +97,7 @@ add_executable(DiamondReloadTests tests/ReloadTests.cpp src/ReloadDriver.cpp src
 target_link_libraries(DiamondReloadTests PRIVATE DiamondProfile spdlog::spdlog)
 target_include_directories(DiamondReloadTests PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
 target_compile_definitions(DiamondReloadTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_definitions(DiamondReloadTests PRIVATE DIAMOND_GRAB_POINTS_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/operating-grab-locations.json")
 target_compile_options(DiamondReloadTests PRIVATE /UNDEBUG)
 add_test(NAME DiamondReloadTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json")
 add_test(NAME DiamondDrumReloadTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json" 0x2e6c)
@@ -128,10 +136,12 @@ add_dependencies(DiamondReloadTests DiamondPouchTests DiamondPouchUITests Diamon
 if(POST_BUILD_COPY_PLUGIN)
   add_custom_target(DiamondTestProfile
     COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json"
+    COMMAND $<TARGET_FILE:DiamondProfileCheck> --grab-locations "${CMAKE_CURRENT_SOURCE_DIR}/data/GrabLocations.json" "${CMAKE_CURRENT_SOURCE_DIR}/data"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/Glock.json"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/GlockMagazines.json"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockSounds.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/GlockSounds.json"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/GrabLocations.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/GrabLocations.json"
     COMMAND ${CMAKE_COMMAND} -E rm -f "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/AmmoPouch.json"
     DEPENDS DIAMOND DiamondProfileCheck
     COMMENT "Validating and deploying authored reload profiles")

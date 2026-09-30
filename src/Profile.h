@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <optional>
 #include <ROCK/Abi.h>
 
 namespace diamond {
@@ -35,6 +36,12 @@ namespace diamond {
         Pose loadedRest,emptyRest;
     };
     struct Profile {
+        struct GrabPoint {
+            std::string id,name;
+            std::array<float,3> position{};
+            float radius{};
+            std::uint32_t hands{};
+        };
         std::string recipeId, animation, animationHash;
         FormKey weapon;
         std::vector<FormKey> mods;
@@ -52,6 +59,8 @@ namespace diamond {
         std::array<float,3> inputAxis{};
         std::vector<float> openingProgress,closingProgress;
         std::vector<SavedHand> operatingHands;
+        // Absent retains legacy acquisition; present but empty disables grabs.
+        std::optional<std::vector<GrabPoint>> grabPoints;
     };
     struct SlideVariant {FormKey receiver,magazine;Profile profile;};
     struct ConfigurationSlot {std::string name;std::vector<FormKey> records;};

@@ -1,0 +1,86 @@
+{
+  "format": "diamond-grab-locations",
+  "version": 1,
+  "locations": [
+    {
+      "format": "reload-maker-grab-locations",
+      "group": "charging_handle",
+      "points": [
+        {
+          "handMask": 3,
+          "id": "c9d1115a-9b0a-4488-9c95-7d3c338b59b8",
+          "name": "WeaponExtra1 point 1",
+          "pointInSource": [
+            0.054988741874694824,
+            -0.7333933115005493,
+            3.410266876220703
+          ],
+          "radiusGame": 3
+        },
+        {
+          "handMask": 3,
+          "id": "b74ca86a-b6f5-4732-ac23-5a477b18e33b",
+          "name": "WeaponExtra1 point 2",
+          "pointInSource": [
+            -0.028092503547668457,
+            -0.37018704414367676,
+            3.232821464538574
+          ],
+          "radiusGame": 3
+        }
+      ],
+      "selection": "points-only",
+      "sourceModel": "Weapons\\RU556\\RU556\\RU556_Receiver.nif",
+      "sourceName": "WeaponExtra1",
+      "sourcePath": "WEAPON/WeaponExtra1",
+      "version": 1,
+      "weapon": "RU556.esp:000f99"
+    },
+    {
+      "format": "reload-maker-grab-locations",
+      "group": "operating_handle",
+      "points": [
+        {
+          "handMask": 3,
+          "id": "cd7ca47b-5f7b-4942-8add-59bce9708f5a",
+          "name": "WeaponExtra1 point 1",
+          "pointInSource": [
+            4.191054821014404,
+            14.146028518676758,
+            1.925490379333496
+          ],
+          "radiusGame": 3
+        }
+      ],
+      "selection": "points-only",
+      "sourceModel": "Weapons\\M1A_404\\M1A\\M1A_Receiver.nif",
+      "sourceName": "WeaponExtra1",
+      "sourcePath": "WEAPON/WeaponExtra1",
+      "version": 1,
+      "weapon": "M1A.esp:000f9a"
+    },
+    {
+      "format": "reload-maker-grab-locations",
+      "group": "bolt",
+      "points": [
+        {
+          "handMask": 3,
+          "id": "59c202cf-7a6a-4412-af6b-76a545792cd7",
+          "name": "WeaponBolt point 1",
+          "pointInSource": [
+            4.396582126617432,
+            -10.139379501342773,
+            -4.107381820678711
+          ],
+          "radiusGame": 3
+        }
+      ],
+      "selection": "points-only",
+      "sourceModel": "Weapons\\Timberwolf\\TimberwolfReceiver.nif",
+      "sourceName": "WeaponBolt",
+      "sourcePath": "WEAPON/WeaponBolt",
+      "version": 1,
+      "weapon": "L118A2.esp:00206c"
+    }
+  ]
+}

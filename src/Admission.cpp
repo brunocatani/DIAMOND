@@ -103,6 +103,7 @@ SourceBinding bindSlideSources(const Profile& profile,std::uint32_t weaponForm,s
     };
     const auto primaryKey=binding.tracks[profile.slideTrack];const auto* primary=find(primaryKey);
     if(!primary){binding.status=SourceBindingStatus::MissingPart;return binding;}
+    if(profile.grabPoints&&profile.grabPoints->empty()){binding.status=SourceBindingStatus::Ready;return binding;}
     for(const auto& source:sources) {
         if(source.weaponGenerationKey!=generation||source.bodyId==0x7fffffff)continue;
         const auto* node=&source;bool descendant=false;
