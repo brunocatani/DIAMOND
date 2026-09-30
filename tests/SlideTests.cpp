@@ -22,7 +22,7 @@ unsigned targetClears{},driveClears{};
 Status ROCK_CALL setTargets(OwnerToken,const parts::WeaponPartTargetV1*,std::uint32_t count) noexcept {targets=count>0;return Status::Ok;}
 Status ROCK_CALL clearTargets(OwnerToken) noexcept {targets=false;++targetClears;return Status::Ok;}
 Status ROCK_CALL drive(OwnerToken,const parts::WeaponPartDriveTargetV1* values,std::uint32_t count) noexcept {
-    assert(paperLease&&inputGate&&count<=submitted.size());submittedCount=count;std::copy_n(values,count,submitted.begin());return Status::Ok;
+    assert(paperLease&&count<=submitted.size());submittedCount=count;std::copy_n(values,count,submitted.begin());return Status::Ok;
 }
 Status ROCK_CALL clearDrive(OwnerToken) noexcept {if(failClearOnce){failClearOnce=false;return Status::Busy;}submittedCount=0;++driveClears;return Status::Ok;}
 Status ROCK_CALL getGrip(OwnerToken owner,Hand hand,parts::WeaponPartGripStateV1* out) noexcept {
@@ -42,10 +42,10 @@ Status ROCK_CALL getSource(OwnerToken,std::uint64_t generation,std::uint64_t key
 }
 Status ROCK_CALL readWeapon(OwnerToken,weapon::EquippedWeaponStateV1* out) noexcept {*out=equipped;return Status::Ok;}
 Status ROCK_CALL readFiring(OwnerToken,Hand* out) noexcept {*out=firingHand;return Status::Ok;}
-Status ROCK_CALL suppress(OwnerToken,const input::HandInputSuppressionRequestV1* value) noexcept {
-    assert(value->hand==firingHand&&value->leaseFrames==2&&value->flags==16);inputGate=true;return Status::Ok;
+Status ROCK_CALL suppress(OwnerToken,const input::v1_3::ReloadGestureRequest* value) noexcept {
+    assert(value->hand==firingHand&&value->leaseFrames==2&&value->flags==1);inputGate=true;return Status::Ok;
 }
-Status ROCK_CALL clearInput(OwnerToken,Hand) noexcept {inputGate=false;return Status::Ok;}
+Status ROCK_CALL clearInput(OwnerToken) noexcept {inputGate=false;return Status::Ok;}
 paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v2::Request* value) noexcept {
     assert(value->weaponGenerationKey==equipped.weaponGenerationKey&&value->observedFrame==paperState.frameIndex);
     if(refusePaper)return paper::api::PaperResultV1::OwnerConflict;paperLease=true;return paper::api::PaperResultV1::Ok;
@@ -89,7 +89,8 @@ int main(int argc,char** argv) {
     partsApi.getWeaponPartGripStateV1=&getGrip;partsApi.querySourcePose=&getSource;partsApi.copyWeaponPartDriveApplicationResultsV1=&results;
     hands::ApiV1 handsApi;handsApi.getHandFrameV1=&getHand;
     weapon::ApiV1 weaponApi;weaponApi.getEquippedWeaponStateV1=&readWeapon;weaponApi.getPrimaryHandV1=&readFiring;
-    input::ApiV1 inputApi;inputApi.setHandInputSuppressionV1=&suppress;inputApi.clearHandInputSuppressionV1=&clearInput;
+    input::v1_3::Api inputApi;inputApi.setReloadGesture=&suppress;inputApi.clearReloadGesture=&clearInput;
+    inputApi.v1_2.v1_1.v1.getSample=[](OwnerToken,SampleV1* out) noexcept { *out={};out->frameIndex=frame.frameIndex;out->worldGeneration=frame.worldGeneration;out->skeletonGeneration=frame.skeletonGeneration;out->providerGeneration=frame.providerGeneration;return Status::Ok;};
     paper::physical_reload::v2::Api paperApi;paperApi.acquire=&acquire;paperApi.clear=&clearPaper;
     diamond::SlideDriver driver;driver.connect({1,2,&partsApi,&handsApi,&weaponApi,&inputApi,&paperApi});
     frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;

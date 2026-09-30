@@ -3,7 +3,7 @@
 #include "SlideDriver.h"
 #include "AmmoState.h"
 #include "ReloadSounds.h"
-#include <ROCK/InputV1_2.h>
+#include <ROCK/InputV1_3.h>
 #include <ROCK/Animation.h>
 #include <ROCK/GrabV1_3.h>
 #include <ROCK/Storage.h>
@@ -12,7 +12,7 @@
 namespace diamond {
     struct ReloadServices {
         SlideServices slide;
-        const rock::api::input::v1_2::Api* input{};
+        const rock::api::input::v1_3::Api* input{};
         const rock::api::animation::ApiV1* animation{};
         const rock::api::grab::v1_3::Api* grab{};
         const rock::api::storage::ApiV1* contacts{};
@@ -39,7 +39,6 @@ namespace diamond {
         bool clearHand() noexcept;
         bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);
         bool updateMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool handValid,bool pouchGrab);
-        bool gate(const rock::api::core::SnapshotV1&,rock::api::Hand,std::uint32_t) noexcept;
         SlideUpdate fail(const char*,SlideDriver&,std::uint32_t status=0) noexcept;
         void soundEvent(SoundTrigger) noexcept;
         void soundCross(SoundTrigger,float before,float after) noexcept;
@@ -58,13 +57,13 @@ namespace diamond {
         std::array<std::uint64_t,2> magazineSources_{};
         bool magazineCollisionLease_{};
         std::uint32_t lastCount_{};
-        std::array<std::uint32_t,2> lastRawInput_{};
+        std::uint64_t lastTapSequence_{};
         std::uint32_t magazineReference_{};
         std::uint64_t magazineCommand_{};
         bool releasingMagazine_{},targetLease_{},contactLease_{};
-        bool inputLease_{},paperLease_{},rightGate_{},handLease_{};
+        bool inputLease_{},paperLease_{},handLease_{};
         bool spentCase_{},cycleArmed_{};
-        rock::api::Hand magazineHand_{rock::api::Hand::Left},gateHand_{rock::api::Hand::Right};
-        bool inputSeen_{},reloadArmed_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{},manualLock_{};
+        rock::api::Hand magazineHand_{rock::api::Hand::Left},inputHand_{rock::api::Hand::None};
+        bool inputSeen_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{},manualLock_{};
     };
 }

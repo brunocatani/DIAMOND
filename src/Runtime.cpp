@@ -73,8 +73,8 @@ bool Runtime::connect() {
     if(core->registerFrameCallbackForOwnerV1(rock_.owner(),&onFrame,this,&callback_)!=Status::Ok){
         paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;rock_.close();return false;
     }
-    slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_,false,animation_});
-    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_},input_,animation_,grab_,contacts_,partCollision_});
+    slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,animation_});
+    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_},input_,animation_,grab_,contacts_,partCollision_});
     casingReady_=native_casing::install();
     magazineHands_.connect(rock_.owner(),grab_,hands_,references_,animation_);
     const diagnostics::ApiV1* diagnostics{};
@@ -208,7 +208,7 @@ bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     if(pouchHand_!=supply){pouchPress_.reset();pouchHand_=supply;}
     input::RawWandButtonStateV1 grab;grab::HandInteractionStateV1 interaction;
     const bool available=pouchVisible_&&palms_[palm]&&
-        input_->v1_1.v1.getRawWandButtonStateV1(rock_.owner(),supply,2,&grab)==Status::Ok&&grab.available;
+        input_->v1_2.v1_1.v1.getRawWandButtonStateV1(rock_.owner(),supply,2,&grab)==Status::Ok&&grab.available;
     const bool inside=available&&insidePouch(pouch_.config(),pouchWorld_,{palms_[palm]->translate[0],palms_[palm]->translate[1],palms_[palm]->translate[2]});
     const bool free=inside&&grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),supply,&interaction)==Status::Ok&&
         interaction.worldGeneration==frame.worldGeneration&&interaction.skeletonGeneration==frame.skeletonGeneration&&interaction.providerGeneration==frame.providerGeneration&&

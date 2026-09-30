@@ -49,20 +49,13 @@ bool ReloadDriver::clear() noexcept {
         else ok=false;
     }
     if(!magazineCommand_){magazineReference_=0;releasingMagazine_=false;}
-    if(rightGate_&&cleared(api_.input->v1_1.v1.clearHandInputSuppressionV1(api_.slide.owner,gateHand_)))rightGate_=false;
-    if(inputLease_&&cleared(api_.input->clearReloadInput(api_.slide.owner)))inputLease_=false;
+    if(inputLease_&&cleared(api_.input->clearReloadGesture(api_.slide.owner)))inputLease_=false;
     if(paperLease_) {
         const auto status=api_.slide.paper->clear(api_.slide.paperOwner);
         if(status==paper::api::PaperResultV1::Ok||status==paper::api::PaperResultV1::UnknownOwner)paperLease_=false;
     }
-    lastRawInput_.fill(0);inputSeen_=reloadArmed_=emptyLatched_=chambered_=feedOnClose_=inserted_=manualLock_=spentCase_=cycleArmed_=false;
-    return ok&&!rightGate_&&!inputLease_&&!paperLease_;
-}
-bool ReloadDriver::gate(const core::SnapshotV1& frame,Hand hand,std::uint32_t flags) noexcept {
-    input::HandInputSuppressionRequestV1 request;request.hand=hand;request.flags=flags;request.leaseFrames=2;
-    request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;request.providerGeneration=frame.providerGeneration;
-    if(api_.input->v1_1.v1.setHandInputSuppressionV1(api_.slide.owner,&request)!=Status::Ok)return false;
-    gateHand_=hand;rightGate_=true;return true;
+    lastTapSequence_=0;inputHand_=Hand::None;inputSeen_=emptyLatched_=chambered_=feedOnClose_=inserted_=manualLock_=spentCase_=cycleArmed_=false;
+    return ok&&!inputLease_&&!paperLease_;
 }
 bool ReloadDriver::handPose(const core::SnapshotV1& frame,const Transform& magazineWorld) {
     // ROCK owns the real held object and grip-button release. Do not reserve
@@ -207,10 +200,6 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     Hand firing{};
     if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&firing)!=Status::Ok||(firing!=Hand::Right&&firing!=Hand::Left))
         return fail("physical firing hand unavailable",slide);
-    if(rightGate_&&gateHand_!=firing) {
-        if(!cleared(api_.input->v1_1.v1.clearHandInputSuppressionV1(api_.slide.owner,gateHand_)))return fail("firing hand gate transfer failed",slide);
-        rightGate_=false;
-    }
     if(!magazine_.carried()&&!magazineCommand_) {
         const auto supply=firing==Hand::Right?Hand::Left:Hand::Right;
         if(supply!=magazineHand_) {if(!clearHand())return fail("magazine hand transfer failed",slide);magazineHand_=supply;}
@@ -228,38 +217,19 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         return fail("PAPER declined physical reload session",slide,static_cast<std::uint32_t>(paperResult));
     }
     paperLease_=true;
-    input::v1_2::ReloadInputRequest capture;capture.weaponFormId=binding_.weaponForm;capture.weaponGenerationKey=binding_.generation;
-    // Match ROCK's firing-hand reload/scope routing, not the supply hand.
-    // In the tested right-hand Glock setup this is physical right A (button 7).
-    capture.hand=firing;
-    if(api_.input->v1_1.v1.getSample(api_.slide.owner,&capture.sample)!=Status::Ok||api_.input->setReloadInput(api_.slide.owner,&capture)!=Status::Ok)
-        return fail("firing-hand reload input lease unavailable",slide);
-    inputLease_=true;input::v1_2::ReloadInputState button;
-    if(api_.input->getReloadInput(api_.slide.owner,&button)!=Status::Ok||!button.active||button.owner!=api_.slide.owner||button.hand!=capture.hand)return fail("firing-hand reload input lease lost",slide);
-    // Input 1.2 owns the game's reload routing, but its press stream is intentionally
-    // drained during any SuppressOpenVrGameInput lease (including our right
-    // firing gate). The published raw level remains physical. Require release
-    // after acquisition/unavailable input; never replay a held UI button.
-    bool pressed=false;
-    for(std::size_t index=0;index<2;++index) {
-        const auto physical=index==0?Hand::Left:Hand::Right;
-        input::RawWandButtonStateV1 raw;
-        const auto status=api_.input->v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,physical,7,&raw);
-        const bool available=status==Status::Ok&&raw.available&&raw.availabilityReason==input::InputAvailabilityReasonV1::Available&&raw.sampleAgeMilliseconds<=100;
-        const auto signature=(available?1u:0u)|(raw.held?2u:0u)|(static_cast<std::uint32_t>(raw.availabilityReason)<<2)|(static_cast<std::uint32_t>(status)<<8);
-        if(!inputSeen_||signature!=lastRawInput_[index]) {
-            spdlog::info("Reload input: hand={} rawAvailable={} held={} reason={} status={} ageMs={} captureHand={} captureHeld={} pressSeq={} rightGate={}",
-                index==0?"left-X":"right-A",available,raw.held,static_cast<unsigned>(raw.availabilityReason),static_cast<unsigned>(status),raw.sampleAgeMilliseconds,
-                static_cast<unsigned>(button.hand),button.held,button.pressSequence,rightGate_);
-            lastRawInput_[index]=signature;
-        }
-        if(physical==capture.hand) {
-            if(!available)reloadArmed_=false;
-            else if(!raw.held)reloadArmed_=true;
-            else if(reloadArmed_){pressed=true;reloadArmed_=false;}
-        }
-    }
-    if(!inputSeen_)spdlog::info("Reload ownership active: frame={} PAPER flags={:08X} input owner={} hand={}",frame.frameIndex,paperState.statusFlags,button.owner,static_cast<unsigned>(button.hand));
+    input::v1_3::ReloadGestureRequest capture;capture.weaponFormId=binding_.weaponForm;capture.weaponGenerationKey=binding_.generation;
+    capture.hand=firing;capture.flags=(!chambered_||slide.active())?1u:0u;
+    if(api_.input->v1_2.v1_1.v1.getSample(api_.slide.owner,&capture.sample)!=Status::Ok||api_.input->setReloadGesture(api_.slide.owner,&capture)!=Status::Ok)
+        return fail("firing-hand reload gesture lease unavailable",slide);
+    inputLease_=true;input::v1_3::ReloadGestureState button;
+    if(api_.input->getReloadGesture(api_.slide.owner,&button)!=Status::Ok||!button.active||button.owner!=api_.slide.owner||button.hand!=capture.hand)
+        return fail("firing-hand reload gesture lease lost",slide);
+    // Only ROCK's completed short release requests reload. Holding A/X remains
+    // the provider's scope gesture, including while the chamber is empty.
+    const bool pressed=inputSeen_&&inputHand_==firing&&button.tapSequence!=lastTapSequence_;
+    lastTapSequence_=button.tapSequence;inputHand_=firing;
+    if(!inputSeen_)spdlog::info("Reload tap ownership active: frame={} hand={}; holds remain ROCK scopes",frame.frameIndex,static_cast<unsigned>(firing));
+    if(pressed)spdlog::info("Reload tap: hand={} sequence={}",static_cast<unsigned>(firing),lastTapSequence_);
     inputSeen_=true;
     std::uint32_t count{};
     if(!native_.count(binding_.weaponForm,count))return fail("native equipped ammunition unavailable",slide);
@@ -350,18 +320,14 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     }
     if(sounds_){
         input::RawWandButtonStateV1 trigger;
-        const auto status=api_.input->v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,firing,33,&trigger);
+        const auto status=api_.input->v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,firing,33,&trigger);
         const bool available=status==Status::Ok&&trigger.available&&trigger.availabilityReason==input::InputAvailabilityReasonV1::Available&&trigger.sampleAgeMilliseconds<=100;
         if(!available)dryArmed_=false;
         else if(!trigger.held)dryArmed_=true;
         else if(dryArmed_){dryArmed_=false;if(!wasChambered&&!chambered_&&!slide.held()&&slide.progress()<=.001f&&slide.boltProgress()<=.001f)soundEvent(SoundTrigger::DryFire);}
     }
-    if(!chambered_||slide.active()) {
-        if(!gate(frame,firing,static_cast<std::uint32_t>(input::HandInputSuppressionFlagV1::SuppressOpenVrGameInput)))return fail("physical reload firing gate rejected",slide);
-    }else if(rightGate_) {
-        if(!cleared(api_.input->v1_1.v1.clearHandInputSuppressionV1(api_.slide.owner,gateHand_)))return fail("physical reload firing gate cleanup failed",slide);
-        rightGate_=false;
-    }
+    capture.flags=(!chambered_||slide.active())?1u:0u;
+    if(api_.input->setReloadGesture(api_.slide.owner,&capture)!=Status::Ok)return fail("physical reload trigger gate rejected",slide);
     return update;
 }
 void ReloadDriver::soundPlay(std::size_t i) noexcept {

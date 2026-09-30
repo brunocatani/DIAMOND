@@ -16,6 +16,7 @@ std::uint64_t gripSequence=1;
 std::uint32_t rounds=2,shells{},drives{};
 bool busy{},grip{},paperLease{},inputLease{},leftGate{},rightGate{},reservation{},poseLease{},absent{},carried{},failFill{};
 bool reloadHeld{},leftHeld{},rawAvailable=true;
+bool tapArmed{},tapHeld{};float tapSeconds{};std::uint64_t taps{};
 bool triggerHeld{};
 std::vector<std::uint32_t> playedSounds;
 std::uint32_t heldReference{},nextReference=1000,spawned{},consumed{},dropped{};
@@ -36,7 +37,7 @@ paper::api::PaperResultV1 paperResult=paper::api::PaperResultV1::Ok;
 animation::HandVisualAuthorityRequestV1 pose;
 Status ROCK_CALL targets(OwnerToken,const weaponparts::WeaponPartTargetV1*,std::uint32_t) noexcept{return Status::Ok;}
 Status ROCK_CALL clearTargets(OwnerToken) noexcept{return Status::Ok;}
-Status ROCK_CALL drive(OwnerToken,const weaponparts::WeaponPartDriveTargetV1* values,std::uint32_t n) noexcept{assert(paperLease&&(rifleMechanism||rightGate));drives=n;for(unsigned i=0;i<n;++i)driven[i]=values[i].targetTransform;return Status::Ok;}
+Status ROCK_CALL drive(OwnerToken,const weaponparts::WeaponPartDriveTargetV1* values,std::uint32_t n) noexcept{assert(paperLease);drives=n;for(unsigned i=0;i<n;++i)driven[i]=values[i].targetTransform;return Status::Ok;}
 Status ROCK_CALL clearDrive(OwnerToken) noexcept{drives=0;return Status::Ok;}
 Status ROCK_CALL results(OwnerToken owner,weaponparts::WeaponPartDriveApplicationResultV1* out,std::uint32_t,std::uint32_t* n) noexcept {
     *n=drives;for(std::uint32_t i=0;i<drives;++i){out[i]={};out[i].ownerToken=owner;out[i].groupId=1;out[i].weaponGenerationKey=weapon.weaponGenerationKey;out[i].frameIndex=frame.frameIndex;out[i].result=weaponparts::WeaponPartDriveApplicationV1::Applied;}return Status::Ok;
@@ -53,9 +54,12 @@ Status ROCK_CALL readHand(OwnerToken,Hand h,hands::HandFrameV1* out) noexcept {
 Status ROCK_CALL suppress(OwnerToken,const input::HandInputSuppressionRequestV1* value) noexcept{(value->hand==Hand::Left?leftGate:rightGate)=true;return Status::Ok;}
 Status ROCK_CALL clearGate(OwnerToken,Hand h) noexcept{(h==Hand::Left?leftGate:rightGate)=false;return Status::Ok;}
 Status ROCK_CALL sample(OwnerToken,SampleV1* s) noexcept{*s={};s->frameIndex=frame.frameIndex;s->worldGeneration=frame.worldGeneration;s->skeletonGeneration=frame.skeletonGeneration;s->providerGeneration=frame.providerGeneration;return Status::Ok;}
-Status ROCK_CALL capture(OwnerToken,const input::v1_2::ReloadInputRequest* request) noexcept{assert(request->hand==Hand::Right);capturedHand=request->hand;inputLease=true;return Status::Ok;}
-Status ROCK_CALL clearCapture(OwnerToken) noexcept{inputLease=false;capturedHand=Hand::None;return Status::Ok;}
-Status ROCK_CALL button(OwnerToken owner,input::v1_2::ReloadInputState* s) noexcept{*s={};s->active=inputLease;s->owner=owner;s->hand=capturedHand;return Status::Ok;}
+Status ROCK_CALL capture(OwnerToken,const input::v1_3::ReloadGestureRequest* request) noexcept{
+    assert(request->hand==Hand::Right);if(!inputLease){tapArmed=rawAvailable&&!reloadHeld;tapHeld=false;tapSeconds=0;}
+    capturedHand=request->hand;inputLease=true;rightGate=(request->flags&1)!=0;return Status::Ok;
+}
+Status ROCK_CALL clearCapture(OwnerToken) noexcept{inputLease=rightGate=false;capturedHand=Hand::None;return Status::Ok;}
+Status ROCK_CALL button(OwnerToken owner,input::v1_3::ReloadGestureState* s) noexcept{*s={};s->active=inputLease;s->owner=owner;s->hand=capturedHand;s->tapSequence=taps;return Status::Ok;}
 Status ROCK_CALL rawButton(OwnerToken,Hand h,std::uint32_t id,input::RawWandButtonStateV1* s) noexcept {
     assert(id==7||id==33);*s={};s->available=rawAvailable;s->held=id==33?triggerHeld:h==Hand::Right?reloadHeld:leftHeld;s->sampleSequence=frame.frameIndex;
     s->availabilityReason=rawAvailable?input::InputAvailabilityReasonV1::Available:input::InputAvailabilityReasonV1::BlockingMenu;return Status::Ok;
@@ -107,6 +111,11 @@ Status ROCK_CALL physicalPose(OwnerToken,Hand hand,grab::v1_3::HeldObjectPose* p
     *pose={};pose->hand=hand;pose->referenceFormId=heldReference;pose->gripSequence=9;pose->rootWorld=references.at(heldReference);return Status::Ok;
 }
 void physicsStep() {
+    if(!inputLease||!rawAvailable){tapArmed=tapHeld=false;tapSeconds=0;}
+    else if(!tapArmed){if(!reloadHeld)tapArmed=true;}
+    else if(reloadHeld){if(tapHeld)tapSeconds+=frame.deltaSeconds;else {tapHeld=true;tapSeconds=0;}}
+    else if(tapHeld){if(tapSeconds<.3f)++taps;tapHeld=false;tapSeconds=0;}
+
     if(frame.frameIndex>installedCollisionExpiry)installedCollisionSuppressed=false;
     if(absent&&carried)assert(installedCollisionSuppressed); // no invisible mag blocking approach
     if(!heldReference||frame.frameIndex>contactExpiry)contactLease=false;
@@ -169,9 +178,9 @@ int main(int argc,char** argv) {
     parts.getWeaponPartGripStateV1=&readGrip;parts.querySourcePose=&source;
     hands::ApiV1 hands{};hands.getHandFrameV1=&readHand;
     weapon::ApiV1 weapons{};weapons.getEquippedWeaponStateV1=&readWeapon;weapons.getPrimaryHandV1=&primary;
-    input::v1_2::Api input{};input.v1_1.v1.setHandInputSuppressionV1=&suppress;input.v1_1.v1.clearHandInputSuppressionV1=&clearGate;input.v1_1.v1.getSample=&sample;
-    input.v1_1.v1.getRawWandButtonStateV1=&rawButton;
-    input.setReloadInput=&capture;input.clearReloadInput=&clearCapture;input.getReloadInput=&button;
+    input::v1_3::Api input{};input.v1_2.v1_1.v1.setHandInputSuppressionV1=&suppress;input.v1_2.v1_1.v1.clearHandInputSuppressionV1=&clearGate;input.v1_2.v1_1.v1.getSample=&sample;
+    input.v1_2.v1_1.v1.getRawWandButtonStateV1=&rawButton;
+    input.setReloadGesture=&capture;input.clearReloadGesture=&clearCapture;input.getReloadGesture=&button;
     grab::v1_3::Api grabApi{};auto& baseGrab=grabApi.v1_2.v1_1.v1;baseGrab.getHandInteractionStateV1=&interaction;baseGrab.getSample=&sample;
     baseGrab.requestForceGrabV1=&forceGrab;baseGrab.requestForceReleaseV1=&forceRelease;baseGrab.getInteractionCommandResultV1=&result;baseGrab.cancelInteractionCommandV1=&cancel;
     grabApi.setHeldObjectTarget=&guide;grabApi.clearHeldObjectTarget=&clearGuide;
@@ -186,7 +195,7 @@ int main(int argc,char** argv) {
     SlideBinding binding;binding.weaponForm=100;binding.generation=11;binding.anchorKey=9;
     expectedPhysicalFlags=profile.mechanism==Mechanism::ManualBolt?1u:0u;
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
-    SlideServices services{1,2,&parts,&hands,&weapons,&input.v1_1.v1,&paperApi,true};
+    SlideServices services{1,2,&parts,&hands,&weapons,&input,&paperApi,true};
     SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision}));
     weaponparts::WeaponPartTargetV1 target;
     std::array<weaponparts::SourceV1,3> sources{};
@@ -217,14 +226,16 @@ int main(int argc,char** argv) {
         }
         if(manual) {
             assert(!reload.ammo().chambered&&rightGate&&!slide.locked()&&shells==0);
-            // A short extraction ejects the spent case but cannot arm feeding.
-            grip=true;pull(0);step();pull(profile.ejectProgress-.01f);step();assert(shells==0);
-            pull(profile.ejectProgress+.01f);step();assert(shells==1&&rounds==1);
-            grip=false;repeat(20);assert(slide.progress()>profile.ejectProgress&&!slide.locked());
-            grip=true;step();pull(0);step();grip=false;repeat(3);assert(!reload.ammo().chambered&&shells==1);
-            // Full rear and the distinct closing curve feed only at lock.
-            grip=true;pull(0);step();pull(1);step();assert(!slide.locked());
-            pull(.2f);step();assert(!reload.ammo().chambered);pull(0);step();grip=false;repeat(3);
+            // Halfway selects an extreme, then the full authored stroke runs.
+            // A sub-threshold pull cannot eject; letting go after committing
+            // opening completes it and holds open rather than springing shut.
+            grip=true;pull(0);step();pull(.49f);repeat(40);assert(shells==0&&slide.progress()==0);
+            pull(.51f);step();assert(slide.progress()>0&&slide.progress()<1&&shells==0);
+            grip=false;repeat(45);assert(slide.progress()==1&&!slide.locked()&&shells==1&&rounds==1);
+            repeat(45);assert(slide.progress()==1&&shells==1&&!reload.ammo().chambered);
+            grip=true;pull(1);step();pull(.7f);repeat(40);assert(slide.progress()==1);
+            pull(.49f);step();assert(!reload.ammo().chambered&&slide.progress()>0);
+            grip=false;repeat(45);
             assert(reload.ammo().chambered&&!rightGate&&rounds==1&&shells==1);
         }else assert(reload.ammo().chambered&&!rightGate);
         // Last round: manual bolts stay closed/spent; self-loading bolts catch.
@@ -247,9 +258,9 @@ int main(int argc,char** argv) {
         assert(rounds==mag.capacity&&!reload.ammo().chambered);
         const auto beforeCatch=played("bolt-release"),beforeReturn=played("forward");
         if(manual) {
-            const auto previous=shells;grip=true;pull(0);step();pull(1);step();assert(shells==previous+1&&!slide.locked());
-            grip=false;repeat(20);assert(slide.progress()==1&&rightGate);
-            grip=true;step();pull(0);step();grip=false;repeat(4);
+            const auto previous=shells;grip=true;pull(0);step();pull(.51f);step();grip=false;repeat(45);
+            assert(shells==previous+1&&!slide.locked()&&slide.progress()==1&&rightGate);
+            grip=true;pull(1);step();pull(.49f);step();grip=false;repeat(45);
         }else {reloadHeld=true;step();reloadHeld=false;repeat(35);}
         assert(reload.ammo().chambered&&!rightGate&&reload.ammo().magazine==mag.capacity-1);
         if(soundProfile) {
@@ -267,7 +278,7 @@ int main(int argc,char** argv) {
             reloadHeld=true;step();reloadHeld=false;repeat(5);assert(absent&&slide.locked()==!manual);
             handAt(100);step(true);repeat(4);handAt(mag.travel);repeat(5);handAt(0);repeat(10);
             assert(!absent&&rounds==mag.capacity);
-            if(manual){grip=true;pull(0);step();pull(1);step();pull(0);step();grip=false;repeat(4);}
+            if(manual){grip=true;pull(0);step();pull(.51f);repeat(45);pull(.49f);step();grip=false;repeat(45);}
             else {reloadHeld=true;step();reloadHeld=false;repeat(35);}
             assert(reload.bound()&&paperLease&&reload.ammo().chambered&&!rightGate);
         }
@@ -279,7 +290,7 @@ int main(int argc,char** argv) {
         // The retained last live round must not also click; a later empty press does.
         reloadHeld=true;step();reloadHeld=false;repeat(5);
         const auto dryBefore=played("dry");triggerHeld=true;rounds=0;step();repeat(30);assert(played("dry")==dryBefore);triggerHeld=false;step();
-        if(manual){grip=true;pull(0);step();pull(1);step();pull(0);step();grip=false;repeat(4);}
+        if(manual){grip=true;pull(0);step();pull(.51f);repeat(45);pull(.49f);step();grip=false;repeat(45);}
         assert(!reload.ammo().chambered&&slide.boltProgress()==0);
         triggerHeld=true;step();repeat(20);if(soundProfile)assert(played("dry")==dryBefore+1);
         triggerHeld=false;step();triggerHeld=true;step();if(soundProfile)assert(played("dry")==dryBefore+2);triggerHeld=false;step();
@@ -304,7 +315,10 @@ int main(int argc,char** argv) {
     rounds=0;step();assert(slide.locked()&&rightGate&&drives==profile.slideTracks.size());
     // Input 1.2 pressSequence stays zero, as in ROCK while the right firing
     // gate is active. Raw firing-hand input still starts exactly one removal.
-    busy=true;reloadHeld=true;step();assert(absent&&!carried&&rounds==0&&!poseLease&&installedCollisionSuppressed);
+    // A long hold cannot drop the magazine, including with an empty chamber.
+    reloadHeld=true;step();for(int i=0;i<45;++i)step();assert(!absent);
+    reloadHeld=false;step();assert(!absent);
+    busy=true;reloadHeld=true;step();assert(!absent);reloadHeld=false;step();assert(absent&&!carried&&rounds==0&&!poseLease&&installedCollisionSuppressed);
     for(int i=0;i<3;++i)step();assert(!carried); // held X cannot supply repeatedly
     reloadHeld=false;step();
     step(true);assert(spawned==0); // A pouch press cannot replace an occupied hand.
@@ -365,7 +379,7 @@ int main(int argc,char** argv) {
     for(int i=0;i<5;++i)step();assert(shells==1);
     grip=false;for(int i=0;i<30;++i)step();assert(!rightGate&&paperLease);
     // Native refill/removal failure unwinds all leases without a new clone.
-    failFill=true;reloadHeld=true;++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
+    failFill=true;reloadHeld=true;step();reloadHeld=false;++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;
     assert(reload.update(frame,test::paper,slide).event==SlideEvent::Failed);
     assert(!reload.bound()&&!carried&&!absent&&!paperLease&&!inputLease&&!leftGate&&!rightGate&&!reservation&&!poseLease);
     failFill=false;reloadHeld=false;bind();step();paperResult=paper::api::PaperResultV1::NotReady;
@@ -383,7 +397,7 @@ int main(int argc,char** argv) {
         refused=reload.update(frame,test::paper,slide).event==SlideEvent::Failed;
     }
     assert(refused&&!reload.bound()&&!contactLease&&!guideLease&&!poseLease&&!installedCollisionSuppressed&&heldReference==refusedReference&&references.contains(refusedReference));
-    denyContacts=false;reloadHeld=false;bind();step();denyInstalledCollision=true;reloadHeld=true;
+    denyContacts=false;reloadHeld=false;bind();step();denyInstalledCollision=true;reloadHeld=true;step();reloadHeld=false;
     ++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;
     assert(reload.update(frame,test::paper,slide).event==SlideEvent::Failed);
     assert(!reload.bound()&&!installedCollisionSuppressed&&!contactLease&&!guideLease&&!poseLease&&!absent);

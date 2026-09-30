@@ -41,7 +41,7 @@ std::uint32_t SlideDriver::releaseControl() noexcept {
         control_=false;
     }
     if(inputGate_){
-        const auto status=api_.input->clearHandInputSuppressionV1(api_.owner,firing_);
+        const auto status=api_.input->clearReloadGesture(api_.owner);
         if(!released(status))return 0x30000u|static_cast<std::uint32_t>(status);
         inputGate_=false;
     }
@@ -97,7 +97,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     Hand firing{};if(api_.weapon->getPrimaryHandV1(api_.owner,&firing)!=Status::Ok||(firing!=Hand::Left&&firing!=Hand::Right))return clear();
     if((control_||inputGate_)&&firing!=firing_) {
         if(control_)return clear();
-        const auto status=api_.input->clearHandInputSuppressionV1(api_.owner,firing_);
+        const auto status=api_.input->clearReloadGesture(api_.owner);
         if(status!=Status::Ok)return fail("firing-hand gate transfer failed",static_cast<unsigned>(status));
         inputGate_=false;
     }
@@ -143,13 +143,16 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         motion_.pull(transformPoint(inverse(anchor.world),position(hand.transform)));
         if(locked_&&manualUnlock_&&(motion_.overpulled()||(mechanism()==Mechanism::ChargingHandle&&motion_.progress()>=.95f)))locked_=false;
         if(locked_&&mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();
+    }else if(locked_&&mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();
+    else if(mechanism()!=Mechanism::ManualBolt)motion_.tick(frame.deltaSeconds);
+    if(mechanism()==Mechanism::ManualBolt)motion_.tick(frame.deltaSeconds);
+    if(motion_.held()||mechanism()==Mechanism::ManualBolt) {
         if(!ejectLatched_&&motion_.progress()>=profile_->ejectProgress){ejectPending_=true;ejectLatched_=true;}
         const float rear=mechanism()==Mechanism::ManualBolt?.999f:(mechanism()==Mechanism::Pistol?.98f:.95f);
         if(!rackLatched_&&motion_.progress()>=rear){rackPending_=true;rackLatched_=true;}
         if(motion_.progress()<.001f){rackLatched_=false;ejectLatched_=false;}
         else if(mechanism()!=Mechanism::ManualBolt&&motion_.progress()<.5f)rackLatched_=false;
-    }else if(locked_&&mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();
-    else motion_.tick(frame.deltaSeconds);
+    }
 
     if(mechanism()==Mechanism::ChargingHandle) {
         if(locked_)boltPull_=1;
@@ -176,17 +179,14 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         if(paperResult!=paper::api::PaperResultV1::Ok)return fail("PAPER declined slide control",static_cast<std::uint32_t>(paperResult));
         control_=true;
     }
-    if(!persistent||motion_.active()||locked_||boltPull_>0) {
-    input::HandInputSuppressionRequestV1 suppress;
-    suppress.hand=firing_;suppress.leaseFrames=2;
-    suppress.flags=static_cast<std::uint32_t>(input::HandInputSuppressionFlagV1::SuppressOpenVrGameInput);
-    suppress.worldGeneration=frame.worldGeneration;suppress.skeletonGeneration=frame.skeletonGeneration;suppress.providerGeneration=frame.providerGeneration;
-    const auto suppressed=api_.input->setHandInputSuppressionV1(api_.owner,&suppress);
-    if(suppressed!=Status::Ok)return fail("firing-hand input gate declined",static_cast<std::uint32_t>(suppressed));
-    inputGate_=true;
-    }else if(inputGate_) {
-        const auto status=api_.input->clearHandInputSuppressionV1(api_.owner,firing_);
-        if(status!=Status::Ok)return fail("firing gate release failed",static_cast<unsigned>(status));inputGate_=false;
+    if(!api_.externalControl) {
+        input::v1_3::ReloadGestureRequest request;
+        request.hand=firing_;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
+        request.flags=(!persistent||motion_.active()||locked_||boltPull_>0)?1u:0u;
+        if(api_.input->v1_2.v1_1.v1.getSample(api_.owner,&request.sample)!=Status::Ok)return fail("slide trigger gate sample unavailable");
+        const auto status=api_.input->setReloadGesture(api_.owner,&request);
+        if(status!=Status::Ok)return fail("slide trigger gate declined",static_cast<unsigned>(status));
+        inputGate_=true;
     }
 
     if(drive_&&frame.frameIndex>lastDriveFrame_) {
