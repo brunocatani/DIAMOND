@@ -1,5 +1,6 @@
 #pragma once
 #include "Magazine.h"
+#include "NativeSound.h"
 #include <ROCK/WeaponParts.h>
 #include <memory>
 
@@ -19,6 +20,9 @@ namespace diamond {
             std::span<const rock::api::weaponparts::SourceV1>);
         bool startDrop(bool full) noexcept;
         bool dropping() const noexcept;
+        float extractionProgress() const noexcept;
+        std::uint32_t soundForm(const FormKey&) const noexcept;
+        bool playSound(std::uint32_t descriptor,float gain) noexcept;
         bool present(const rock::api::Transform& weaponWorld,bool magazineAbsent,float deltaSeconds) noexcept;
         std::uint32_t spawnMagazine(const rock::api::Transform& world) noexcept;
         bool magazinePose(std::uint32_t reference,rock::api::Transform& world) const noexcept;
@@ -26,6 +30,7 @@ namespace diamond {
         void clear() noexcept;
     private:
         bool ready_{};
+        NativeSound sound_;
         struct Scene;
         std::unique_ptr<Scene> scene_;
     };

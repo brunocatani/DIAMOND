@@ -61,6 +61,7 @@ namespace diamond {
         SlideDriver slide_;
         ReloadDriver reload_;
         std::vector<MagazineProfile> magazines_;
+        std::vector<SoundProfile> sounds_;
         AmmoPouch pouch_;
         std::optional<PouchConfig> pouchConfig_;
         PouchPress pouchPress_;

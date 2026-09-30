@@ -111,6 +111,7 @@ RE::NiAVObject* sourceNode(RE::NiNode* root,OwnerToken owner,const weaponparts::
 }
 }
 bool NativeReload::initialize() noexcept {
+    (void)sound_.initialize();
     // FO4VR 1.2.72: EC48C0 and EC4B90 both acquire weapon data via EE3310
     // and read/write +18. E4E3B0 calls both around its capacity/reserve clamp.
     // E50DA0 constructs the raw instance via E5F8B0. Toolkit's shell helper
@@ -300,11 +301,25 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     return true;
 }
 void NativeReload::clear() noexcept {
+    sound_.clear();
     if(!scene_)return;
     auto& s=*scene_;
     if(s.hidden){if(s.full)setCull(s.full.get(),s.fullCulled);if(s.empty&&!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);}
     if(s.clone&&s.worldRoot&&s.clone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.clone.get(),detached);}
     if(s.emptyClone&&s.worldRoot&&s.emptyClone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.emptyClone.get(),detached);}
     scene_.reset();
+}
+float NativeReload::extractionProgress() const noexcept {
+    if(!scene_||!scene_->profile||scene_->profile->dropSeconds<=0)return 0;
+    const float t=std::clamp(scene_->dropElapsed/scene_->profile->dropSeconds,0.f,1.f);return t*t*(3-2*t);
+}
+std::uint32_t NativeReload::soundForm(const FormKey& key) const noexcept {
+    auto* data=RE::TESDataHandler::GetSingleton();auto* form=data?data->LookupForm(key.localId,key.plugin):nullptr;
+    return form&&form->formType==RE::ENUM_FORM_ID::kSNDR?form->formID:0;
+}
+bool NativeReload::playSound(std::uint32_t descriptor,float gain) noexcept {
+    auto* player=RE::PlayerCharacter::GetSingleton();
+    if(!scene_||!player||!player->loadedData||player->loadedData->data3D.get()!=scene_->worldRoot.get())return false;
+    return sound_.play(descriptor,scene_->weaponRoot.get(),gain);
 }
 }

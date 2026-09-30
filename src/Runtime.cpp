@@ -17,6 +17,13 @@ bool Runtime::reloadSettings(bool createIfMissing) noexcept {
     catch(...){return false;}
 }
 void Runtime::load(const std::filesystem::path& path) {
+    sounds_.clear();
+    try {
+        sounds_=loadSounds(path.parent_path()/"GlockSounds.json");
+        spdlog::info("Imported physical Glock sound profiles={}",sounds_.size());
+    }catch(const std::exception& error){spdlog::warn("Physical reload sounds unavailable: {}",error.what());}
+
+
     if(!std::filesystem::exists(path)) {
         spdlog::info("No Glock slide pack at {}; waiting for a tested Reload Maker export",path.string());return;
     }
@@ -292,7 +299,9 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     const auto& magazineRecord=pack_->variants[static_cast<std::size_t>(selected)].magazine;
     const auto magazine=std::find_if(magazines_.begin(),magazines_.end(),[&](const auto& value){return value.record==magazineRecord;});
     if(magazine!=magazines_.end()) {
-        if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied))) {
+        const auto sound=std::find_if(sounds_.begin(),sounds_.end(),[&](const auto& value){return value.magazine==magazineRecord;});
+        if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds_.end()?nullptr:&*sound)) {
+
             clearMechanisms();report(13,"reload scene/native binding failed; no physical reload authority acquired");return;
         }
         slide_.externalControl(true);

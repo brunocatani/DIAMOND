@@ -2,6 +2,7 @@
 #include "NativeReload.h"
 #include "SlideDriver.h"
 #include "AmmoState.h"
+#include "ReloadSounds.h"
 #include <ROCK/InputV1_2.h>
 #include <ROCK/Animation.h>
 #include <ROCK/GrabV1_3.h>
@@ -20,7 +21,7 @@ namespace diamond {
     class ReloadDriver {
     public:
         bool connect(ReloadServices services) noexcept {api_=services;return native_.initialize();}
-        bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>);
+        bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr);
         SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&,bool pouchGrab=false);
         // Until a queued supply is adopted, ordinary world-magazine posing can
         // handle its actual grab. Only the active insertion path owns the hand.
@@ -38,10 +39,19 @@ namespace diamond {
         bool updateMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool handValid,bool pouchGrab);
         bool gate(const rock::api::core::SnapshotV1&,rock::api::Hand,std::uint32_t) noexcept;
         SlideUpdate fail(const char*,SlideDriver&,std::uint32_t status=0) noexcept;
+        void soundEvent(SoundTrigger) noexcept;
+        void soundCross(SoundTrigger,float before,float after) noexcept;
+        void soundPlay(std::size_t) noexcept;
         ReloadServices api_;
         NativeReload native_;
         MagazineMotion magazine_;
         const MagazineProfile* profile_{};
+        const SoundProfile* sounds_{};
+        SoundCueGate soundGate_;
+        std::array<std::uint32_t,64> soundForms_{};
+        std::uint64_t soundFailures_{};
+        bool dryArmed_{};
+        float soundInsertion_{};
         SlideBinding binding_;
         std::array<std::uint64_t,2> magazineSources_{};
         bool magazineCollisionLease_{};

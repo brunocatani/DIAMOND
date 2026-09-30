@@ -16,6 +16,8 @@ std::uint64_t gripSequence=1;
 std::uint32_t rounds=2,shells{},drives{};
 bool busy{},grip{},paperLease{},inputLease{},leftGate{},rightGate{},reservation{},poseLease{},absent{},carried{},failFill{};
 bool reloadHeld{},leftHeld{},rawAvailable=true;
+bool triggerHeld{};
+std::vector<std::uint32_t> playedSounds;
 std::uint32_t heldReference{},nextReference=1000,spawned{},consumed{},dropped{};
 std::map<std::uint32_t,Transform> references;
 grab::InteractionCommandResultV1 command;
@@ -52,7 +54,7 @@ Status ROCK_CALL capture(OwnerToken,const input::v1_2::ReloadInputRequest* reque
 Status ROCK_CALL clearCapture(OwnerToken) noexcept{inputLease=false;capturedHand=Hand::None;return Status::Ok;}
 Status ROCK_CALL button(OwnerToken owner,input::v1_2::ReloadInputState* s) noexcept{*s={};s->active=inputLease;s->owner=owner;s->hand=capturedHand;return Status::Ok;}
 Status ROCK_CALL rawButton(OwnerToken,Hand h,std::uint32_t id,input::RawWandButtonStateV1* s) noexcept {
-    assert(id==7);*s={};s->available=rawAvailable;s->held=h==Hand::Right?reloadHeld:leftHeld;s->sampleSequence=frame.frameIndex;
+    assert(id==7||id==33);*s={};s->available=rawAvailable;s->held=id==33?triggerHeld:h==Hand::Right?reloadHeld:leftHeld;s->sampleSequence=frame.frameIndex;
     s->availabilityReason=rawAvailable?input::InputAvailabilityReasonV1::Available:input::InputAvailabilityReasonV1::BlockingMenu;return Status::Ok;
 }
 Status ROCK_CALL interaction(OwnerToken,Hand h,grab::HandInteractionStateV1* s) noexcept {
@@ -130,6 +132,9 @@ bool NativeReload::ejectShell(std::uint32_t) const noexcept{++test::shells;retur
 bool NativeReload::bindMagazine(const MagazineProfile&,rock::api::OwnerToken,const rock::api::weaponparts::ApiV1&,std::uint32_t,std::uint64_t,std::span<const rock::api::weaponparts::SourceV1>){return true;}
 bool NativeReload::startDrop(bool) noexcept{test::dropFrames=3;return true;}
 bool NativeReload::dropping() const noexcept{return test::dropFrames!=0;}
+float NativeReload::extractionProgress() const noexcept{return test::dropFrames?1-float(test::dropFrames)/3:1;}
+std::uint32_t NativeReload::soundForm(const FormKey& key) const noexcept{return key.localId;}
+bool NativeReload::playSound(std::uint32_t id,float) noexcept{test::playedSounds.push_back(id);return true;}
 bool NativeReload::present(const rock::api::Transform&,bool absent,float) noexcept{test::absent=absent;if(test::dropFrames&&!--test::dropFrames)++test::dropped;return true;}
 std::uint32_t NativeReload::spawnMagazine(const rock::api::Transform& pose) noexcept{const auto id=test::nextReference++;test::references[id]=pose;++test::spawned;return id;}
 bool NativeReload::magazinePose(std::uint32_t id,rock::api::Transform& pose) const noexcept{const auto found=test::references.find(id);if(found==test::references.end())return false;pose=(test::guideLease&&id==test::heldReference)?test::physicalTarget:found->second;return true;}
@@ -138,11 +143,14 @@ void NativeReload::clear() noexcept{test::absent=false;test::dropFrames=0;}
 }
 int main(int argc,char** argv) {
     using namespace diamond;using namespace test;
-    spdlog::set_level(spdlog::level::off);assert(argc==3||argc==4);
-    const auto magazineId=argc==4?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):0xfa4u;
+    spdlog::set_level(spdlog::level::off);assert(argc>=3&&argc<=5);
+    const auto magazineId=argc>=4?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):0xfa4u;
     const auto pack=loadSlidePack(argv[1]);const auto magazines=loadMagazines(argv[2]);
     const auto& profile=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver.localId==0xfaf&&v.magazine.localId==magazineId;})->profile;
     const auto& mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
+    const auto soundPack=argc==5?loadSounds(argv[4]):std::vector<SoundProfile>{};
+    const SoundProfile* soundProfile=nullptr;for(const auto& s:soundPack)if(s.magazine==mag.record)soundProfile=&s;
+    if(argc==5)assert(soundProfile);
     weaponparts::v1_2::Api partCollision{};auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
     parts.getSample=&sample;partCollision.setCollisionSuppression=&suppressInstalledCollision;partCollision.clearCollisionSuppression=&clearInstalledCollision;
     parts.setWeaponPartDriveTargetsV1=&drive;parts.clearWeaponPartDriveTargetsV1=&clearDrive;parts.copyWeaponPartDriveApplicationResultsV1=&results;
@@ -173,7 +181,7 @@ int main(int argc,char** argv) {
     std::strcpy(sources[0].name,"Weapon");std::strcpy(sources[1].name,"WeaponMagazine");std::strcpy(sources[2].name,"WeaponExtra3");
     for(auto& source:sources)source.weaponGenerationKey=binding.generation;
     sources[1].parentKey=sources[2].parentKey=9;
-    const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources));slide.externalControl(true);};
+    const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources,soundProfile));slide.externalControl(true);};
     const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto event=reload.update(frame,test::paper,slide,pouchGrab);
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
@@ -275,7 +283,10 @@ int main(int argc,char** argv) {
     reloadHeld=true;step();reloadHeld=false;for(int i=0;i<5;++i)step();
     assert(absent&&rounds==1&&!rightGate);
     assert(!reload.ammo().magazinePresent&&reload.ammo().magazine==0&&reload.ammo().chambered);
-    rounds=0;step();assert(rightGate); // retained chamber can fire once without a magazine
+    const auto dryBeforeShot=std::count(playedSounds.begin(),playedSounds.end(),0x1dacd);
+    triggerHeld=true;rounds=0;step();assert(rightGate); // retained chamber can fire once without a magazine
+    assert(std::count(playedSounds.begin(),playedSounds.end(),0x1dacd)==dryBeforeShot); // last live shot is not a dry click
+    triggerHeld=false;step();
     assert(reload.ammo().magazine==0&&!reload.ammo().chambered);
     // An empty full manual pull stays back, including over-pull and release.
     ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
@@ -293,6 +304,15 @@ int main(int argc,char** argv) {
     ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,1));step();
     grip=false;step();reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();
     assert(!slide.locked()&&!slide.active()&&!absent&&rounds==0&&rightGate);
+    if(soundProfile){
+        const auto dryCount=[&]{return std::count(playedSounds.begin(),playedSounds.end(),0x1dacd);};
+        const auto prior=dryCount();triggerHeld=true;step();for(int i=0;i<30;++i)step();assert(dryCount()==prior+1);
+        triggerHeld=false;step();triggerHeld=true;step();assert(dryCount()==prior+2);
+        rawAvailable=false;step();rawAvailable=true;step();assert(dryCount()==prior+2);
+        triggerHeld=false;step();triggerHeld=true;step();assert(dryCount()==prior+3);
+        const auto cueCount=[&](const std::string& id){const auto c=std::find_if(soundProfile->cues.begin(),soundProfile->cues.end(),[&](const auto& s){return s.id==id;});assert(c!=soundProfile->cues.end());return std::count(playedSounds.begin(),playedSounds.end(),c->descriptor.localId);};
+        assert(cueCount("pull")>0&&cueCount("forward")>0&&cueCount("mag-out")>0&&cueCount("mag-seat")>0);
+    }
     assert(reload.clear());
     std::cout<<"PASS: production reload loop, empty lock, firing-hand capture, busy-hand supply, authored insertion, release, single shell/round, failure cleanup\n";
 }
