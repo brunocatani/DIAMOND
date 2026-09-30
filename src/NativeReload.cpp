@@ -273,7 +273,10 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     if(!s.dropping){setCull(s.clone.get(),true);setCull(s.emptyClone.get(),true);return true;}
     const auto parent=copy(s.worldRoot->world);
     if(!validTransform(world)||!validTransform(parent)||!std::isfinite(delta)||delta<0)return false;
-    const auto& p=*s.profile;s.dropElapsed=std::min(p.dropSeconds,s.dropElapsed+delta);
+    // Play the authored clearance path at double speed; native gravity takes
+    // over at the same physical exit point, with no change to the loose body.
+    constexpr float extractionSpeed=2.f;
+    const auto& p=*s.profile;s.dropElapsed=std::min(p.dropSeconds,s.dropElapsed+delta*extractionSpeed);
     const float t=s.dropElapsed/p.dropSeconds,distance=p.travel*t*t*(3-2*t);
     auto local=p.seat;for(int i=0;i<3;++i)local.translate[i]+=p.outward[i]*distance;
     const auto dropWorld=compose(world,local);
