@@ -1,0 +1,13 @@
+FormKey: 00080C:DIAMOND.esp
+EditorID: DiamondGlock50Full
+ObjectBounds:
+  First: -7, -4, -16
+  Second: 6, 3, 4
+Name:
+  TargetLanguage: English
+  Value: Glock 50-round magazine (full)
+Model:
+  File: DIAMOND\Glock50Full.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.755

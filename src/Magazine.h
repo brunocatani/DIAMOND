@@ -6,6 +6,7 @@ namespace diamond {
         FormKey record;
         std::string model,gripId;
         std::uint32_t capacity{};
+        bool sharedBody{}; // Exported full/empty tracks resolve to one magazine node.
         rock::api::Transform seat,handInMagazine;
         std::array<rock::api::Transform,15> fingers;
         struct Part {std::string name;rock::api::Transform weaponLocal;};

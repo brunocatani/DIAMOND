@@ -212,6 +212,54 @@
       "massKg": 0.593,
       "collisionLayer": 4,
       "material": 346811165
+    },
+    {
+      "capacity": 50,
+      "kind": "empty",
+      "source": "Meshes/Weapons/Glock19x/Attachments/Glock19x_Mag_50RND.nif",
+      "sourceSha256": "91F88A50011AB6E1F561400CB976297AF38669551C18AC5C14A97817E5FA03CB",
+      "sourceBytes": 182092,
+      "sourceBranch": "WeaponMagazineHelper",
+      "sourceBlock": 6,
+      "mesh": "Meshes/DIAMOND/Glock50Empty.nif",
+      "vertices": 6080,
+      "triangles": 6848,
+      "renderGeometryPreserved": true,
+      "hulls": 4,
+      "massKg": 0.155,
+      "collisionLayer": 4,
+      "material": 346811165,
+      "collisionSplitZ": [
+        -12.5,
+        -9,
+        -5.5
+      ],
+      "coveredBodyTriangles": 6848,
+      "bodyTriangles": 6848
+    },
+    {
+      "capacity": 50,
+      "kind": "full",
+      "source": "Meshes/Weapons/Glock19x/Attachments/Glock19x_Mag_50RND.nif",
+      "sourceSha256": "91F88A50011AB6E1F561400CB976297AF38669551C18AC5C14A97817E5FA03CB",
+      "sourceBytes": 182092,
+      "sourceBranch": "WeaponMagazine",
+      "sourceBlock": 5,
+      "mesh": "Meshes/DIAMOND/Glock50Full.nif",
+      "vertices": 6633,
+      "triangles": 7544,
+      "renderGeometryPreserved": true,
+      "hulls": 5,
+      "massKg": 0.755,
+      "collisionLayer": 4,
+      "material": 346811165,
+      "collisionSplitZ": [
+        -12.5,
+        -9,
+        -5.5
+      ],
+      "coveredBodyTriangles": 6848,
+      "bodyTriangles": 6848
     }
   ]
 }

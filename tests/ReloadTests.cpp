@@ -113,10 +113,11 @@ void NativeReload::clear() noexcept{test::absent=false;test::dropFrames=0;}
 }
 int main(int argc,char** argv) {
     using namespace diamond;using namespace test;
-    spdlog::set_level(spdlog::level::off);assert(argc==3);
+    spdlog::set_level(spdlog::level::off);assert(argc==3||argc==4);
+    const auto magazineId=argc==4?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):0xfa4u;
     const auto pack=loadSlidePack(argv[1]);const auto magazines=loadMagazines(argv[2]);
-    const auto& profile=std::find_if(pack.variants.begin(),pack.variants.end(),[](const auto& v){return v.receiver.localId==0xfaf&&v.magazine.localId==0xfa4;})->profile;
-    const auto& mag=*std::find_if(magazines.begin(),magazines.end(),[](const auto& m){return m.record.localId==0xfa4;});
+    const auto& profile=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver.localId==0xfaf&&v.magazine.localId==magazineId;})->profile;
+    const auto& mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
     weaponparts::ApiV1 parts{};parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
     parts.setWeaponPartDriveTargetsV1=&drive;parts.clearWeaponPartDriveTargetsV1=&clearDrive;parts.copyWeaponPartDriveApplicationResultsV1=&results;
     parts.getWeaponPartGripStateV1=&readGrip;parts.querySourcePose=&source;

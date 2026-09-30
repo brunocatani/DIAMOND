@@ -43,7 +43,10 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
         std::size_t used{};p.record={"glock19x.esp",static_cast<std::uint32_t>(std::stoul(record.substr(13),&used,16))};
         require(used==6&&p.record.localId>0&&std::none_of(result.begin(),result.end(),[&](const auto& m){return m.record==p.record;}),"Duplicate magazine");
         p.model=j.at("model").get<std::string>();p.capacity=j.at("capacity").get<std::uint32_t>();require(p.capacity>0&&p.capacity<=65535,"Invalid capacity");
-        require(j.at("fullName")=="WeaponMagazine"&&j.at("emptyName")=="WeaponExtra3","Unsupported magazine roots");
+        p.sharedBody=j.at("rail").value("sharedBody",false);
+        require(j.at("fullName")=="WeaponMagazine"&&j.at("emptyName")== (p.sharedBody?"WeaponMagazine":"WeaponExtra3"),"Unsupported magazine roots");
+        require(p.sharedBody==(p.record.localId==0x2e6c),"Unexpected shared-body magazine identity");
+        require((j.at("rail").at("fullTrack")==j.at("rail").at("emptyTrack"))==p.sharedBody,"Inconsistent magazine body tracks");
         p.seat=pose(j.at("seat"));
         const auto& rail=j.at("rail");require(rail.at("version")==1&&rail.at("connectionName")=="P-Mag","Invalid rail source");
         p.outward=rail.at("outwardInWeapon").get<Point>();p.travel=rail.at("travel");p.captureRadius=rail.at("captureRadius");p.releaseMargin=rail.at("releaseMargin");
@@ -68,10 +71,8 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
     return result;
 }
 void validateMagazineCoverage(const SlidePack& pack,std::span<const MagazineProfile> magazines) {
-    require(magazines.size()==6,"Expected six authored Glock magazine grips");
-    const FormKey unposedDrum{"glock19x.esp",0x2e6c};
+    require(magazines.size()==7,"Expected all seven authored Glock magazine grips");
     for(const auto& variant:pack.variants) {
-        if(variant.magazine==unposedDrum)continue;
         require(std::count_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record==variant.magazine;})==1,
             "Slide/magazine catalog identity mismatch; physical reload cannot bind");
     }

@@ -34,7 +34,7 @@ void nearPoint(const Point& runtime,const Point& authoring) {
 }
 }
 int main(int argc,char** argv) {
-    assert(argc==2);const auto profiles=loadMagazines(argv[1]);assert(profiles.size()==6);
+    assert(argc==2);const auto profiles=loadMagazines(argv[1]);assert(profiles.size()==7);
     std::ifstream input(argv[1]);nlohmann::json exported;input>>exported;
     const auto slides=loadSlidePack(std::filesystem::path(argv[1]).parent_path()/"Glock.json");
     validateMagazineCoverage(slides,profiles);
@@ -43,15 +43,16 @@ int main(int argc,char** argv) {
     for(const auto& variant:slides.variants) {
         const auto selected=std::find_if(profiles.begin(),profiles.end(),[&](const auto& p){return p.record==variant.magazine;});
         if(selected!=profiles.end())++reloadVariants;
-        else assert(variant.magazine.localId==0x2e6c);
+        else assert(false);
     }
-    assert(reloadVariants==168);
+    assert(reloadVariants==196);
     auto wrongCase=profiles;wrongCase[0].record.plugin="Glock19x.esp";bool rejected=false;
     try{validateMagazineCoverage(slides,wrongCase);}catch(const std::exception&){rejected=true;}assert(rejected);
-    const std::array<std::pair<std::uint32_t,std::uint32_t>,6> expected{{{0xfa4,17},{0xfa5,22},{0x176f,24},{0x1770,29},{0x1779,33},{0x177a,38}}};
+    const std::array<std::pair<std::uint32_t,std::uint32_t>,7> expected{{{0xfa4,17},{0xfa5,22},{0x176f,24},{0x1770,29},{0x1779,33},{0x177a,38},{0x2e6c,50}}};
     for(const auto& p:profiles) {
         const auto it=std::find_if(expected.begin(),expected.end(),[&](const auto& e){return e.first==p.record.localId;});
         assert(it!=expected.end()&&p.capacity==it->second);
+        assert(p.sharedBody==(p.record.localId==0x2e6c));
         const auto& records=exported.at("magazines");
         const auto authored=std::find_if(records.begin(),records.end(),[&](const auto& m){return m.at("grip").at("id")==p.gripId;});assert(authored!=records.end());
         const auto& grip=authored->at("grip");const auto& wrist=grip.at("placement").at("handInAnchor");
@@ -113,5 +114,5 @@ int main(int argc,char** argv) {
         const auto world=transform({{1450,-370,52},{0,0,.70710678f,.70710678f},1.2f});
         hand=atDistance(p,p.travel);near(compose(inverse(world),compose(world,hand)),hand);
     }
-    std::cout<<"PASS: authoring-to-Ni wrist and all finger chains for six grips, capacities, one replacement per eject, swept capture, withdrawal, full insertion and reset\n";
+    std::cout<<"PASS: authoring-to-Ni wrist and all finger chains for seven grips, capacities, one replacement per eject, swept capture, withdrawal, full insertion and reset\n";
 }

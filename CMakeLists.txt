@@ -82,6 +82,7 @@ target_include_directories(DiamondReloadTests PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER
 target_compile_definitions(DiamondReloadTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(DiamondReloadTests PRIVATE /UNDEBUG)
 add_test(NAME DiamondReloadTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json")
+add_test(NAME DiamondDrumReloadTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json" 0x2e6c)
 
 if(POST_BUILD_COPY_PLUGIN)
   add_custom_target(DiamondTestProfile

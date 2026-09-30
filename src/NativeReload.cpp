@@ -15,7 +15,7 @@ struct NativeReload::Scene {
     RE::NiPointer<RE::NiAVObject> full,empty;
     std::array<RE::NiAVObject*,128> cloneNodes{}; // borrowed from owned clone
     std::size_t cloneCount{};
-    bool fullCulled{},emptyCulled{},hidden{};
+    bool fullCulled{},emptyCulled{},hidden{},sharedBody{};
     const MagazineProfile* profile{};
     std::uint32_t fullForm{},emptyForm{};
     std::uint32_t dropReference{};
@@ -158,11 +158,11 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     auto& s=*scene_;
     const auto reject=[&](const char* stage){spdlog::warn("Magazine scene binding failed: {}",stage);clear();return false;};
     auto* handler=RE::TESDataHandler::GetSingleton();
-    constexpr std::array<std::uint32_t,6> capacities{17,22,24,29,33,38};
+    constexpr std::array<std::uint32_t,7> capacities{17,22,24,29,33,38,50};
     const auto variant=std::find(capacities.begin(),capacities.end(),p.capacity);
     if(!handler||variant==capacities.end())return reject("unsupported physical magazine record");
     const auto local=0x800u+2*static_cast<std::uint32_t>(variant-capacities.begin());
-    s.fullForm=handler->LookupFormID(local,"DIAMOND.esp");s.emptyForm=handler->LookupFormID(local+1,"DIAMOND.esp");s.profile=&p;
+    s.fullForm=handler->LookupFormID(local,"DIAMOND.esp");s.emptyForm=handler->LookupFormID(local+1,"DIAMOND.esp");s.profile=&p;s.sharedBody=p.sharedBody;
     for(const auto formId:{s.fullForm,s.emptyForm}) {
         auto* form=RE::TESForm::GetFormByID(formId);
         if(!form||!form->As<RE::TESObjectMISC>())return reject("DIAMOND.esp physical magazine records missing; enable the plugin in MO2");
@@ -172,12 +172,12 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     auto* world=player->loadedData&&player->loadedData->data3D?player->loadedData->data3D->IsNode():nullptr;
     const auto rootKey=resolveSource("Weapon",weapon,generation,sources);
     const auto fullKey=resolveSource("Weapon/WeaponMagazine",weapon,generation,sources);
-    const auto emptyKey=resolveSource("Weapon/WeaponExtra3",weapon,generation,sources);
+    const auto emptyKey=p.sharedBody?fullKey:resolveSource("Weapon/WeaponExtra3",weapon,generation,sources);
     if(!root||!world)return reject("native first-person/world root unavailable or ambiguous");
     if(!rootKey||!fullKey||!emptyKey)return reject("native magazine source keys unavailable or ambiguous");
     auto* full=sourceNode(root,owner,api,generation,fullKey,rootKey);
     auto* empty=sourceNode(root,owner,api,generation,emptyKey,rootKey);
-    if(!full||!empty||!full->IsNode()||!full->name.c_str()||!empty->name.c_str()||std::strcmp(full->name.c_str(),"WeaponMagazine")||std::strcmp(empty->name.c_str(),"WeaponExtra3"))return reject("catalog child path does not match native magazine scene");
+    if(!full||!empty||!full->IsNode()||!full->name.c_str()||!empty->name.c_str()||std::strcmp(full->name.c_str(),"WeaponMagazine")||std::strcmp(empty->name.c_str(),p.sharedBody?"WeaponMagazine":"WeaponExtra3"))return reject("catalog child path does not match native magazine scene");
     // Exact catalog ancestry, not a guessed name-based sibling search.
     s.weaponRoot.reset(root);s.worldRoot.reset(world);s.full.reset(full);s.empty.reset(empty);
     s.fullCulled=full->GetAppCulled();s.emptyCulled=empty->GetAppCulled();
@@ -208,6 +208,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         }
         if(!match)return reject("authored magazine part is absent in clone");
         match->world=copy(part.weaponLocal); // temporary authored coordinate frame
+        if(p.sharedBody)setCull(match,false); // Restore the exported loaded presentation, not a post-shot cull.
     }
     // Topological traversal: animation tracks supply absolute weapon poses;
     // unanimated helpers retain the cloned local transform.
@@ -220,12 +221,17 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     }
     s.clone->name=RE::BSFixedString("DIAMOND_LeftMagazine");
     RE::NiCloningProcess emptyProcess{};emptyProcess.copyType=RE::NiCloningProcess::CopyType::kCopyExact;emptyProcess.scale={1,1,1};
-    RE::NiPointer<RE::NiObject> emptyCopy{reinterpret_cast<Clone>(REL::Module::get().base()+0x1C13FF0)(empty,&emptyProcess)};
+    // The drum has no separate empty mesh branch. Clone the normalized full
+    // presentation and hide its feed children, matching the maker's shared-body
+    // rule. Its unanimated body helper remains visible and keeps its origin.
+    RE::NiObject* emptySource=p.sharedBody?s.clone.get():empty;
+    RE::NiPointer<RE::NiObject> emptyCopy{reinterpret_cast<Clone>(REL::Module::get().base()+0x1C13FF0)(emptySource,&emptyProcess)};
     auto* emptyNode=emptyCopy?emptyCopy->IsNode():nullptr;
-    if(!emptyNode||emptyNode==empty||emptyNode->parent||s.cloneCount==s.cloneNodes.size())return reject("empty extraction clone failed");
+    if(!emptyNode||emptyNode==emptySource||emptyNode->parent||s.cloneCount==s.cloneNodes.size())return reject("empty extraction clone failed");
     s.emptyClone.reset(emptyNode);const auto emptyStart=s.cloneCount;s.cloneNodes[s.cloneCount++]=emptyNode;
     for(std::size_t i=emptyStart;i<s.cloneCount;++i) {
         auto* current=s.cloneNodes[i];current->collisionObject.reset();current->controllers.reset();
+        if(p.sharedBody&&current!=emptyNode&&current->name.c_str()&&std::any_of(p.parts.begin(),p.parts.end(),[&](const auto& part){return part.name!="WeaponMagazine"&&part.name==current->name.c_str();}))setCull(current,true);
         if(auto* shape=current->IsTriShape();shape&&shape->skinInstance)return reject("empty extraction clone is skinned");
         if(auto* parent=current->IsNode())for(const auto& child:parent->children)if(child) {
             if(child->parent!=parent||s.cloneCount==s.cloneNodes.size())return reject("empty extraction hierarchy invalid");
@@ -262,8 +268,8 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     auto& s=*scene_;
     auto* player=RE::PlayerCharacter::GetSingleton();
     if(!s.clone||!s.full||!s.empty||!player||!player->loadedData||player->loadedData->data3D.get()!=s.worldRoot.get())return false;
-    if(absent){setCull(s.full.get(),true);setCull(s.empty.get(),true);s.hidden=true;}
-    else if(s.hidden){setCull(s.full.get(),s.fullCulled);setCull(s.empty.get(),s.emptyCulled);s.hidden=false;}
+    if(absent){setCull(s.full.get(),true);if(!s.sharedBody)setCull(s.empty.get(),true);s.hidden=true;}
+    else if(s.hidden){setCull(s.full.get(),s.fullCulled);if(!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);s.hidden=false;}
     if(!s.dropping){setCull(s.clone.get(),true);setCull(s.emptyClone.get(),true);return true;}
     const auto parent=copy(s.worldRoot->world);
     if(!validTransform(world)||!validTransform(parent)||!std::isfinite(delta)||delta<0)return false;
@@ -293,7 +299,7 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
 void NativeReload::clear() noexcept {
     if(!scene_)return;
     auto& s=*scene_;
-    if(s.hidden){if(s.full)setCull(s.full.get(),s.fullCulled);if(s.empty)setCull(s.empty.get(),s.emptyCulled);}
+    if(s.hidden){if(s.full)setCull(s.full.get(),s.fullCulled);if(s.empty&&!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);}
     if(s.clone&&s.worldRoot&&s.clone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.clone.get(),detached);}
     if(s.emptyClone&&s.worldRoot&&s.emptyClone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.emptyClone.get(),detached);}
     scene_.reset();
