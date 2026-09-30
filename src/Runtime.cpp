@@ -35,8 +35,9 @@ bool Runtime::connect() {
     if(rock_.connect(query,"DIAMOND")!=Status::Ok)return false;
     const core::ApiV1* core{};
     if(rock_.acquire(5,core)!=Status::Ok||rock_.acquire(1,weapon_)!=Status::Ok||
-        rock_.acquire(3,parts_)!=Status::Ok||rock_.acquire(3,input_)!=Status::Ok||rock_.acquire(1,hands_)!=Status::Ok||
+        rock_.acquire(3,partCollision_)!=Status::Ok||rock_.acquire(3,input_)!=Status::Ok||rock_.acquire(1,hands_)!=Status::Ok||
         rock_.acquire(3,animation_)!=Status::Ok||rock_.acquire(3,grab_)!=Status::Ok){rock_.close();return false;}
+    parts_=&partCollision_->v1;
     paper_=paper::api::PaperApi::inst;
     paper::api::PaperConsumerRegistrationV1 registration;
     std::memcpy(registration.modName,"DIAMOND",8);
@@ -49,7 +50,7 @@ bool Runtime::connect() {
         paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;rock_.close();return false;
     }
     slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_});
-    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_},input_,animation_,grab_,contacts_});
+    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_},input_,animation_,grab_,contacts_,partCollision_});
     spdlog::info("Bound regular ROCK/PAPER; physical magazines with full contact suppression during insertion; nativeReady={}",nativeReady_);
     return true;
 }

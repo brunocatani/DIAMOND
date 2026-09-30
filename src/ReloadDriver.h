@@ -5,6 +5,7 @@
 #include <ROCK/Animation.h>
 #include <ROCK/GrabV1_3.h>
 #include <ROCK/Storage.h>
+#include <ROCK/WeaponPartsV1_2.h>
 
 namespace diamond {
     struct ReloadServices {
@@ -13,6 +14,7 @@ namespace diamond {
         const rock::api::animation::ApiV1* animation{};
         const rock::api::grab::v1_3::Api* grab{};
         const rock::api::storage::ApiV1* contacts{};
+        const rock::api::weaponparts::v1_2::Api* partCollision{};
     };
     class ReloadDriver {
     public:
@@ -32,6 +34,8 @@ namespace diamond {
         MagazineMotion magazine_;
         const MagazineProfile* profile_{};
         SlideBinding binding_;
+        std::array<std::uint64_t,2> magazineSources_{};
+        bool magazineCollisionLease_{};
         std::uint32_t lastCount_{};
         std::array<std::uint32_t,2> lastRawInput_{};
         std::uint32_t magazineReference_{};

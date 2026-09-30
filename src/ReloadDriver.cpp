@@ -1,4 +1,5 @@
 #include "ReloadDriver.h"
+#include "Admission.h"
 #include <algorithm>
 #include <spdlog/spdlog.h>
 
@@ -12,6 +13,9 @@ bool handMatches(const hands::HandFrameV1& h,const core::SnapshotV1& f) {
 }
 bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& binding,std::span<const weaponparts::SourceV1> sources) {
     if(!clear())return false;
+    magazineSources_[0]=resolveSource("Weapon/WeaponMagazine",binding.weaponForm,binding.generation,sources);
+    magazineSources_[1]=profile.sharedBody?magazineSources_[0]:resolveSource("Weapon/WeaponExtra3",binding.weaponForm,binding.generation,sources);
+    if(!magazineSources_[0]||!magazineSources_[1])return false;
     std::uint32_t count{};
     if(!native_.count(binding.weaponForm,count)||!native_.bindMagazine(profile,api_.slide.owner,*api_.slide.parts,binding.weaponForm,binding.generation,sources))return false;
     profile_=&profile;binding_=binding;lastCount_=count;chambered_=count>0;
@@ -28,6 +32,10 @@ bool ReloadDriver::clearHand() noexcept {
 bool ReloadDriver::clear() noexcept {
     profile_=nullptr;native_.clear();magazine_.reset();
     bool ok=clearHand();
+    if(magazineCollisionLease_) {
+        if(cleared(api_.partCollision->clearCollisionSuppression(api_.slide.owner)))magazineCollisionLease_=false;
+        else ok=false;
+    }
     if(magazineCommand_) {
         const auto status=api_.grab->v1_2.v1_1.v1.cancelInteractionCommandV1(api_.slide.owner,magazineCommand_);
         if(cleared(status)||status==Status::RequestNotFound)magazineCommand_=0;
@@ -262,7 +270,23 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     }
     if(wasLocked&&!slide.locked()&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0){feedOnClose_=true;spdlog::info("Reload: manual pull released slide catch");}
     if(update.event==SlideEvent::Returned&&feedOnClose_){chambered_=true;feedOnClose_=false;inserted_=false;spdlog::info("Reload: slide closed; firing enabled");}
-    if(!native_.present(anchor.world,magazine_.phase()!=MagazinePhase::Seated,frame.deltaSeconds))return fail("magazine visual scene changed",slide);
+    const bool absent=magazine_.phase()!=MagazinePhase::Seated;
+    if(absent) {
+        weaponparts::v1_2::CollisionSuppression request;
+        request.weaponGenerationKey=binding_.generation;
+        request.sourceCount=magazineSources_[0]==magazineSources_[1]?1u:2u;
+        std::copy_n(magazineSources_.begin(),request.sourceCount,request.sourceKeys);
+        if(api_.slide.parts->getSample(api_.slide.owner,&request.sample)!=Status::Ok)return fail("magazine collision sample unavailable",slide);
+        const auto status=api_.partCollision->setCollisionSuppression(api_.slide.owner,&request);
+        if(status!=Status::Ok)return fail("installed magazine collision suppression rejected",slide,static_cast<std::uint32_t>(status));
+        if(!magazineCollisionLease_)spdlog::info("Reload: installed magazine collision disabled sources={},{}; loose magazine collision retained",magazineSources_[0],magazineSources_[1]);
+        magazineCollisionLease_=true;
+    }else if(magazineCollisionLease_) {
+        const auto status=api_.partCollision->clearCollisionSuppression(api_.slide.owner);
+        if(!cleared(status))return fail("installed magazine collision restore rejected",slide,static_cast<std::uint32_t>(status));
+        magazineCollisionLease_=false;spdlog::info("Reload: seated magazine collision restored");
+    }
+    if(!native_.present(anchor.world,absent,frame.deltaSeconds))return fail("magazine visual scene changed",slide);
     if(!chambered_||magazine_.phase()!=MagazinePhase::Seated||slide.active()) {
         if(!gate(frame,Hand::Right,static_cast<std::uint32_t>(input::HandInputSuppressionFlagV1::SuppressOpenVrGameInput)))return fail("physical reload firing gate rejected",slide);
     }else if(rightGate_) {

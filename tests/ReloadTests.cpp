@@ -1,6 +1,7 @@
 #include "ReloadDriver.h"
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <iostream>
 #include <map>
 #include <spdlog/spdlog.h>
@@ -20,6 +21,8 @@ std::map<std::uint32_t,Transform> references;
 grab::InteractionCommandResultV1 command;
 unsigned commandWait{},dropFrames{};
 bool guideLease{},blocked{},contactLease{},denyContacts{};
+bool installedCollisionSuppressed{},denyInstalledCollision{};
+std::uint64_t installedCollisionExpiry{};
 std::uint64_t contactExpiry{};
 std::uint32_t staleHeldReference{};
 Transform physicalTarget;
@@ -86,11 +89,21 @@ Status ROCK_CALL suppressContacts(OwnerToken owner,const storage::TargetV1* requ
     contactLease=true;contactExpiry=frame.frameIndex+3;return Status::Ok;
 }
 Status ROCK_CALL clearContacts(OwnerToken) noexcept {contactLease=false;return Status::Ok;}
+Status ROCK_CALL suppressInstalledCollision(OwnerToken owner,const weaponparts::v1_2::CollisionSuppression* request) noexcept {
+    assert(owner==1&&request->weaponGenerationKey==weapon.weaponGenerationKey&&request->sample.frameIndex==frame.frameIndex);
+    assert(request->sourceCount>=1&&request->sourceCount<=2&&request->sourceKeys[0]==800);
+    if(request->sourceCount==2)assert(request->sourceKeys[1]==801);
+    if(denyInstalledCollision)return Status::TargetUnavailable;
+    installedCollisionSuppressed=true;installedCollisionExpiry=frame.frameIndex+request->leaseFrames;return Status::Ok;
+}
+Status ROCK_CALL clearInstalledCollision(OwnerToken) noexcept {installedCollisionSuppressed=false;return Status::Ok;}
 Status ROCK_CALL physicalPose(OwnerToken,Hand hand,grab::v1_3::HeldObjectPose* pose) noexcept {
     if(!heldReference)return Status::HandUnavailable;
     *pose={};pose->hand=hand;pose->referenceFormId=heldReference;pose->gripSequence=9;pose->rootWorld=references.at(heldReference);return Status::Ok;
 }
 void physicsStep() {
+    if(frame.frameIndex>installedCollisionExpiry)installedCollisionSuppressed=false;
+    if(absent&&carried)assert(installedCollisionSuppressed); // no invisible mag blocking approach
     if(!heldReference||frame.frameIndex>contactExpiry)contactLease=false;
     if(heldReference&&guideLease&&(!blocked||contactLease))references[heldReference]=physicalTarget;
     if(commandWait&&!--commandWait) {
@@ -130,7 +143,8 @@ int main(int argc,char** argv) {
     const auto pack=loadSlidePack(argv[1]);const auto magazines=loadMagazines(argv[2]);
     const auto& profile=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver.localId==0xfaf&&v.magazine.localId==magazineId;})->profile;
     const auto& mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
-    weaponparts::ApiV1 parts{};parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
+    weaponparts::v1_2::Api partCollision{};auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
+    parts.getSample=&sample;partCollision.setCollisionSuppression=&suppressInstalledCollision;partCollision.clearCollisionSuppression=&clearInstalledCollision;
     parts.setWeaponPartDriveTargetsV1=&drive;parts.clearWeaponPartDriveTargetsV1=&clearDrive;parts.copyWeaponPartDriveApplicationResultsV1=&results;
     parts.getWeaponPartGripStateV1=&readGrip;parts.querySourcePose=&source;
     hands::ApiV1 hands{};hands.getHandFrameV1=&readHand;
@@ -152,9 +166,14 @@ int main(int argc,char** argv) {
     SlideBinding binding;binding.weaponForm=100;binding.generation=11;binding.anchorKey=9;
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
     SlideServices services{1,2,&parts,&hands,&weapons,&input.v1_1.v1,&paperApi,true};
-    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts}));
+    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision}));
     weaponparts::WeaponPartTargetV1 target;
-    const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,{}));slide.externalControl(true);};
+    std::array<weaponparts::SourceV1,3> sources{};
+    sources[0].sourceKey=9;sources[1].sourceKey=800;sources[2].sourceKey=801;
+    std::strcpy(sources[0].name,"Weapon");std::strcpy(sources[1].name,"WeaponMagazine");std::strcpy(sources[2].name,"WeaponExtra3");
+    for(auto& source:sources)source.weaponGenerationKey=binding.generation;
+    sources[1].parentKey=sources[2].parentKey=9;
+    const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources));slide.externalControl(true);};
     const auto step=[&]{++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto event=reload.update(frame,test::paper,slide);
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
@@ -169,7 +188,7 @@ int main(int argc,char** argv) {
     rounds=0;step();assert(slide.locked()&&rightGate&&drives==profile.slideTracks.size());
     // Input 1.2 pressSequence stays zero, as in ROCK while the right firing
     // gate is active. Raw firing-hand input still starts exactly one removal.
-    busy=true;reloadHeld=true;step();assert(absent&&!carried&&rounds==0&&!poseLease);
+    busy=true;reloadHeld=true;step();assert(absent&&!carried&&rounds==0&&!poseLease&&installedCollisionSuppressed);
     for(int i=0;i<3;++i)step();assert(!carried); // held X cannot supply repeatedly
     reloadHeld=false;step();
     busy=false;handAt(100);step();assert(spawned==1&&!carried);
@@ -202,7 +221,7 @@ int main(int argc,char** argv) {
     for(int i=0;i<10;++i)step();assert(contactLease&&heldReference==insertionReference&&consumed==0);
     handAt(0);for(int i=0;i<8;++i)step();blocked=false;
     assert(!absent&&!carried&&rounds==mag.capacity&&!poseLease&&!leftGate&&!reservation&&slide.locked()&&rightGate&&consumed==1&&dropped==1);
-    assert(references.contains(abandoned)&&!guideLease&&!contactLease);
+    assert(references.contains(abandoned)&&!guideLease&&!contactLease&&!installedCollisionSuppressed);
     reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();assert(!slide.locked()&&!slide.active()&&!rightGate&&paperLease&&shells==0);
     // Rack a live chamber: exactly one engine shell and one native round.
     grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
@@ -227,6 +246,10 @@ int main(int argc,char** argv) {
         ++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;
         refused=reload.update(frame,test::paper,slide).event==SlideEvent::Failed;
     }
-    assert(refused&&!reload.bound()&&!contactLease&&!guideLease&&!poseLease&&heldReference==refusedReference&&references.contains(refusedReference));
+    assert(refused&&!reload.bound()&&!contactLease&&!guideLease&&!poseLease&&!installedCollisionSuppressed&&heldReference==refusedReference&&references.contains(refusedReference));
+    denyContacts=false;reloadHeld=false;bind();step();denyInstalledCollision=true;reloadHeld=true;
+    ++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;
+    assert(reload.update(frame,test::paper,slide).event==SlideEvent::Failed);
+    assert(!reload.bound()&&!installedCollisionSuppressed&&!contactLease&&!guideLease&&!poseLease&&!absent);
     std::cout<<"PASS: production reload loop, empty lock, firing-hand capture, busy-hand supply, authored insertion, release, single shell/round, failure cleanup\n";
 }
