@@ -9,10 +9,15 @@ namespace diamond {
 namespace {
 using Json=nlohmann::json;
 void require(bool condition,const char* message){if(!condition)throw std::runtime_error(message);}
-rock::api::Transform matrix(const Json& j) {
+rock::api::Transform authoringMatrix(const Json& j) {
     rock::api::Transform t;
     const auto r=j.at("rotate").get<std::array<float,9>>();const auto p=j.at("translate").get<Point>();
-    std::copy(r.begin(),r.end(),t.rotate);std::copy(p.begin(),p.end(),t.translate);t.scale=j.at("scale").get<float>();
+    // HandPoseLibrary::transformJson writes the active rotation matrix for
+    // column vectors. ROCK copies its public rotation directly to Ni basis
+    // rows, whose point transform uses transpose(R). Convert once here, for
+    // BOTH wrist placement and finger locals; translations/scales stay native.
+    for(int row=0;row<3;++row)for(int col=0;col<3;++col)t.rotate[row*3+col]=r[col*3+row];
+    std::copy(p.begin(),p.end(),t.translate);t.scale=j.at("scale").get<float>();
     require(validTransform(t),"Invalid magazine/hand transform");return t;
 }
 rock::api::Transform pose(const Json& j) {
@@ -46,13 +51,14 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
             std::isfinite(p.captureRadius)&&p.captureRadius>0&&p.captureRadius<p.travel&&std::isfinite(p.releaseMargin)&&p.releaseMargin>0,"Invalid insertion rail");
         const auto& grip=j.at("grip");const auto& placement=grip.at("placement");
         require(grip.at("hand")=="left"&&grip.at("convention")=="fallout4-first-person-native-parent-local-v1"&&
+            grip.at("rotationLayout")=="row-major-3x3"&&grip.at("units")=="fallout4-game-units"&&
             placement.at("ownerRecord")==record&&placement.at("ownerModel")==p.model&&placement.at("anchorName")=="WeaponMagazine"&&
             grip.at("fingerLocalTransformMask")==32767,"Magazine grip identity mismatch");
-        p.gripId=grip.at("id").get<std::string>();p.handInMagazine=matrix(placement.at("handInAnchor"));
+        p.gripId=grip.at("id").get<std::string>();p.handInMagazine=authoringMatrix(placement.at("handInAnchor"));
         const auto& fingers=grip.at("fingerLocalTransforms");require(fingers.size()==15,"Incomplete finger pose");
         for(std::size_t i=0;i<15;++i) {
             const auto name="LArm_Finger"+std::to_string(i/3+1)+std::to_string(i%3+1);
-            require(fingers[i].at("bone")==name,"Incorrect finger order");p.fingers[i]=matrix(fingers[i]);
+            require(fingers[i].at("bone")==name,"Incorrect finger order");p.fingers[i]=authoringMatrix(fingers[i]);
         }
         require(j.at("parts").is_array()&&!j.at("parts").empty()&&j.at("parts").size()<=16,"Missing magazine part poses");
         for(const auto& part:j.at("parts"))p.parts.push_back({part.at("name").get<std::string>(),pose(part.at("pose"))});

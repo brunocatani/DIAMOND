@@ -3,6 +3,8 @@
 #include <cassert>
 #include <cmath>
 #include <iostream>
+#include <fstream>
+#include <nlohmann/json.hpp>
 
 using namespace diamond;
 namespace {
@@ -14,9 +16,26 @@ void near(const rock::api::Transform& a,const rock::api::Transform& b) {
     for(int i=0;i<3;++i)assert(std::abs(a.translate[i]-b.translate[i])<.002f);
     for(int i=0;i<9;++i)assert(std::abs(a.rotate[i]-b.rotate[i])<.002f);
 }
+Point authoringPoint(const nlohmann::json& t,const Point& point) {
+    // Independent reference for HandPoseLibrary::transformJson/HkxReader::
+    // rotated: ordinary active matrix times a column vector. Do not reuse
+    // the runtime's Ni compose/inverse pair to validate this import boundary.
+    const auto r=t.at("rotate").get<std::array<double,9>>();
+    const auto translation=t.at("translate").get<std::array<double,3>>();
+    const double scale=t.at("scale").get<double>();Point result;
+    for(int row=0;row<3;++row){double v=translation[row];for(int col=0;col<3;++col)v+=r[row*3+col]*point[col]*scale;result[row]=static_cast<float>(v);}
+    return result;
+}
+void nearPoint(const Point& runtime,const Point& authoring) {
+    for(int axis=0;axis<3;++axis) {
+        if(std::abs(runtime[axis]-authoring[axis])>=.002f)std::cerr<<"Saved pose point mismatch: axis="<<axis<<" runtime="<<runtime[axis]<<" authoring="<<authoring[axis]<<std::endl;
+        assert(std::abs(runtime[axis]-authoring[axis])<.002f);
+    }
+}
 }
 int main(int argc,char** argv) {
     assert(argc==2);const auto profiles=loadMagazines(argv[1]);assert(profiles.size()==6);
+    std::ifstream input(argv[1]);nlohmann::json exported;input>>exported;
     const auto slides=loadSlidePack(std::filesystem::path(argv[1]).parent_path()/"Glock.json");
     validateMagazineCoverage(slides,profiles);
     // Runtime selects by the complete canonical FormKey, not local ID alone.
@@ -33,6 +52,21 @@ int main(int argc,char** argv) {
     for(const auto& p:profiles) {
         const auto it=std::find_if(expected.begin(),expected.end(),[&](const auto& e){return e.first==p.record.localId;});
         assert(it!=expected.end()&&p.capacity==it->second);
+        const auto& records=exported.at("magazines");
+        const auto authored=std::find_if(records.begin(),records.end(),[&](const auto& m){return m.at("grip").at("id")==p.gripId;});assert(authored!=records.end());
+        const auto& grip=authored->at("grip");const auto& wrist=grip.at("placement").at("handInAnchor");
+        const auto& joints=grip.at("fingerLocalTransforms");
+        for(const Point probe:std::array<Point,4>{{{1,0,0},{0,1,0},{0,0,1},{1.4f,-.8f,.5f}}}) {
+            nearPoint(transformPoint(p.handInMagazine,probe),authoringPoint(wrist,probe));
+            for(int finger=0;finger<5;++finger)for(int joint=0;joint<3;++joint) {
+                auto actual=probe,expectedPoint=probe;
+                for(int ancestor=joint;ancestor>=0;--ancestor) {
+                    const auto index=finger*3+ancestor;
+                    actual=transformPoint(p.fingers[index],actual);expectedPoint=authoringPoint(joints[index],expectedPoint);
+                }
+                nearPoint(transformPoint(p.handInMagazine,actual),authoringPoint(wrist,expectedPoint));
+            }
+        }
         MagazineMotion motion;assert(motion.eject());assert(!motion.eject());
         auto hand=atDistance(p,p.travel+p.captureRadius*3);motion.supply(p,hand);
         assert(motion.phase()==MagazinePhase::Free);near(compose(motion.pose(),p.handInMagazine),hand);
@@ -61,5 +95,5 @@ int main(int argc,char** argv) {
         const auto world=transform({{1450,-370,52},{0,0,.70710678f,.70710678f},1.2f});
         hand=atDistance(p,p.travel);near(compose(inverse(world),compose(world,hand)),hand);
     }
-    std::cout<<"PASS: six exact magazine poses/capacities, one replacement per eject, swept capture, withdrawal, full insertion and reset\n";
+    std::cout<<"PASS: authoring-to-Ni wrist and all finger chains for six grips, capacities, one replacement per eject, swept capture, withdrawal, full insertion and reset\n";
 }

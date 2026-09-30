@@ -71,7 +71,7 @@ target_compile_options(DiamondVariantTests PRIVATE /UNDEBUG)
 add_test(NAME DiamondVariantTests COMMAND DiamondVariantTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/glock-native-sources.json")
 
 add_executable(DiamondMagazineTests tests/MagazineTests.cpp)
-target_link_libraries(DiamondMagazineTests PRIVATE DiamondProfile)
+target_link_libraries(DiamondMagazineTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
 target_compile_options(DiamondMagazineTests PRIVATE /UNDEBUG)
 add_test(NAME DiamondMagazineTests COMMAND DiamondMagazineTests "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json")
 
