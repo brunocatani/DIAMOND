@@ -46,7 +46,7 @@ bool Runtime::connect() {
     const core::ApiV1* core{};
     if(rock_.acquire(5,core)!=Status::Ok||rock_.acquire(1,weapon_)!=Status::Ok||
         rock_.acquire(3,partCollision_)!=Status::Ok||rock_.acquire(3,input_)!=Status::Ok||rock_.acquire(1,hands_)!=Status::Ok||
-        rock_.acquire(3,animation_)!=Status::Ok||rock_.acquire(3,grab_)!=Status::Ok||rock_.acquire(1,references_)!=Status::Ok){rock_.close();return false;}
+        rock_.acquire(1,collision_)!=Status::Ok||rock_.acquire(3,animation_)!=Status::Ok||rock_.acquire(3,grab_)!=Status::Ok||rock_.acquire(1,references_)!=Status::Ok){rock_.close();return false;}
     parts_=&partCollision_->v1;
     paper_=paper::api::PaperApi::inst;
     paper::api::PaperConsumerRegistrationV1 registration;
@@ -117,6 +117,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
     auto& runtime=*static_cast<Runtime*>(context);
     if(runtime.faulted_){runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
     try {
+        runtime.samplePalms(*snapshot);
         runtime.pouchGrab_=runtime.pouchInput(*snapshot);
         runtime.frame(*snapshot);
         const auto& pouch=runtime.pouch_.config();
@@ -137,6 +138,16 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
         if(failed&&!runtime.magazineGripFailed_)spdlog::warn("Saved world-magazine grip rejected; released its visual/drive leases");
         runtime.magazineGripFailed_=failed;
     }catch(...){runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
+}
+void Runtime::samplePalms(const rock::api::core::SnapshotV1& frame) {
+    using namespace rock::api;palms_={};
+    if(!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking)return;
+    std::array<collision::PlayerColliderDescriptorV1,collision::kMaxColliderDescriptors> colliders{};
+    SampleV1 sample;std::uint32_t count{};
+    if(collision_->getSample(rock_.owner(),&sample)!=Status::Ok||
+        collision_->copyPlayerColliderDescriptorsV1(rock_.owner(),colliders.data(),static_cast<unsigned>(colliders.size()),&count)!=Status::Ok||count>colliders.size())return;
+    const auto values=std::span(colliders).first(count);
+    palms_[0]=palmSample(values,sample,frame,Hand::Right);palms_[1]=palmSample(values,sample,frame,Hand::Left);
 }
 bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     using namespace rock::api;
@@ -159,12 +170,10 @@ bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     if(frame.menuBlocking||frame.configBlocking||(frame.lifecycleFlags&writes)!=writes) {
         pouchPress_.reset();return false;
     }
-    hands::HandFrameV1 hand;input::RawWandButtonStateV1 grab;grab::HandInteractionStateV1 interaction;
-    const bool available=pouchVisible_&&
-        hands_->getHandFrameV1(rock_.owner(),Hand::Left,&hand)==Status::Ok&&(hand.flags&1)&&hand.frameIndex==frame.frameIndex&&
-        hand.worldGeneration==frame.worldGeneration&&hand.skeletonGeneration==frame.skeletonGeneration&&hand.providerGeneration==frame.providerGeneration&&
+    input::RawWandButtonStateV1 grab;grab::HandInteractionStateV1 interaction;
+    const bool available=pouchVisible_&&palms_[1]&&
         input_->v1_1.v1.getRawWandButtonStateV1(rock_.owner(),Hand::Left,2,&grab)==Status::Ok&&grab.available;
-    const bool inside=available&&insidePouch(pouch_.config(),pouchWorld_,{hand.transform.translate[0],hand.transform.translate[1],hand.transform.translate[2]});
+    const bool inside=available&&insidePouch(pouch_.config(),pouchWorld_,{palms_[1]->translate[0],palms_[1]->translate[1],palms_[1]->translate[2]});
     const bool free=inside&&grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),Hand::Left,&interaction)==Status::Ok&&
         interaction.worldGeneration==frame.worldGeneration&&interaction.skeletonGeneration==frame.skeletonGeneration&&interaction.providerGeneration==frame.providerGeneration&&
         interaction.frameIndex<=frame.frameIndex&&frame.frameIndex-interaction.frameIndex<=1&&pouchHandFree(interaction);

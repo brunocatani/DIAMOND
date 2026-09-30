@@ -6,6 +6,7 @@
 #include <DIAMOND/Configuration.h>
 #include "PouchSettingsMailbox.h"
 #include "PouchGuide.h"
+#include "PalmSample.h"
 #include <thread>
 #include <atomic>
 using namespace diamond;
@@ -67,6 +68,22 @@ int main(int argc,char** argv) {
     for(const auto invalid:{"nan","999","invalid"}) {
         {std::ofstream out(path);out<<"[Pouch]\nfScale = "<<invalid<<'\n';}
         bool rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
+    }
+    {
+    using namespace rock::api;const auto identity=transform(Pose{});
+    core::SnapshotV1 frame;frame.frameIndex=77;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
+    SampleV1 sample;sample.frameIndex=77;sample.worldGeneration=1;sample.skeletonGeneration=2;sample.providerGeneration=3;
+    collision::PlayerColliderDescriptorV1 left;left.hand=Hand::Left;left.frameIndex=77;left.flags=1|2|4|8;left.transform=identity;
+    std::array entries{left};const auto center=palmSample(entries,sample,frame,Hand::Left);assert(center);
+    PouchConfig pouch;pouch.grabCenter={0,0,0};pouch.grabHalfExtents={2,2,2};
+    assert(insidePouch(pouch,identity,{center->translate[0],center->translate[1],center->translate[2]}));
+    assert(!insidePouch(pouch,identity,{-8,0,0})); // wrist can stay outside with palm inside
+    entries[0].hand=Hand::Right;assert(!palmSample(entries,sample,frame,Hand::Left));entries[0]=left;
+    entries[0].flags&=~4u;assert(!palmSample(entries,sample,frame,Hand::Left));entries[0]=left;
+    ++sample.skeletonGeneration;assert(!palmSample(entries,sample,frame,Hand::Left));--sample.skeletonGeneration;
+    --entries[0].frameIndex;assert(!palmSample(entries,sample,frame,Hand::Left));
+    const std::array duplicate{left,left};assert(!palmSample(duplicate,sample,frame,Hand::Left));
+
     }
     // Leave a valid generated fixture for PALM's separately built bridge test.
     std::filesystem::remove(path);loadPouchConfig(path,true);

@@ -5,6 +5,7 @@
 #include "AmmoPouch.h"
 #include "PouchSettingsMailbox.h"
 #include "PouchUI.h"
+#include "PalmSample.h"
 #include "MagazineHands.h"
 #include <ROCK/Client.h>
 #include <ROCK/InputV1_2.h>
@@ -29,6 +30,7 @@ namespace diamond {
         void reportSlide(const SlideUpdate& update);
         void clearMechanisms();
         bool pouchInput(const rock::api::core::SnapshotV1&);
+        void samplePalms(const rock::api::core::SnapshotV1&);
         std::optional<SlidePack> pack_;
         const Profile* profile_{};
         ResolvedSlidePack forms_;
@@ -37,6 +39,8 @@ namespace diamond {
         const rock::api::weaponparts::ApiV1* parts_{};
         const rock::api::weaponparts::v1_2::Api* partCollision_{};
         const rock::api::hands::ApiV1* hands_{};
+        const rock::api::collision::ApiV1* collision_{};
+        std::array<std::optional<rock::api::Transform>,2> palms_; // right, left
         const rock::api::references::ApiV1* references_{};
         const rock::api::input::v1_2::Api* input_{};
         const rock::api::animation::ApiV1* animation_{};
