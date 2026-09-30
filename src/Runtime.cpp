@@ -46,15 +46,16 @@ bool Runtime::connect() {
     const auto paperModule=GetModuleHandleW(L"PAPER.dll");
     if(!rockModule||!paperModule)return false;
     const auto query=reinterpret_cast<QueryInterfaceV1>(GetProcAddress(rockModule,"ROCKAPI_QueryInterfaceV1"));
-    const auto physicalQuery=reinterpret_cast<paper::physical_reload::Query>(GetProcAddress(paperModule,"PAPERAPI_QueryPhysicalReloadV1"));
+    const auto physicalQuery=reinterpret_cast<paper::physical_reload::v2::Query>(GetProcAddress(paperModule,paper::physical_reload::v2::kExport));
     const auto contactsQuery=reinterpret_cast<storage::Query>(GetProcAddress(rockModule,storage::kExport));
     if(!query||!physicalQuery||!contactsQuery||paper::api::PaperApi::initialize()!=0)return false;
     contacts_=contactsQuery(1,sizeof(storage::ApiV1));
     if(!contacts_||contacts_->version!=1||contacts_->size<sizeof(*contacts_)||
         !contacts_->suppressContacts||!contacts_->clearContacts)return false;
-    physical_=physicalQuery(1,sizeof(paper::physical_reload::ApiV1));
-    if(!physical_||physical_->version!=1||physical_->size<sizeof(*physical_)||
+    physical_=physicalQuery(2,sizeof(paper::physical_reload::v2::Api));
+    if(!physical_||physical_->version!=2||physical_->size<sizeof(*physical_)||
         !physical_->acquire||!physical_->clear||!physical_->read)return false;
+    spdlog::info("PAPER physical reload V2 connected: support-hand carry retained; manual bolt cycle opt-in available");
     if(rock_.connect(query,"DIAMOND")!=Status::Ok)return false;
     const core::ApiV1* core{};
     if(rock_.acquire(5,core)!=Status::Ok||rock_.acquire(1,weapon_)!=Status::Ok||

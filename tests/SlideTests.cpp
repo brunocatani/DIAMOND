@@ -46,7 +46,7 @@ Status ROCK_CALL suppress(OwnerToken,const input::HandInputSuppressionRequestV1*
     assert(value->hand==firingHand&&value->leaseFrames==2&&value->flags==16);inputGate=true;return Status::Ok;
 }
 Status ROCK_CALL clearInput(OwnerToken,Hand) noexcept {inputGate=false;return Status::Ok;}
-paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::Request* value) noexcept {
+paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v2::Request* value) noexcept {
     assert(value->weaponGenerationKey==equipped.weaponGenerationKey&&value->observedFrame==paperState.frameIndex);
     if(refusePaper)return paper::api::PaperResultV1::OwnerConflict;paperLease=true;return paper::api::PaperResultV1::Ok;
 }
@@ -90,7 +90,7 @@ int main(int argc,char** argv) {
     hands::ApiV1 handsApi;handsApi.getHandFrameV1=&getHand;
     weapon::ApiV1 weaponApi;weaponApi.getEquippedWeaponStateV1=&readWeapon;weaponApi.getPrimaryHandV1=&readFiring;
     input::ApiV1 inputApi;inputApi.setHandInputSuppressionV1=&suppress;inputApi.clearHandInputSuppressionV1=&clearInput;
-    paper::physical_reload::ApiV1 paperApi;paperApi.acquire=&acquire;paperApi.clear=&clearPaper;
+    paper::physical_reload::v2::Api paperApi;paperApi.acquire=&acquire;paperApi.clear=&clearPaper;
     diamond::SlideDriver driver;driver.connect({1,2,&partsApi,&handsApi,&weaponApi,&inputApi,&paperApi});
     frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
     frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);

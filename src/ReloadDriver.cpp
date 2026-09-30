@@ -215,12 +215,13 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         const auto supply=firing==Hand::Right?Hand::Left:Hand::Right;
         if(supply!=magazineHand_) {if(!clearHand())return fail("magazine hand transfer failed",slide);magazineHand_=supply;}
     }
-    paper::physical_reload::Request request;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
+    paper::physical_reload::v2::Request request;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
+    if(slide.mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::physical_reload::v2::Flag::ManualCycle);
     request.observedFrame=paperState.frameIndex;request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;
     request.rockProviderGeneration=frame.providerGeneration;request.paperProviderGeneration=paperState.paperProviderGeneration;
     const auto paperResult=api_.slide.paper->acquire(api_.slide.paperOwner,&request);
     if(paperResult!=paper::api::PaperResultV1::Ok) {
-        paper::physical_reload::State lease;
+        paper::physical_reload::v2::State lease;
         const auto read=api_.slide.paper->read(api_.slide.paperOwner,&lease);
         spdlog::warn("Reload PAPER rejected: result={} stateFlags={:08X} frame={} observed={} leaseRead={} active={} owner={} expires={}",
             static_cast<unsigned>(paperResult),paperState.statusFlags,frame.frameIndex,paperState.frameIndex,static_cast<unsigned>(read),lease.active,lease.owner,lease.expiresAfterFrame);
@@ -270,8 +271,11 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         else chambered_=magazine_.phase()==MagazinePhase::Seated&&count>0;
     }
     lastCount_=count;
+    // A positive load rearms last-round catching. Explicitly releasing an
+    // empty catch stays closed until a new load or a fresh manual rack.
+    if(count>0)emptyLatched_=false;
     if(!manualBolt&&magazine_.phase()==MagazinePhase::Seated&&count==0&&!emptyLatched_) {
-        slide.lockOpen();emptyLatched_=true;chambered_=false;feedOnClose_=false;
+        slide.lockOpen();emptyLatched_=true;manualLock_=false;chambered_=false;feedOnClose_=false;
         spdlog::info("Reload: empty magazine; full slide/barrel group locked open");
     }
     if(pressed&&!slide.held()) {
@@ -300,7 +304,6 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     auto update=slide.update(frame,paperState);
     if(update.event==SlideEvent::Failed){auto failure=fail(update.reason,slide);failure.status=update.status;return failure;}
     if(!slide.bound())return fail("slide control interrupted physical reload",slide);
-    if(slide.held()&&slide.locked()&&lastCount_==0)manualLock_=true;
     const bool rack=slide.takeRack(),eject=slide.takeEject();
     if((manualBolt?eject:rack)&&(chambered_||spentCase_)) {
         if(!native_.count(binding_.weaponForm,count)||!native_.ejectShell(binding_.weaponForm))return fail("manual shell ejection failed",slide);
@@ -310,7 +313,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     }
     if(rack) {
         cycleArmed_=true;feedOnClose_=magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;
-        if(!manualBolt&&!feedOnClose_) {
+        if(!manualBolt&&!feedOnClose_&&!wasLocked) {
             slide.lockOpen();manualLock_=true;emptyLatched_=true;
             spdlog::info("Reload: full manual pull on empty weapon; catch held until release");
         }

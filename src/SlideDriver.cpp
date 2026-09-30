@@ -166,7 +166,8 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     // The slide-only path leases PAPER for its gesture. A full reload session
     // owns that lease externally and keeps it after the slide returns.
     if(!api_.externalControl) {
-        paper::physical_reload::Request request;
+        paper::physical_reload::v2::Request request;
+        if(mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::physical_reload::v2::Flag::ManualCycle);
         request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
         request.observedFrame=paperState.frameIndex;request.worldGeneration=frame.worldGeneration;
         request.skeletonGeneration=frame.skeletonGeneration;request.rockProviderGeneration=frame.providerGeneration;

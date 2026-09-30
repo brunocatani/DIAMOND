@@ -6,7 +6,7 @@
 #include <ROCK/Weapon.h>
 #include <ROCK/WeaponParts.h>
 #include <ROCK/Animation.h>
-#include <PAPERPhysicalReloadApi.h>
+#include <PAPERPhysicalReloadV2.h>
 #include <utility>
 
 namespace diamond {
@@ -17,7 +17,7 @@ namespace diamond {
         const rock::api::hands::ApiV1* hands{};
         const rock::api::weapon::ApiV1* weapon{};
         const rock::api::input::ApiV1* input{};
-        const paper::physical_reload::ApiV1* paper{};
+        const paper::physical_reload::v2::Api* paper{};
         bool externalControl{};
         const rock::api::animation::ApiV1* animation{};
     };

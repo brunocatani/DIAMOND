@@ -30,6 +30,7 @@ std::uint32_t staleHeldReference{};
 Transform physicalTarget;
 Hand capturedHand=Hand::None,gripHand=Hand::Left;
 bool rifleMechanism{};
+std::uint32_t expectedPhysicalFlags{};
 std::array<Transform,64> driven;
 paper::api::PaperResultV1 paperResult=paper::api::PaperResultV1::Ok;
 animation::HandVisualAuthorityRequestV1 pose;
@@ -117,9 +118,12 @@ void physicsStep() {
 }
 Status ROCK_CALL setPose(OwnerToken,const animation::HandVisualAuthorityRequestV1* p) noexcept{pose=*p;poseLease=true;return Status::Ok;}
 Status ROCK_CALL clearPose(OwnerToken,Hand) noexcept{poseLease=false;return Status::Ok;}
-paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::Request*) noexcept{if(paperResult==paper::api::PaperResultV1::Ok)paperLease=true;return paperResult;}
+paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v2::Request* request) noexcept{
+    assert(request->version==2&&request->flags==expectedPhysicalFlags);
+    if(paperResult==paper::api::PaperResultV1::Ok)paperLease=true;return paperResult;
+}
 paper::api::PaperResultV1 PAPER_CALL clearPaper(std::uint64_t) noexcept{paperLease=false;return paper::api::PaperResultV1::Ok;}
-paper::api::PaperResultV1 PAPER_CALL readPaper(std::uint64_t owner,paper::physical_reload::State* s) noexcept{*s={};s->active=paperLease;s->owner=owner;return paper::api::PaperResultV1::Ok;}
+paper::api::PaperResultV1 PAPER_CALL readPaper(std::uint64_t owner,paper::physical_reload::v2::State* s) noexcept{*s={};s->active=paperLease;s->owner=owner;return paper::api::PaperResultV1::Ok;}
 }
 // Test the production orchestrator through its existing native boundary. These
 // definitions replace ONLY NativeReload.cpp in this test executable.
@@ -174,12 +178,13 @@ int main(int argc,char** argv) {
     grabApi.getHeldObjectPose=&physicalPose;
     storage::ApiV1 contacts{};contacts.suppressContacts=&suppressContacts;contacts.clearContacts=&clearContacts;
     animation::ApiV1 animation{};animation.setHandVisualAuthorityV1=&setPose;animation.clearHandVisualAuthorityV1=&clearPose;
-    paper::physical_reload::ApiV1 paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;paperApi.read=&readPaper;
+    paper::physical_reload::v2::Api paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;paperApi.read=&readPaper;
     frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
     frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);frame.deltaSeconds=1.f/90;
     test::weapon.weaponFormId=100;test::weapon.weaponGenerationKey=11;test::weapon.flags=1|512;
     test::paper.weaponFormId=100;test::paper.weaponGenerationKey=11;test::paper.worldGeneration=1;test::paper.skeletonGeneration=2;test::paper.rockProviderGeneration=3;test::paper.paperProviderGeneration=4;
     SlideBinding binding;binding.weaponForm=100;binding.generation=11;binding.anchorKey=9;
+    expectedPhysicalFlags=profile.mechanism==Mechanism::ManualBolt?1u:0u;
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
     SlideServices services{1,2,&parts,&hands,&weapons,&input.v1_1.v1,&paperApi,true};
     SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision}));
@@ -231,7 +236,8 @@ int main(int argc,char** argv) {
                 grip=true;pull(0);step();pull(.4f);step();grip=false;repeat(30);
                 assert(slide.progress()==0&&slide.boltProgress()==1&&slide.locked());
                 if(soundProfile)assert(played("forward")==forward&&played("bolt-release")==release); // short pull never crosses the authored rear-return cue
-                bind();step(); // isolate the button-eject case from manual empty-catch release
+                // Do not rebind: grabbing a caught handle cannot turn this
+                // last-shot catch into an explicit manual-empty catch.
             }
         }
         reloadHeld=true;step();reloadHeld=false;repeat(5);assert(absent&&installedCollisionSuppressed);
@@ -252,6 +258,20 @@ int main(int argc,char** argv) {
             assert(played("mag-out")>0&&played("mag-seat")>0);
             if(manual)assert(played("unlock")>0&&played("pull")>0&&played("lock")>0);
         }
+        // Repeated reloads retain ownership through the native pose runtime's
+        // disabled state during hand detach. No rebind or redraw between cycles.
+        test::paper.statusFlags=0x0f;
+        for(int cycle=0;cycle<2;++cycle) {
+            rounds=0;step();repeat(30);assert(slide.locked()==!manual&&rightGate&&reload.bound());
+            if(!manual){++gripSequence;grip=true;pull(slide.progress());step();grip=false;step();}
+            reloadHeld=true;step();reloadHeld=false;repeat(5);assert(absent&&slide.locked()==!manual);
+            handAt(100);step(true);repeat(4);handAt(mag.travel);repeat(5);handAt(0);repeat(10);
+            assert(!absent&&rounds==mag.capacity);
+            if(manual){grip=true;pull(0);step();pull(1);step();pull(0);step();grip=false;repeat(4);}
+            else {reloadHeld=true;step();reloadHeld=false;repeat(35);}
+            assert(reload.bound()&&paperLease&&reload.ammo().chambered&&!rightGate);
+        }
+        test::paper.statusFlags=0x1f;
         // Tactical magazine changes retain a real chambered round.
         reloadHeld=true;step();reloadHeld=false;repeat(5);assert(absent&&rounds==1&&!rightGate);
         handAt(100);step(true);repeat(4);handAt(mag.travel);repeat(5);handAt(0);repeat(10);
@@ -324,6 +344,21 @@ int main(int argc,char** argv) {
     assert(references.contains(abandoned)&&!guideLease&&!contactLease&&!installedCollisionSuppressed);
     reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();assert(!slide.locked()&&!slide.active()&&!rightGate&&paperLease&&shells==0);
     assert(reload.ammo().magazine==mag.capacity-1&&reload.ammo().chambered);
+    // Repeat in one binding: releasing the previous catch must not disable
+    // last-round catching on the next load. Touching an automatic catch must
+    // not change the first button press from magazine removal to release.
+    for(int cycle=0;cycle<2;++cycle) {
+        while(rounds){--rounds;step();}
+        assert(slide.locked()&&rightGate);
+        ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,1));step();
+        grip=false;step();assert(slide.locked());
+        reloadHeld=true;step();reloadHeld=false;step();assert(absent&&slide.locked());
+        handAt(100);step(true);for(int i=0;i<5;++i)step();
+        handAt(mag.travel);for(int i=0;i<5;++i)step();
+        handAt(0);for(int i=0;i<10;++i)step();assert(!absent&&rounds==mag.capacity);
+        reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();
+        assert(reload.ammo().chambered&&!slide.locked()&&!rightGate);
+    }
     // Rack a live chamber: exactly one engine shell and one native round.
     grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
     hand=transform(sampleSlide(profile,profile.slideTrack,1));step();assert(shells==1&&rounds==mag.capacity-1);
@@ -386,10 +421,11 @@ int main(int argc,char** argv) {
     ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
     hand=transform(sampleSlide(profile,profile.slideTrack,1));step();grip=false;for(int i=0;i<30;++i)step();assert(slide.locked());
     assert(reload.clear()&&!guideLease&&!poseLease&&!installedCollisionSuppressed);
-    // With an empty magazine still seated, manually holding the catch also
-    // makes the next button press a slide release, not another magazine drop.
-    rounds=0;reloadHeld=false;bind();step();assert(slide.locked());
-    ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,1));step();
+    // A real manual pull from closed ejects the last chambered round and
+    // catches empty. This distinct catch is released by the button.
+    rounds=1;reloadHeld=false;bind();step();assert(!slide.locked());
+    ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
+    hand=transform(sampleSlide(profile,profile.slideTrack,1));step();assert(slide.locked()&&rounds==0);
     grip=false;step();reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();
     assert(!slide.locked()&&!slide.active()&&!absent&&rounds==0&&rightGate);
     if(soundProfile){

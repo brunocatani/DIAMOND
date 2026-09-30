@@ -10,7 +10,7 @@
 #include "MagazineHands.h"
 #include <ROCK/Client.h>
 #include <ROCK/InputV1_2.h>
-#include <PAPERPhysicalReloadApi.h>
+#include <PAPERPhysicalReloadV2.h>
 #include <optional>
 
 namespace diamond {
@@ -50,7 +50,7 @@ namespace diamond {
         const rock::api::animation::ApiV1* animation_{};
         const rock::api::grab::v1_3::Api* grab_{};
         const rock::api::storage::ApiV1* contacts_{};
-        const paper::physical_reload::ApiV1* physical_{};
+        const paper::physical_reload::v2::Api* physical_{};
         const paper::api::PaperProviderApiV1* paper_{};
         std::uint64_t callback_{},paperOwner_{};
         std::array<rock::api::weaponparts::SourceV1,rock::api::weaponparts::kMaxSources> sources_{};
