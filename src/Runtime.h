@@ -46,6 +46,7 @@ namespace diamond {
         const rock::api::hands::ApiV1* hands_{};
         const rock::api::collision::ApiV1* collision_{};
         std::array<std::optional<rock::api::Transform>,2> palms_; // right, left
+        std::array<std::optional<rock::api::Transform>,2> hudPalms_;
         const rock::api::references::ApiV1* references_{};
         const rock::api::input::v1_3::Api* input_{};
         const rock::api::animation::ApiV1* animation_{};
@@ -73,9 +74,10 @@ namespace diamond {
         PouchSettingsMailbox pouchSettings_;
         PouchUI pouchUI_;
         AmmoUI ammoUI_;
-        std::uint64_t hudGripGeneration_{};
-        rock::api::Hand hudHand_{rock::api::Hand::None},pouchHand_{rock::api::Hand::None};
-        rock::api::Transform hudPalmInWeapon_;
+        WeaponHudAnchor hudAnchor_;
+        const char* hudReason_{};
+        std::uint64_t hudLogFrame_{};
+        rock::api::Hand pouchHand_{rock::api::Hand::None};
         rock::api::Transform pouchWorld_;
         bool pouchAvailable_{},pouchVisible_{},pouchInside_{},pouchFree_{},pouchNeedsConfigure_{};
         MagazineHands magazineHands_;

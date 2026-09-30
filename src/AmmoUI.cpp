@@ -65,6 +65,7 @@ bool AmmoUI::registerPanel() {
             registration.flags=static_cast<unsigned>(PanelFlagV1::Transparent)|static_cast<unsigned>(PanelFlagV1::FixedSize);
             registration.sortOrder=86;registration.renderCallback=&render;registration.userData=this;
             status=passive_->registerPanel(owner_,&registration,&panel_);
+            if(status==ResultV1::Ok&&panel_)spdlog::info("DIAMOND ammo HUD registered with RPS UI: owner={} panel={}",owner_,panel_);
         }
     }
     if(status!=result_)spdlog::info("DIAMOND ammo HUD registration status={}",static_cast<unsigned>(status));
@@ -95,6 +96,7 @@ void RPSUI_CALL AmmoUI::render(const rpsui::sdk::PanelRenderFrameV1* frame,void*
         WeaponAmmo ammo;float opacity;
         {std::unique_lock lock(self.mutex_,std::try_to_lock);if(!lock)return;ammo=self.ammo_;opacity=self.opacity_;}
         self.renderer_->draw(*frame,ammo,opacity);
+        if(!self.rendered_.exchange(true))spdlog::info("DIAMOND ammo HUD first render completed: {}x{} magazine={} chamber={}",frame->pixelWidth,frame->pixelHeight,ammo.magazine,ammo.chambered);
     }catch(...){if(!self.renderFailed_.exchange(true))spdlog::error("DIAMOND ammo HUD render failed; restoring native counter");}
 }
 }

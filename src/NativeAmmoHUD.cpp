@@ -9,7 +9,12 @@ namespace {
     using Visible=bool(*)(void*);
     Visible original{};
     VisibilityLease lease;
-    bool visible(void* widget) noexcept {return lease.visible(original(widget),GetTickCount64());}
+    std::atomic_bool suppressed{},reported{};
+    bool visible(void* widget) noexcept {
+        const bool native=original(widget),result=lease.visible(native,GetTickCount64());
+        if(native&&!result)suppressed.store(true,std::memory_order_release);
+        return result;
+    }
 }
 bool install() noexcept {
     if(original)return true;
@@ -26,5 +31,10 @@ bool install() noexcept {
     original=reinterpret_cast<Visible>(*slot);REL::safe_write(reinterpret_cast<std::uintptr_t>(slot),reinterpret_cast<std::uintptr_t>(&visible));
     spdlog::info("Native firearm ammo widget qualified; DIAMOND visibility lease installed");return true;
 }
-void replace(bool active) noexcept {lease.publish(active&&original,GetTickCount64());}
+bool replace(bool active) noexcept {
+    const bool effective=active&&original;lease.publish(effective,GetTickCount64());
+    if(effective&&suppressed.load(std::memory_order_acquire)&&!reported.exchange(true))
+        spdlog::info("Native firearm ammo counter suppression confirmed by its visibility callback");
+    return effective;
+}
 }

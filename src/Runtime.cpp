@@ -128,7 +128,7 @@ void Runtime::report(int state,const char* message) {
     reported_=state;spdlog::info("Preflight: {}",message);
 }
 void Runtime::clearMechanisms() {
-    native_casing::manual(0);native_ammo_hud::replace(false);ammoUI_.hide();hudGripGeneration_=0;
+    native_casing::manual(0);native_ammo_hud::replace(false);ammoUI_.hide();hudAnchor_.clear();
     reportSlide(slide_.clear());cleanupPending_=!reload_.clear();slide_.externalControl(false);
     if(cleanupPending_)report(14,"reload cleanup pending on provider owner thread");
 }
@@ -171,7 +171,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
     }catch(...){native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
 }
 void Runtime::samplePalms(const rock::api::core::SnapshotV1& frame) {
-    using namespace rock::api;palms_={};
+    using namespace rock::api;palms_={};hudPalms_={};
     if(!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking)return;
     std::array<collision::PlayerColliderDescriptorV1,collision::kMaxColliderDescriptors> colliders{};
     SampleV1 sample;std::uint32_t count{};
@@ -179,25 +179,36 @@ void Runtime::samplePalms(const rock::api::core::SnapshotV1& frame) {
         collision_->copyPlayerColliderDescriptorsV1(rock_.owner(),colliders.data(),static_cast<unsigned>(colliders.size()),&count)!=Status::Ok||count>colliders.size())return;
     const auto values=std::span(colliders).first(count);
     palms_[0]=palmSample(values,sample,frame,Hand::Right);palms_[1]=palmSample(values,sample,frame,Hand::Left);
+    hudPalms_[0]=palmSample(values,sample,frame,Hand::Right,PalmSampleUse::Visual);
+    hudPalms_[1]=palmSample(values,sample,frame,Hand::Left,PalmSampleUse::Visual);
 }
 void Runtime::updateAmmoHUD(const rock::api::core::SnapshotV1& frame,const Point* viewer) {
     using namespace rock::api;
-    Hand firing=Hand::Right;weapon_->getPrimaryHandV1(rock_.owner(),&firing);const auto palm=firing==Hand::Right?0:1;
-    const auto close=[&]{ammoUI_.hide();native_ammo_hud::replace(false);};
-    if(!forms_||!reload_.bound()||!viewer||!palms_[palm]||frame.menuBlocking||frame.configBlocking){close();return;}
+    const auto report=[&](const char* reason){if(reason!=hudReason_&&(!hudReason_||frame.frameIndex<hudLogFrame_||frame.frameIndex-hudLogFrame_>=90)){hudReason_=reason;hudLogFrame_=frame.frameIndex;spdlog::info("Ammo HUD: {} weapon={:08X} frame={}",reason,forms_?forms_->weapon:0,frame.frameIndex);}};
+    const auto close=[&](const char* reason){ammoUI_.hide();native_ammo_hud::replace(false);report(reason);};
+    if(!forms_||!reload_.bound()){hudAnchor_.clear();close("no active physical reload; native counter retained");return;}
+    if(!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||
+        !(frame.lifecycleFlags&static_cast<unsigned>(core::LifecycleFlag::VisualWriteAllowed))){close("lifecycle paused; native counter retained");return;}
+    if(!viewer){close("head pose unavailable; native counter retained");return;}
+    Hand firing=Hand::None;
+    if(weapon_->getPrimaryHandV1(rock_.owner(),&firing)!=Status::Ok||(firing!=Hand::Right&&firing!=Hand::Left)){close("firing hand unavailable; native counter retained");return;}
+    const auto palm=firing==Hand::Right?0:1;
     weapon::EquippedWeaponGripStateV1 grip;
-    constexpr unsigned required=1u|16u;
+    constexpr auto required=static_cast<unsigned>(weapon::EquippedWeaponGripStateFlagV1::Valid)|
+        static_cast<unsigned>(weapon::EquippedWeaponGripStateFlagV1::WeaponWorldValid);
     if(weapon_->getEquippedWeaponGripStateV1(rock_.owner(),&grip)!=Status::Ok||(grip.flags&required)!=required||
-        grip.weaponGenerationKey!=checkedWeapon_||grip.weaponFormId!=forms_->weapon||!validTransform(grip.weaponWorld)){close();return;}
-    if(hudGripGeneration_!=grip.weaponGenerationKey||hudHand_!=firing) {
-        // Capture the actual firing-palm placement once for this weapon binding.
-        // The existing grip API only supplies hand-in-weapon baselines while a
-        // support grip is active; requiring those would hide one-handed pistols.
-        hudPalmInWeapon_=compose(inverse(grip.weaponWorld),*palms_[palm]);
-        hudGripGeneration_=grip.weaponGenerationKey;hudHand_=firing;
-    }
-    const auto pose=weaponHudPose(grip.weaponWorld,hudPalmInWeapon_,*viewer);
-    native_ammo_hud::replace(ammoUI_.present(reload_.ammo(),pose));
+        grip.weaponGenerationKey!=checkedWeapon_||grip.weaponFormId!=forms_->weapon||!validTransform(grip.weaponWorld)){close("weapon pose unavailable; native counter retained");return;}
+    weapon::EquippedWeaponHandlingStateV1 handling;
+    const bool attached=weapon_->getEquippedWeaponHandlingStateV1(rock_.owner(),&handling)==Status::Ok&&
+        handling.weaponFormId==grip.weaponFormId&&handling.weaponGenerationKey==grip.weaponGenerationKey&&
+        !(handling.runtimeFlags&static_cast<unsigned>(weapon::EquippedWeaponHandlingRuntimeFlagV1::PartCarryActive));
+    const auto* anchor=hudAnchor_.update(grip.weaponGenerationKey,firing,grip.weaponWorld,hudPalms_[palm]?&*hudPalms_[palm]:nullptr,attached);
+    if(!anchor){close("waiting for attached firing-palm pose; native counter retained");return;}
+    const auto pose=weaponHudPose(grip.weaponWorld,*anchor,*viewer);
+    const bool replacement=ammoUI_.present(reload_.ammo(),pose);
+    const bool suppression=native_ammo_hud::replace(replacement);
+    report(!replacement?"replacement unavailable; native counter retained":!suppression?"replacement ready; native visibility hook unavailable":
+        pose.opacity>0?"replacement visible; native suppression requested":"inspection fade; native suppression requested");
 }
 bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     using namespace rock::api;

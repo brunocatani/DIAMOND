@@ -12,5 +12,5 @@ public:
 private:std::atomic<std::uint64_t> until_{};
 };
 bool install() noexcept;
-void replace(bool active) noexcept;
+bool replace(bool active) noexcept;
 }

@@ -32,5 +32,6 @@ private:
     float opacity_{};
     std::atomic<std::uint64_t> expires_{};
     std::atomic_bool renderFailed_{};
+    std::atomic_bool rendered_{};
 };
 }

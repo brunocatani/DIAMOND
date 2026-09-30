@@ -6,6 +6,26 @@
 #include <cmath>
 
 namespace diamond {
+// Capture only an attached firing palm, then follow the weapon independently
+// of transient hand collision filters and later operating-hand movement.
+class WeaponHudAnchor {
+public:
+    void clear() noexcept {*this={};}
+    const rock::api::Transform* update(std::uint64_t generation,rock::api::Hand hand,
+        const rock::api::Transform& weapon,const rock::api::Transform* palm,bool firingAttached) noexcept {
+        if(!generation||(hand!=rock::api::Hand::Right&&hand!=rock::api::Hand::Left)||!validTransform(weapon)){clear();return nullptr;}
+        if(generation_!=generation||hand_!=hand)clear();
+        if(!generation_) {
+            if(!firingAttached||!palm||!validTransform(*palm))return nullptr;
+            inWeapon_=compose(inverse(weapon),*palm);generation_=generation;hand_=hand;
+        }
+        return &inWeapon_;
+    }
+private:
+    std::uint64_t generation_{};
+    rock::api::Hand hand_{rock::api::Hand::None};
+    rock::api::Transform inWeapon_;
+};
 struct WeaponHudPose {rpsui::sdk::PanelPoseV1 pose;float opacity{};bool valid{};};
 // Same inspection gate as RPS HUD: weapon-fixed plane, transparent at 60 deg,
 // subtle full opacity at 45 deg. Looking never rotates the indicator itself.
