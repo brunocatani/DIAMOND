@@ -4,6 +4,7 @@
 #include <ROCK/InputV1_2.h>
 #include <ROCK/Animation.h>
 #include <ROCK/GrabV1_3.h>
+#include <ROCK/Storage.h>
 
 namespace diamond {
     struct ReloadServices {
@@ -11,6 +12,7 @@ namespace diamond {
         const rock::api::input::v1_2::Api* input{};
         const rock::api::animation::ApiV1* animation{};
         const rock::api::grab::v1_3::Api* grab{};
+        const rock::api::storage::ApiV1* contacts{};
     };
     class ReloadDriver {
     public:
@@ -34,7 +36,7 @@ namespace diamond {
         std::array<std::uint32_t,2> lastRawInput_{};
         std::uint32_t magazineReference_{};
         std::uint64_t magazineCommand_{};
-        bool releasingMagazine_{},targetLease_{};
+        bool releasingMagazine_{},targetLease_{},contactLease_{};
         bool inputLease_{},paperLease_{},rightGate_{},handLease_{};
         bool inputSeen_{},reloadArmed_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{};
     };

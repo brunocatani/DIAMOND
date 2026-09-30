@@ -19,7 +19,9 @@ std::uint32_t heldReference{},nextReference=1000,spawned{},consumed{},dropped{};
 std::map<std::uint32_t,Transform> references;
 grab::InteractionCommandResultV1 command;
 unsigned commandWait{},dropFrames{};
-bool guideLease{},blocked{},guideConnected{};
+bool guideLease{},blocked{},contactLease{},denyContacts{};
+std::uint64_t contactExpiry{};
+std::uint32_t staleHeldReference{};
 Transform physicalTarget;
 Hand capturedHand=Hand::None;
 paper::api::PaperResultV1 paperResult=paper::api::PaperResultV1::Ok;
@@ -52,8 +54,9 @@ Status ROCK_CALL rawButton(OwnerToken,Hand h,std::uint32_t id,input::RawWandButt
 }
 Status ROCK_CALL interaction(OwnerToken,Hand h,grab::HandInteractionStateV1* s) noexcept {
     carried=heldReference!=0;
-    *s={};s->hand=h;s->flags=1|((busy||carried)?8:0);s->phase=(busy||carried)?grab::HandInteractionPhaseV1::Holding:grab::HandInteractionPhaseV1::Idle;s->frameIndex=frame.frameIndex;s->worldGeneration=frame.worldGeneration;s->skeletonGeneration=frame.skeletonGeneration;s->providerGeneration=frame.providerGeneration;
-    s->targetFormId=heldReference;s->primaryBodyId=heldReference?1:0x7fffffff;s->heldBodyCount=heldReference?1:0;s->gripSequence=9;return Status::Ok;
+    const auto observed=staleHeldReference?staleHeldReference:heldReference;
+    *s={};s->hand=h;s->flags=1|((busy||observed)?8:0);s->phase=(busy||observed)?grab::HandInteractionPhaseV1::Holding:grab::HandInteractionPhaseV1::Idle;s->frameIndex=frame.frameIndex;s->worldGeneration=frame.worldGeneration;s->skeletonGeneration=frame.skeletonGeneration;s->providerGeneration=frame.providerGeneration;
+    s->targetFormId=observed;s->primaryBodyId=observed?1:0x7fffffff;s->heldBodyCount=observed?1:0;s->gripSequence=9;return Status::Ok;
 }
 Status ROCK_CALL forceGrab(OwnerToken,const grab::ForceGrabRequestV1* request,std::uint64_t* id) noexcept {
     assert(request->hand==Hand::Left&&references.contains(request->targetFormId));
@@ -70,17 +73,26 @@ Status ROCK_CALL cancel(OwnerToken,std::uint64_t) noexcept {commandWait=0;return
 Status ROCK_CALL guide(OwnerToken,const grab::v1_3::HeldObjectTarget* target) noexcept {
     if(!heldReference)return Status::HandUnavailable;
     assert(target->referenceFormId==heldReference&&target->gripSequence==9);physicalTarget=target->rootWorld;guideLease=true;
-    guideConnected=target->connectedWeaponFormId!=0;
-    if(guideConnected)assert(target->connectedWeaponFormId==weapon.weaponFormId&&target->connectedWeaponGeneration==weapon.weaponGenerationKey);
+    // Reproduce the provider failure if the old weapon-pair route is used.
+    assert(!target->connectedWeaponFormId&&!target->connectedWeaponGeneration);
     return Status::Ok;
 }
-Status ROCK_CALL clearGuide(OwnerToken,Hand) noexcept {guideLease=false;guideConnected=false;return Status::Ok;}
+Status ROCK_CALL clearGuide(OwnerToken,Hand) noexcept {guideLease=false;return Status::Ok;}
+Status ROCK_CALL suppressContacts(OwnerToken owner,const storage::TargetV1* request) noexcept {
+    assert(owner==1&&request->size==sizeof(*request)&&request->version==1);
+    assert(request->hand==Hand::Left&&request->gripSequence==9&&request->reference.referenceFormId==heldReference);
+    assert(request->reference.worldGeneration==frame.worldGeneration&&request->reference.skeletonGeneration==frame.skeletonGeneration&&request->reference.providerGeneration==frame.providerGeneration);
+    if(denyContacts)return Status::OwnerConflict;
+    contactLease=true;contactExpiry=frame.frameIndex+3;return Status::Ok;
+}
+Status ROCK_CALL clearContacts(OwnerToken) noexcept {contactLease=false;return Status::Ok;}
 Status ROCK_CALL physicalPose(OwnerToken,Hand hand,grab::v1_3::HeldObjectPose* pose) noexcept {
     if(!heldReference)return Status::HandUnavailable;
     *pose={};pose->hand=hand;pose->referenceFormId=heldReference;pose->gripSequence=9;pose->rootWorld=references.at(heldReference);return Status::Ok;
 }
 void physicsStep() {
-    if(heldReference&&guideLease&&!blocked)references[heldReference]=physicalTarget;
+    if(!heldReference||frame.frameIndex>contactExpiry)contactLease=false;
+    if(heldReference&&guideLease&&(!blocked||contactLease))references[heldReference]=physicalTarget;
     if(commandWait&&!--commandWait) {
         command.state=grab::InteractionCommandStateV1::Succeeded;command.frameIndex=frame.frameIndex;
         heldReference=command.kind==grab::InteractionCommandKindV1::ForceGrab?command.targetFormId:0;
@@ -130,6 +142,7 @@ int main(int argc,char** argv) {
     baseGrab.requestForceGrabV1=&forceGrab;baseGrab.requestForceReleaseV1=&forceRelease;baseGrab.getInteractionCommandResultV1=&result;baseGrab.cancelInteractionCommandV1=&cancel;
     grabApi.setHeldObjectTarget=&guide;grabApi.clearHeldObjectTarget=&clearGuide;
     grabApi.getHeldObjectPose=&physicalPose;
+    storage::ApiV1 contacts{};contacts.suppressContacts=&suppressContacts;contacts.clearContacts=&clearContacts;
     animation::ApiV1 animation{};animation.setHandVisualAuthorityV1=&setPose;animation.clearHandVisualAuthorityV1=&clearPose;
     paper::physical_reload::ApiV1 paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;paperApi.read=&readPaper;
     frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
@@ -139,7 +152,7 @@ int main(int argc,char** argv) {
     SlideBinding binding;binding.weaponForm=100;binding.generation=11;binding.anchorKey=9;
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
     SlideServices services{1,2,&parts,&hands,&weapons,&input.v1_1.v1,&paperApi,true};
-    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi}));
+    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts}));
     weaponparts::WeaponPartTargetV1 target;
     const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,{}));slide.externalControl(true);};
     const auto step=[&]{++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto event=reload.update(frame,test::paper,slide);
@@ -165,14 +178,31 @@ int main(int argc,char** argv) {
     for(int i=0;i<15;++i)for(int j=0;j<9;++j)assert(pose.fingerLocalTransforms[i].rotate[j]==mag.fingers[i].rotate[j]);
     // A released magazine stays in the world; only the newly supplied one is
     // adopted, and a release cannot strand wrist or guide authority.
-    const auto abandoned=heldReference;heldReference=0;step();assert(references.contains(abandoned)&&!poseLease&&!guideLease);
+    const auto abandoned=heldReference;heldReference=0;staleHeldReference=abandoned;
+    for(int i=0;i<4;++i)step();assert(references.contains(abandoned)&&!poseLease&&!guideLease&&!contactLease&&spawned==1);
+    staleHeldReference=0;
     step();step();step();assert(spawned==2&&heldReference!=abandoned&&carried);
-    handAt(mag.travel);for(int i=0;i<4;++i)step();assert(carried&&guideConnected);
-    // Collision prevents physical seating even when the input reaches zero.
-    blocked=true;handAt(0);for(int i=0;i<5;++i)step();assert(absent&&rounds==0&&consumed==0);
-    blocked=false;for(int i=0;i<6;++i)step();
+    // Ordinary carried magazines still collide away from the guide.
+    const auto freeBody=references.at(heldReference);blocked=true;handAt(110);
+    for(int i=0;i<4;++i)step();assert(!contactLease&&references.at(heldReference).translate[2]==freeBody.translate[2]);
+    blocked=false;handAt(mag.travel);for(int i=0;i<4;++i)step();assert(carried&&contactLease);
+    const auto guidedReference=heldReference;
+    // Withdrawal clears suppression while retaining the same physical grab.
+    handAt(100);for(int i=0;i<4;++i)step();assert(!contactLease&&heldReference==guidedReference&&poseLease);
+    heldReference=0;step();assert(!contactLease&&!guideLease&&references.contains(guidedReference));
+    step();step();step();assert(spawned==3&&heldReference!=guidedReference);
+    handAt(mag.travel);for(int i=0;i<4;++i)step();assert(carried&&contactLease);
+    // Dropping directly on the rail also restores collisions, without consuming.
+    const auto railDrop=heldReference;heldReference=0;step();assert(!contactLease&&!guideLease&&references.contains(railDrop)&&consumed==0);
+    handAt(100);step();step();step();assert(spawned==4&&heldReference!=railDrop);
+    handAt(mag.travel);for(int i=0;i<4;++i)step();assert(contactLease&&carried);
+    // All contacts are suppressed on the guide, including with the gun. Keep
+    // renewing while stationary, then seat despite the simulated obstruction.
+    blocked=true;const auto insertionReference=heldReference;
+    for(int i=0;i<10;++i)step();assert(contactLease&&heldReference==insertionReference&&consumed==0);
+    handAt(0);for(int i=0;i<8;++i)step();blocked=false;
     assert(!absent&&!carried&&rounds==mag.capacity&&!poseLease&&!leftGate&&!reservation&&slide.locked()&&rightGate&&consumed==1&&dropped==1);
-    assert(references.contains(abandoned)&&!guideLease);
+    assert(references.contains(abandoned)&&!guideLease&&!contactLease);
     reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();assert(!slide.locked()&&!slide.active()&&!rightGate&&paperLease&&shells==0);
     // Rack a live chamber: exactly one engine shell and one native round.
     grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
@@ -187,5 +217,16 @@ int main(int argc,char** argv) {
     ++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;const auto denied=reload.update(frame,test::paper,slide);
     assert(denied.event==SlideEvent::Failed&&denied.status==static_cast<std::uint32_t>(paperResult));
     assert(!reload.bound()&&!paperLease&&!inputLease);
+    // A refused collision lease must leave the native object available and
+    // unwind only our guide/visual authority; it must not fake a successful seat.
+    paperResult=paper::api::PaperResultV1::Ok;rounds=0;bind();step();
+    reloadHeld=true;step();reloadHeld=false;handAt(100);for(int i=0;i<6;++i)step();
+    assert(heldReference&&carried);const auto refusedReference=heldReference;
+    denyContacts=true;handAt(mag.travel);bool refused=false;
+    for(int i=0;i<5&&!refused;++i) {
+        ++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;
+        refused=reload.update(frame,test::paper,slide).event==SlideEvent::Failed;
+    }
+    assert(refused&&!reload.bound()&&!contactLease&&!guideLease&&!poseLease&&heldReference==refusedReference&&references.contains(refusedReference));
     std::cout<<"PASS: production reload loop, empty lock, firing-hand capture, busy-hand supply, authored insertion, release, single shell/round, failure cleanup\n";
 }

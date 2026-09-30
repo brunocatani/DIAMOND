@@ -83,12 +83,21 @@ bool MagazineMotion::eject() noexcept {
 }
 void MagazineMotion::supply(const MagazineProfile& p,const rock::api::Transform& hand) noexcept {
     if(phase_!=MagazinePhase::Waiting)return;
-    pose_=compose(hand,inverse(p.handInMagazine));previous_=subtract(position(pose_),position(p.seat));phase_=MagazinePhase::Free;
+    pose_=compose(hand,inverse(p.handInMagazine));previous_=subtract(position(pose_),position(p.seat));phase_=MagazinePhase::Free;waitingForPhysicalExit_=false;
 }
 void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& hand,const rock::api::Transform* physical,bool captureEnabled) noexcept {
     if(!carried()||!validTransform(hand))return;
     const auto freePose=compose(hand,inverse(p.handInMagazine));const auto offset=subtract(position(physical?*physical:freePose),position(p.seat));
     if(phase_==MagazinePhase::Free) {
+        if(waitingForPhysicalExit_) {
+            // The solved body trails the wrist. After withdrawal, do not let
+            // its outward sweep immediately capture the same guide again.
+            pose_=freePose;previous_=offset;
+            const auto distance=std::clamp(dot(offset,p.outward),0.f,p.travel);
+            Point difference{};for(int i=0;i<3;++i)difference[i]=offset[i]-p.outward[i]*distance;
+            if(dot(difference,difference)>p.captureRadius*p.captureRadius)waitingForPhysicalExit_=false;
+            return;
+        }
         const auto step=subtract(offset,previous_);const auto length=dot(step,step);
         // Closest points between the swept free magazine and the FINITE
         // insertion segment. Preserve the depth reached, including side entry.
@@ -104,7 +113,7 @@ void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& h
     }
     const float distance=std::max(0.f,railStartDistance_+dot(subtract(position(hand),railStartHand_),p.outward));
     pose_=p.seat;for(int i=0;i<3;++i)pose_.translate[i]+=p.outward[i]*distance;
-    if(distance>p.travel+p.releaseMargin){phase_=MagazinePhase::Free;pose_=freePose;previous_=offset;}
+    if(distance>p.travel+p.releaseMargin){phase_=MagazinePhase::Free;pose_=freePose;previous_=offset;waitingForPhysicalExit_=physical!=nullptr;}
     else if(distance<=p.travel*.005f){phase_=MagazinePhase::Seating;pose_=p.seat;}
     else phase_=MagazinePhase::Rail;
 }

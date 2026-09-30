@@ -22,7 +22,8 @@ bool ReloadDriver::clearHand() noexcept {
     const auto owner=api_.slide.owner;
     if(handLease_&&cleared(api_.animation->clearHandVisualAuthorityV1(owner,Hand::Left)))handLease_=false;
     if(targetLease_&&cleared(api_.grab->clearHeldObjectTarget(owner,Hand::Left)))targetLease_=false;
-    return !handLease_&&!targetLease_;
+    if(contactLease_&&cleared(api_.contacts->clearContacts(owner)))contactLease_=false;
+    return !handLease_&&!targetLease_&&!contactLease_;
 }
 bool ReloadDriver::clear() noexcept {
     profile_=nullptr;native_.clear();magazine_.reset();
@@ -94,6 +95,12 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         constexpr auto occupied=(1u<<3)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<7)|(1u<<13)|(1u<<14)|(1u<<22)|(1u<<23);
         Transform recovered;
         if((held.flags&(1u<<3))&&native_.magazinePose(held.targetFormId,recovered)) {
+            // Published interaction state may still describe a released grab.
+            // Confirm live ownership before adopting it or logging recovery.
+            grab::v1_3::HeldObjectPose live;
+            const auto status=api_.grab->getHeldObjectPose(owner,Hand::Left,&live);
+            if(status==Status::HandUnavailable)return clearHand();
+            if(status!=Status::Ok||live.referenceFormId!=held.targetFormId||live.gripSequence!=held.gripSequence)return false;
             magazineReference_=held.targetFormId;magazine_.supply(*profile_,compose(inverse(weaponWorld),hand.transform));
             spdlog::info("Reload: recovered compatible magazine ref={:08X}",magazineReference_);
         }else if(!(held.flags&occupied)&&!held.heldBodyCount&&(held.phase==grab::HandInteractionPhaseV1::Idle||held.phase==grab::HandInteractionPhaseV1::Touching)) {
@@ -115,11 +122,28 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
     if(physicalStatus!=Status::Ok||physical.referenceFormId!=magazineReference_||physical.gripSequence!=held.gripSequence||!validTransform(physical.rootWorld))return false;
     const auto actualLocal=compose(inverse(weaponWorld),physical.rootWorld),raw=compose(inverse(weaponWorld),hand.transform);
     const auto before=magazine_.phase();magazine_.move(*profile_,raw,&actualLocal,!native_.dropping());
-    if(before!=magazine_.phase())spdlog::info("Reload: magazine phase {} -> {}",static_cast<unsigned>(before),static_cast<unsigned>(magazine_.phase()));
+    const bool inserting=magazine_.phase()==MagazinePhase::Rail||magazine_.phase()==MagazinePhase::Seating;
+    if(inserting) {
+        // Suppress the exact held body set, without releasing or replacing its
+        // grab constraint. ROCK applies this after our callback, before physics.
+        storage::TargetV1 contact;contact.hand=Hand::Left;contact.gripSequence=held.gripSequence;
+        contact.reference.referenceFormId=magazineReference_;
+        contact.reference.worldGeneration=frame.worldGeneration;
+        contact.reference.skeletonGeneration=frame.skeletonGeneration;
+        contact.reference.providerGeneration=frame.providerGeneration;
+        const auto status=api_.contacts->suppressContacts(owner,&contact);
+        if(status!=Status::Ok){spdlog::warn("Magazine contact suppression rejected status={} ref={:08X} grip={}",static_cast<unsigned>(status),magazineReference_,held.gripSequence);return false;}
+        contactLease_=true;
+    }else if(contactLease_) {
+        if(!cleared(api_.contacts->clearContacts(owner)))return false;
+        contactLease_=false;
+    }
+    if(before!=magazine_.phase())spdlog::info("Reload: magazine phase {} -> {} ref={:08X} contacts={}",static_cast<unsigned>(before),static_cast<unsigned>(magazine_.phase()),magazineReference_,inserting?"suppressed":"normal");
     grab::v1_3::HeldObjectTarget target;target.hand=Hand::Left;target.referenceFormId=magazineReference_;target.gripSequence=held.gripSequence;
     if(grabApi.getSample(owner,&target.sample)!=Status::Ok)return false;
     target.rootWorld=compose(weaponWorld,magazine_.pose());
-    if(magazine_.phase()!=MagazinePhase::Free){target.connectedWeaponFormId=binding_.weaponForm;target.connectedWeaponGeneration=binding_.generation;}
+    // The contact lease covers every collision during insertion. Do not also
+    // request weapon pairs: that separate filter can reject and release a grab.
     const auto status=api_.grab->setHeldObjectTarget(owner,&target);
     if(status==Status::HandUnavailable) {
         // The provider publication can precede this frame's physical release.

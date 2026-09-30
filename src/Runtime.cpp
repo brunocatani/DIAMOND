@@ -24,7 +24,11 @@ bool Runtime::connect() {
     if(!rockModule||!paperModule)return false;
     const auto query=reinterpret_cast<QueryInterfaceV1>(GetProcAddress(rockModule,"ROCKAPI_QueryInterfaceV1"));
     const auto physicalQuery=reinterpret_cast<paper::physical_reload::Query>(GetProcAddress(paperModule,"PAPERAPI_QueryPhysicalReloadV1"));
-    if(!query||!physicalQuery||paper::api::PaperApi::initialize()!=0)return false;
+    const auto contactsQuery=reinterpret_cast<storage::Query>(GetProcAddress(rockModule,storage::kExport));
+    if(!query||!physicalQuery||!contactsQuery||paper::api::PaperApi::initialize()!=0)return false;
+    contacts_=contactsQuery(1,sizeof(storage::ApiV1));
+    if(!contacts_||contacts_->version!=1||contacts_->size<sizeof(*contacts_)||
+        !contacts_->suppressContacts||!contacts_->clearContacts)return false;
     physical_=physicalQuery(1,sizeof(paper::physical_reload::ApiV1));
     if(!physical_||physical_->version!=1||physical_->size<sizeof(*physical_)||
         !physical_->acquire||!physical_->clear||!physical_->read)return false;
@@ -45,8 +49,8 @@ bool Runtime::connect() {
         paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;rock_.close();return false;
     }
     slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_});
-    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_},input_,animation_,grab_});
-    spdlog::info("Bound regular ROCK/PAPER; Glock reload test, magazine physics deferred; nativeReady={}",nativeReady_);
+    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_},input_,animation_,grab_,contacts_});
+    spdlog::info("Bound regular ROCK/PAPER; physical magazines with full contact suppression during insertion; nativeReady={}",nativeReady_);
     return true;
 }
 void Runtime::resolveForms() {

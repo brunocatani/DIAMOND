@@ -35,5 +35,6 @@ namespace diamond {
         rock::api::Transform pose_{};
         Point previous_{},railStartHand_{};
         float railStartDistance_{};
+        bool waitingForPhysicalExit_{};
     };
 }

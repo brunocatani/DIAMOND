@@ -90,6 +90,17 @@ int main(int argc,char** argv) {
         for(int i=0;i<3;++i)hand.translate[i]-=p.outward[i]*p.travel;
         motion.move(p,hand);assert(motion.phase()==MagazinePhase::Seating);near(motion.pose(),p.seat);
         motion.seat();assert(motion.phase()==MagazinePhase::Seated);motion.move(p,atDistance(p,100));near(motion.pose(),p.seat);
+        // With real physics, the solved body may remain inside the guide for
+        // several frames after the wrist withdraws. Stay free, then rearm only
+        // after the body exits; the outward sweep itself must not recapture.
+        motion.reset();assert(motion.eject());hand=atDistance(p,p.travel);motion.supply(p,hand);
+        auto physical=compose(hand,inverse(p.handInMagazine));motion.move(p,hand,&physical);assert(motion.phase()==MagazinePhase::Rail);
+        const auto withdrawn=atDistance(p,p.travel+p.releaseMargin+p.captureRadius*3);
+        for(int i=0;i<4;++i){motion.move(p,withdrawn,&physical);assert(motion.phase()==MagazinePhase::Free);}
+        physical=compose(withdrawn,inverse(p.handInMagazine));
+        for(int i=0;i<3;++i){motion.move(p,withdrawn,&physical);assert(motion.phase()==MagazinePhase::Free);}
+        physical=compose(hand,inverse(p.handInMagazine));motion.move(p,hand,&physical);assert(motion.phase()==MagazinePhase::Rail);
+        motion.seat();
         assert(motion.eject());motion.reset();assert(motion.phase()==MagazinePhase::Seated);
         // Sideways entry works along the whole segment, without snapping back
         // to its outer endpoint. Beyond either endpoint remains free.
