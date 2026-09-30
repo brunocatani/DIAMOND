@@ -42,6 +42,14 @@ RE::NiTransform copy(const Transform& t) noexcept {
     RE::NiTransform n;for(int r=0;r<3;++r)for(int c=0;c<3;++c)n.rotate.entry[r][c]=t.rotate[r*3+c];
     n.translate={t.translate[0],t.translate[1],t.translate[2]};n.scale=t.scale;return n;
 }
+void setCull(RE::NiAVObject* object,bool culled) noexcept {
+    // CommonLib's SetAppCulled declaration calls slot 2D. In FO4VR that
+    // slot is a property setter: bool(true) becomes an invalid pointer.
+    // Match regular ROCK's EquippedWeaponVisualState: the verified VR entry
+    // sets the cull bit AND invalidates ancestor geometry caches (slot 30).
+    using SetCull=void(*)(RE::NiAVObject*,bool);
+    reinterpret_cast<SetCull>(REL::Module::get().base()+0x1C23380)(object,culled);
+}
 // Search only during admission. Reject duplicates and truncated traversal.
 RE::NiNode* findWeapon(RE::NiNode* root) noexcept {
     std::array<RE::NiAVObject*,8192> nodes{};std::size_t count=1,slots=0;nodes[0]=root;RE::NiNode* found{};
@@ -81,7 +89,8 @@ bool NativeReload::initialize() noexcept {
         verified(0xEC4B90,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xEC,0x30,0x41,0x8B,0xD8,0x4C,0x8D,0x44,0x24,0x20}))&&
         verified(0xE50DA0,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xEC,0x20,0x48,0x8B,0xDA,0xE8,0x02,0xEB,0,0}))&&
         verified(0x330C96,std::to_array<std::uint8_t>({0x48,0x8B,0x02,0x4C,0x8B,0xF1,0x48,0x85,0xC0,0x0F,0x84,0xB0,0x04,0,0}))&&
-        verified(0x1C13FF0,std::to_array<std::uint8_t>({0x48,0x89,0x5C,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xEC,0x20,0x48,0x8B,0x01}));
+        verified(0x1C13FF0,std::to_array<std::uint8_t>({0x48,0x89,0x5C,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xEC,0x20,0x48,0x8B,0x01}))&&
+        verified(0x1C23380,std::to_array<std::uint8_t>({0x0F,0xB6,0x81,0x08,0x01,0,0,0x24,0x01,0x3A,0xC2,0x74,0x5B,0x84,0xD2,0x74,0x0A}));
     spdlog::info("Physical reload native calls qualified={}",ready_);return ready_;
 }
 bool NativeReload::count(std::uint32_t weapon,std::uint32_t& out) const noexcept {
@@ -130,6 +139,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     // Exact catalog ancestry, not a guessed name-based sibling search.
     weaponRoot_.reset(root);worldRoot_.reset(world);full_.reset(full);empty_.reset(empty);
     fullCulled_=full->GetAppCulled();emptyCulled_=empty->GetAppCulled();
+    spdlog::info("Magazine native admission: source={} emptySource={} cloning",fullKey,emptyKey);
     RE::NiCloningProcess process{};process.copyType=RE::NiCloningProcess::CopyType::kCopyExact;process.scale={1,1,1};
     using Clone=RE::NiObject*(*)(RE::NiObject*,RE::NiCloningProcess*);
     RE::NiPointer<RE::NiObject> cloned{reinterpret_cast<Clone>(REL::Module::get().base()+0x1C13FF0)(full,&process)};
@@ -165,7 +175,10 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         else if(found!=p.parts.end())current->local=copy(compose(inverse(copy(current->parent->world)),found->weaponLocal));
         else current->world=copy(compose(copy(current->parent->world),copy(current->local)));
     }
-    clone_->name=RE::BSFixedString("DIAMOND_LeftMagazine");clone_->SetAppCulled(true);
+    clone_->name=RE::BSFixedString("DIAMOND_LeftMagazine");
+    spdlog::info("Magazine native clone prepared: nodes={} parts={}; initializing VR visibility",cloneCount_,p.parts.size());
+    setCull(clone_.get(),true);
+    spdlog::info("Magazine native admission complete: VR visibility initialized");
     return true;
 }
 bool NativeReload::present(const Transform& world,bool absent,bool carried) noexcept {
@@ -173,21 +186,21 @@ bool NativeReload::present(const Transform& world,bool absent,bool carried) noex
     auto& [weaponRoot_,worldRoot_,clone_,full_,empty_,cloneNodes_,cloneCount_,fullCulled_,emptyCulled_,hidden_]=*scene_;
     auto* player=RE::PlayerCharacter::GetSingleton();
     if(!clone_||!full_||!empty_||!player||!player->loadedData||player->loadedData->data3D.get()!=worldRoot_.get())return false;
-    if(absent){full_->SetAppCulled(true);empty_->SetAppCulled(true);hidden_=true;}
-    else if(hidden_){full_->SetAppCulled(fullCulled_);empty_->SetAppCulled(emptyCulled_);hidden_=false;}
-    if(!carried){clone_->SetAppCulled(true);return true;}
+    if(absent){setCull(full_.get(),true);setCull(empty_.get(),true);hidden_=true;}
+    else if(hidden_){setCull(full_.get(),fullCulled_);setCull(empty_.get(),emptyCulled_);hidden_=false;}
+    if(!carried){setCull(clone_.get(),true);return true;}
     const auto parent=copy(worldRoot_->world);
     if(!validTransform(world)||!validTransform(parent))return false;
     if(!clone_->parent)worldRoot_->AttachChild(clone_.get(),true);
     if(clone_->parent!=worldRoot_.get())return false;
-    clone_->local=copy(compose(inverse(parent),world));clone_->SetAppCulled(false);
+    clone_->local=copy(compose(inverse(parent),world));setCull(clone_.get(),false);
     for(std::size_t i=0;i<cloneCount_;++i)cloneNodes_[i]->UpdateWorldData(nullptr);
     return true;
 }
 void NativeReload::clear() noexcept {
     if(!scene_)return;
     auto& [weaponRoot_,worldRoot_,clone_,full_,empty_,cloneNodes_,cloneCount_,fullCulled_,emptyCulled_,hidden_]=*scene_;
-    if(hidden_){if(full_)full_->SetAppCulled(fullCulled_);if(empty_)empty_->SetAppCulled(emptyCulled_);}
+    if(hidden_){if(full_)setCull(full_.get(),fullCulled_);if(empty_)setCull(empty_.get(),emptyCulled_);}
     if(clone_&&worldRoot_&&clone_->parent==worldRoot_.get()){RE::NiPointer<RE::NiAVObject> detached;worldRoot_->DetachChild(clone_.get(),detached);}
     scene_.reset();
 }
