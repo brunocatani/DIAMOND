@@ -13,7 +13,7 @@ auto atDistance(const MagazineProfile& p,float distance) {
     return compose(mag,p.handInMagazine);
 }
 void near(const rock::api::Transform& a,const rock::api::Transform& b) {
-    for(int i=0;i<3;++i)assert(std::abs(a.translate[i]-b.translate[i])<.002f);
+    for(int i=0;i<3;++i){if(std::abs(a.translate[i]-b.translate[i])>=.002f)std::cerr<<"Translation axis "<<i<<": "<<a.translate[i]<<" expected "<<b.translate[i]<<std::endl;assert(std::abs(a.translate[i]-b.translate[i])<.002f);}
     for(int i=0;i<9;++i)assert(std::abs(a.rotate[i]-b.rotate[i])<.002f);
 }
 Point authoringPoint(const nlohmann::json& t,const Point& point) {
@@ -90,6 +90,24 @@ int main(int argc,char** argv) {
         motion.move(p,hand);assert(motion.phase()==MagazinePhase::Seating);near(motion.pose(),p.seat);
         motion.seat();assert(motion.phase()==MagazinePhase::Seated);motion.move(p,atDistance(p,100));near(motion.pose(),p.seat);
         assert(motion.eject());motion.reset();assert(motion.phase()==MagazinePhase::Seated);
+        // Sideways entry works along the whole segment, without snapping back
+        // to its outer endpoint. Beyond either endpoint remains free.
+        Point lateral{p.outward[1],-p.outward[0],0};
+        const float lateralLength=std::sqrt(lateral[0]*lateral[0]+lateral[1]*lateral[1]);
+        for(auto& value:lateral)value/=lateralLength;
+        for(const float fraction:{.15f,.5f,.85f,-1.f,2.f}) {
+            motion.reset();assert(motion.eject());
+            auto start=atDistance(p,p.travel*fraction),finish=start;
+            for(int i=0;i<3;++i){start.translate[i]+=lateral[i]*p.captureRadius*3;finish.translate[i]-=lateral[i]*p.captureRadius*3;}
+            motion.supply(p,start);motion.move(p,finish);
+            if(fraction<0||fraction>1)assert(motion.phase()==MagazinePhase::Free);
+            else {
+                assert(motion.phase()==MagazinePhase::Rail);
+                near(motion.pose(),compose(atDistance(p,p.travel*fraction),inverse(p.handInMagazine)));
+                for(int i=0;i<3;++i)finish.translate[i]-=p.outward[i]*p.travel*fraction;
+                motion.move(p,finish);assert(motion.phase()==MagazinePhase::Seating);
+            }
+        }
         // Arbitrary world translation/rotation/scale must not alter raw hand
         // coordinates passed into the rail calculation.
         const auto world=transform({{1450,-370,52},{0,0,.70710678f,.70710678f},1.2f});

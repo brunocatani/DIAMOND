@@ -17,7 +17,12 @@ namespace diamond {
         bool bindMagazine(const MagazineProfile&,rock::api::OwnerToken,
             const rock::api::weaponparts::ApiV1&,std::uint32_t weapon,std::uint64_t generation,
             std::span<const rock::api::weaponparts::SourceV1>);
-        bool present(const rock::api::Transform& world,bool magazineAbsent,bool carried) noexcept;
+        bool startDrop(bool full) noexcept;
+        bool dropping() const noexcept;
+        bool present(const rock::api::Transform& weaponWorld,bool magazineAbsent,float deltaSeconds) noexcept;
+        std::uint32_t spawnMagazine(const rock::api::Transform& world) noexcept;
+        bool magazinePose(std::uint32_t reference,rock::api::Transform& world) const noexcept;
+        bool consumeMagazine(std::uint32_t reference) noexcept;
         void clear() noexcept;
     private:
         bool ready_{};

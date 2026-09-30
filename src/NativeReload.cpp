@@ -4,16 +4,23 @@
 #include <RE/NetImmerse/NiCloningProcess.h>
 #include <Windows.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <spdlog/spdlog.h>
 
 namespace diamond {
 struct NativeReload::Scene {
     RE::NiPointer<RE::NiNode> weaponRoot,worldRoot,clone;
+    RE::NiPointer<RE::NiNode> emptyClone;
     RE::NiPointer<RE::NiAVObject> full,empty;
     std::array<RE::NiAVObject*,128> cloneNodes{}; // borrowed from owned clone
     std::size_t cloneCount{};
     bool fullCulled{},emptyCulled{},hidden{};
+    const MagazineProfile* profile{};
+    std::uint32_t fullForm{},emptyForm{};
+    std::uint32_t dropReference{};
+    bool dropping{},dropFull{};
+    float dropElapsed{},dropLoadWait{};
 };
 NativeReload::NativeReload()=default;
 NativeReload::~NativeReload()=default;
@@ -41,6 +48,31 @@ Transform copy(const RE::NiTransform& n) noexcept {
 RE::NiTransform copy(const Transform& t) noexcept {
     RE::NiTransform n;for(int r=0;r<3;++r)for(int c=0;c<3;++c)n.rotate.entry[r][c]=t.rotate[r*3+c];
     n.translate={t.translate[0],t.translate[1],t.translate[2]};n.scale=t.scale;return n;
+}
+RE::NiPoint3 referenceAngles(const Transform& t) noexcept {
+    // Same native reference-Euler conversion as regular ROCK's
+    // TransformMath::matrixToReferenceEulerRadians (including the pole case).
+    const auto* r=t.rotate;const double horizontal=std::hypot(double(r[0]),double(r[3]));
+    const float pitch=static_cast<float>(std::atan2(-double(r[6]),horizontal));
+    if(horizontal>1e-6)return {static_cast<float>(std::atan2(double(r[7]),double(r[8]))),pitch,static_cast<float>(std::atan2(double(r[3]),double(r[0])))};
+    return {0,pitch,static_cast<float>(std::atan2(-double(r[1]),double(r[4])))};
+}
+RE::TESObjectREFR* magazineRef(std::uint32_t id,std::uint32_t full,std::uint32_t empty) noexcept {
+    auto* form=RE::TESForm::GetFormByID(id);auto* ref=form?form->As<RE::TESObjectREFR>():nullptr;
+    auto* base=ref?ref->GetObjectReference():nullptr;
+    return ref&&base&&!ref->IsDeleted()&&!ref->IsDisabled()&&(base->formID==full||base->formID==empty)?ref:nullptr;
+}
+std::uint32_t spawn(std::uint32_t form,const Transform& world) noexcept {
+    if(!validTransform(world)||std::abs(world.scale-1.f)>.001f)return 0;
+    auto* handler=RE::TESDataHandler::GetSingleton();auto* player=RE::PlayerCharacter::GetSingleton();
+    auto* cell=player?player->GetParentCell():nullptr;auto* base=RE::TESForm::GetFormByID(form);
+    auto* object=base?base->As<RE::TESBoundObject>():nullptr;
+    if(!handler||!cell||!object)return 0;
+    RE::NEW_REFR_DATA data{};data.location={world.translate[0],world.translate[1],world.translate[2]};data.direction=referenceAngles(world);
+    data.object=object;data.interior=cell->IsInterior()?cell:nullptr;data.world=cell->IsExterior()?cell->worldSpace:nullptr;
+    data.clearStillLoadingFlag=true;data.initializeScripts=false;
+    const auto handle=handler->CreateReferenceAtLocation(data);const auto ref=handle.get();
+    return ref?ref->GetFormID():0;
 }
 void setCull(RE::NiAVObject* object,bool culled) noexcept {
     // CommonLib's SetAppCulled declaration calls slot 2D. In FO4VR that
@@ -123,8 +155,18 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     std::uint32_t weapon,std::uint64_t generation,std::span<const weaponparts::SourceV1> sources) {
     clear();if(!ready_||!equipped(weapon))return false;
     scene_=std::make_unique<Scene>();
-    auto& [weaponRoot_,worldRoot_,clone_,full_,empty_,cloneNodes_,cloneCount_,fullCulled_,emptyCulled_,hidden_]=*scene_;
+    auto& s=*scene_;
     const auto reject=[&](const char* stage){spdlog::warn("Magazine scene binding failed: {}",stage);clear();return false;};
+    auto* handler=RE::TESDataHandler::GetSingleton();
+    constexpr std::array<std::uint32_t,6> capacities{17,22,24,29,33,38};
+    const auto variant=std::find(capacities.begin(),capacities.end(),p.capacity);
+    if(!handler||variant==capacities.end())return reject("unsupported physical magazine record");
+    const auto local=0x800u+2*static_cast<std::uint32_t>(variant-capacities.begin());
+    s.fullForm=handler->LookupFormID(local,"DIAMOND.esp");s.emptyForm=handler->LookupFormID(local+1,"DIAMOND.esp");s.profile=&p;
+    for(const auto formId:{s.fullForm,s.emptyForm}) {
+        auto* form=RE::TESForm::GetFormByID(formId);
+        if(!form||!form->As<RE::TESObjectMISC>())return reject("DIAMOND.esp physical magazine records missing; enable the plugin in MO2");
+    }
     auto* player=RE::PlayerCharacter::GetSingleton();
     auto* root=findWeapon(player->firstPerson3D.get());
     auto* world=player->loadedData&&player->loadedData->data3D?player->loadedData->data3D->IsNode():nullptr;
@@ -137,71 +179,123 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     auto* empty=sourceNode(root,owner,api,generation,emptyKey,rootKey);
     if(!full||!empty||!full->IsNode()||!full->name.c_str()||!empty->name.c_str()||std::strcmp(full->name.c_str(),"WeaponMagazine")||std::strcmp(empty->name.c_str(),"WeaponExtra3"))return reject("catalog child path does not match native magazine scene");
     // Exact catalog ancestry, not a guessed name-based sibling search.
-    weaponRoot_.reset(root);worldRoot_.reset(world);full_.reset(full);empty_.reset(empty);
-    fullCulled_=full->GetAppCulled();emptyCulled_=empty->GetAppCulled();
+    s.weaponRoot.reset(root);s.worldRoot.reset(world);s.full.reset(full);s.empty.reset(empty);
+    s.fullCulled=full->GetAppCulled();s.emptyCulled=empty->GetAppCulled();
     spdlog::info("Magazine native admission: source={} emptySource={} cloning",fullKey,emptyKey);
     RE::NiCloningProcess process{};process.copyType=RE::NiCloningProcess::CopyType::kCopyExact;process.scale={1,1,1};
     using Clone=RE::NiObject*(*)(RE::NiObject*,RE::NiCloningProcess*);
     RE::NiPointer<RE::NiObject> cloned{reinterpret_cast<Clone>(REL::Module::get().base()+0x1C13FF0)(full,&process)};
     auto* node=cloned?cloned->IsNode():nullptr;
     if(!node||node==full||node->parent)return reject("engine did not produce an independent detached magazine clone");
-    clone_.reset(node);cloneNodes_[0]=node;cloneCount_=1;
-    for(std::size_t i=0;i<cloneCount_;++i) {
-        auto* current=cloneNodes_[i];
+    s.clone.reset(node);s.cloneNodes[0]=node;s.cloneCount=1;
+    for(std::size_t i=0;i<s.cloneCount;++i) {
+        auto* current=s.cloneNodes[i];
         if(auto* geometry=current->IsTriShape();geometry&&geometry->skinInstance)return reject("magazine contains unsupported skinned geometry");
         if(auto* parent=current->IsNode())for(const auto& child:parent->children) {
             if(!child)continue;
-            if(cloneCount_==cloneNodes_.size()||child->parent!=parent)return reject("magazine clone hierarchy exceeds its bound or has incorrect parents");
-            cloneNodes_[cloneCount_++]=child.get();
+            if(s.cloneCount==s.cloneNodes.size()||child->parent!=parent)return reject("magazine clone hierarchy exceeds its bound or has incorrect parents");
+            s.cloneNodes[s.cloneCount++]=child.get();
         }
     }
-    // A detached visual has no collision/controller authority. Original
-    // magazine nodes and their physics remain entirely owned by ROCK/native.
-    for(std::size_t i=0;i<cloneCount_;++i){cloneNodes_[i]->collisionObject.reset();cloneNodes_[i]->controllers.reset();}
+    // This clone is the short, socket-constrained extraction presentation.
+    // At the exported clearance point an engine reference owns all subsequent
+    // motion and collision. Held magazines never use this visual clone.
+    for(std::size_t i=0;i<s.cloneCount;++i){s.cloneNodes[i]->collisionObject.reset();s.cloneNodes[i]->controllers.reset();}
     for(const auto& part:p.parts) {
         RE::NiAVObject* match{};
-        for(std::size_t i=0;i<cloneCount_;++i)if(cloneNodes_[i]->name.c_str()&&part.name==cloneNodes_[i]->name.c_str()) {
-            if(match)return reject("authored magazine part name is ambiguous in clone");match=cloneNodes_[i];
+        for(std::size_t i=0;i<s.cloneCount;++i)if(s.cloneNodes[i]->name.c_str()&&part.name==s.cloneNodes[i]->name.c_str()) {
+            if(match)return reject("authored magazine part name is ambiguous in clone");match=s.cloneNodes[i];
         }
         if(!match)return reject("authored magazine part is absent in clone");
         match->world=copy(part.weaponLocal); // temporary authored coordinate frame
     }
     // Topological traversal: animation tracks supply absolute weapon poses;
     // unanimated helpers retain the cloned local transform.
-    for(std::size_t i=0;i<cloneCount_;++i) {
-        auto* current=cloneNodes_[i];
+    for(std::size_t i=0;i<s.cloneCount;++i) {
+        auto* current=s.cloneNodes[i];
         const auto found=std::find_if(p.parts.begin(),p.parts.end(),[&](const auto& part){return current->name.c_str()&&part.name==current->name.c_str();});
-        if(current==clone_.get()){current->world=copy(p.seat);current->local=copy(transform(Pose{}));}
+        if(current==s.clone.get()){current->world=copy(p.seat);current->local=copy(transform(Pose{}));}
         else if(found!=p.parts.end())current->local=copy(compose(inverse(copy(current->parent->world)),found->weaponLocal));
         else current->world=copy(compose(copy(current->parent->world),copy(current->local)));
     }
-    clone_->name=RE::BSFixedString("DIAMOND_LeftMagazine");
-    spdlog::info("Magazine native clone prepared: nodes={} parts={}; initializing VR visibility",cloneCount_,p.parts.size());
-    setCull(clone_.get(),true);
+    s.clone->name=RE::BSFixedString("DIAMOND_LeftMagazine");
+    RE::NiCloningProcess emptyProcess{};emptyProcess.copyType=RE::NiCloningProcess::CopyType::kCopyExact;emptyProcess.scale={1,1,1};
+    RE::NiPointer<RE::NiObject> emptyCopy{reinterpret_cast<Clone>(REL::Module::get().base()+0x1C13FF0)(empty,&emptyProcess)};
+    auto* emptyNode=emptyCopy?emptyCopy->IsNode():nullptr;
+    if(!emptyNode||emptyNode==empty||emptyNode->parent||s.cloneCount==s.cloneNodes.size())return reject("empty extraction clone failed");
+    s.emptyClone.reset(emptyNode);const auto emptyStart=s.cloneCount;s.cloneNodes[s.cloneCount++]=emptyNode;
+    for(std::size_t i=emptyStart;i<s.cloneCount;++i) {
+        auto* current=s.cloneNodes[i];current->collisionObject.reset();current->controllers.reset();
+        if(auto* shape=current->IsTriShape();shape&&shape->skinInstance)return reject("empty extraction clone is skinned");
+        if(auto* parent=current->IsNode())for(const auto& child:parent->children)if(child) {
+            if(child->parent!=parent||s.cloneCount==s.cloneNodes.size())return reject("empty extraction hierarchy invalid");
+            s.cloneNodes[s.cloneCount++]=child.get();
+        }
+    }
+    spdlog::info("Magazine native clone prepared: nodes={} parts={}; initializing VR visibility",s.cloneCount,p.parts.size());
+    setCull(s.clone.get(),true);
+    setCull(s.emptyClone.get(),true);
     spdlog::info("Magazine native admission complete: VR visibility initialized");
     return true;
 }
-bool NativeReload::present(const Transform& world,bool absent,bool carried) noexcept {
+bool NativeReload::startDrop(bool full) noexcept {
+    if(!scene_||scene_->dropping)return false;
+    scene_->dropping=true;scene_->dropFull=full;scene_->dropElapsed=0;scene_->dropReference=0;scene_->dropLoadWait=0;return true;
+}
+bool NativeReload::dropping() const noexcept {return scene_&&scene_->dropping;}
+std::uint32_t NativeReload::spawnMagazine(const Transform& world) noexcept {
+    return scene_?spawn(scene_->fullForm,world):0;
+}
+bool NativeReload::magazinePose(std::uint32_t id,Transform& world) const noexcept {
+    if(!scene_)return false;auto* ref=magazineRef(id,scene_->fullForm,scene_->emptyForm);
+    auto* node=ref?ref->Get3D():nullptr;if(!node)return false;
+    world=copy(node->world);return validTransform(world);
+}
+bool NativeReload::consumeMagazine(std::uint32_t id) noexcept {
+    if(!scene_)return false;auto* ref=magazineRef(id,scene_->fullForm,scene_->emptyForm);if(!ref)return false;
+    // Caller has received ROCK's exact-reference force-release completion.
+    // Match regular ROCK LooseGrenadeRuntime's established retirement path.
+    RE::NiPointer<RE::TESObjectREFR> retained{ref};ref->Disable();ref->SetWantsDelete(true);return true;
+}
+bool NativeReload::present(const Transform& world,bool absent,float delta) noexcept {
     if(!scene_)return false;
-    auto& [weaponRoot_,worldRoot_,clone_,full_,empty_,cloneNodes_,cloneCount_,fullCulled_,emptyCulled_,hidden_]=*scene_;
+    auto& s=*scene_;
     auto* player=RE::PlayerCharacter::GetSingleton();
-    if(!clone_||!full_||!empty_||!player||!player->loadedData||player->loadedData->data3D.get()!=worldRoot_.get())return false;
-    if(absent){setCull(full_.get(),true);setCull(empty_.get(),true);hidden_=true;}
-    else if(hidden_){setCull(full_.get(),fullCulled_);setCull(empty_.get(),emptyCulled_);hidden_=false;}
-    if(!carried){setCull(clone_.get(),true);return true;}
-    const auto parent=copy(worldRoot_->world);
-    if(!validTransform(world)||!validTransform(parent))return false;
-    if(!clone_->parent)worldRoot_->AttachChild(clone_.get(),true);
-    if(clone_->parent!=worldRoot_.get())return false;
-    clone_->local=copy(compose(inverse(parent),world));setCull(clone_.get(),false);
-    for(std::size_t i=0;i<cloneCount_;++i)cloneNodes_[i]->UpdateWorldData(nullptr);
+    if(!s.clone||!s.full||!s.empty||!player||!player->loadedData||player->loadedData->data3D.get()!=s.worldRoot.get())return false;
+    if(absent){setCull(s.full.get(),true);setCull(s.empty.get(),true);s.hidden=true;}
+    else if(s.hidden){setCull(s.full.get(),s.fullCulled);setCull(s.empty.get(),s.emptyCulled);s.hidden=false;}
+    if(!s.dropping){setCull(s.clone.get(),true);setCull(s.emptyClone.get(),true);return true;}
+    const auto parent=copy(s.worldRoot->world);
+    if(!validTransform(world)||!validTransform(parent)||!std::isfinite(delta)||delta<0)return false;
+    const auto& p=*s.profile;s.dropElapsed=std::min(p.dropSeconds,s.dropElapsed+delta);
+    const float t=s.dropElapsed/p.dropSeconds,distance=p.travel*t*t*(3-2*t);
+    auto local=p.seat;for(int i=0;i<3;++i)local.translate[i]+=p.outward[i]*distance;
+    const auto dropWorld=compose(world,local);
+    auto* visual=s.dropFull?s.clone.get():s.emptyClone.get();
+    if(!visual->parent)s.worldRoot->AttachChild(visual,true);
+    if(visual->parent!=s.worldRoot.get())return false;
+    visual->local=copy(compose(inverse(parent),dropWorld));setCull(visual,false);
+    for(std::size_t i=0;i<s.cloneCount;++i)s.cloneNodes[i]->UpdateWorldData(nullptr);
+    if(s.dropElapsed>=p.dropSeconds) {
+        if(!s.dropReference) {
+            s.dropReference=spawn(s.dropFull?s.fullForm:s.emptyForm,dropWorld);if(!s.dropReference)return false;
+            spdlog::info("Reload: {} magazine cleared socket; dynamic reference={:08X}",s.dropFull?"full":"empty",s.dropReference);
+        }
+        Transform actual;
+        if(magazinePose(s.dropReference,actual)){setCull(visual,true);s.dropping=false;}
+        else {
+            s.dropLoadWait+=delta;
+            if(s.dropLoadWait>1.5f){spdlog::warn("Dropped magazine 3D unavailable ref={:08X}",s.dropReference);return false;}
+        }
+    }
     return true;
 }
 void NativeReload::clear() noexcept {
     if(!scene_)return;
-    auto& [weaponRoot_,worldRoot_,clone_,full_,empty_,cloneNodes_,cloneCount_,fullCulled_,emptyCulled_,hidden_]=*scene_;
-    if(hidden_){if(full_)setCull(full_.get(),fullCulled_);if(empty_)setCull(empty_.get(),emptyCulled_);}
-    if(clone_&&worldRoot_&&clone_->parent==worldRoot_.get()){RE::NiPointer<RE::NiAVObject> detached;worldRoot_->DetachChild(clone_.get(),detached);}
+    auto& s=*scene_;
+    if(s.hidden){if(s.full)setCull(s.full.get(),s.fullCulled);if(s.empty)setCull(s.empty.get(),s.emptyCulled);}
+    if(s.clone&&s.worldRoot&&s.clone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.clone.get(),detached);}
+    if(s.emptyClone&&s.worldRoot&&s.emptyClone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.emptyClone.get(),detached);}
     scene_.reset();
 }
 }

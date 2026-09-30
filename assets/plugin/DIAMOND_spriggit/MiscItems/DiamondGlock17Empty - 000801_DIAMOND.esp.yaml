@@ -1,0 +1,13 @@
+FormKey: 000801:DIAMOND.esp
+EditorID: DiamondGlock17Empty
+ObjectBounds:
+  First: -2, -3, -6
+  Second: 2, 3, 4
+Name:
+  TargetLanguage: English
+  Value: Glock 17-round magazine (empty)
+Model:
+  File: DIAMOND\Glock17Empty.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.10550000000000001

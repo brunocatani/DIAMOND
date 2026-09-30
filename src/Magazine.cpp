@@ -47,6 +47,7 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
         p.seat=pose(j.at("seat"));
         const auto& rail=j.at("rail");require(rail.at("version")==1&&rail.at("connectionName")=="P-Mag","Invalid rail source");
         p.outward=rail.at("outwardInWeapon").get<Point>();p.travel=rail.at("travel");p.captureRadius=rail.at("captureRadius");p.releaseMargin=rail.at("releaseMargin");
+        p.dropSeconds=rail.at("animationSeconds");require(std::isfinite(p.dropSeconds)&&p.dropSeconds>0&&p.dropSeconds<=2,"Invalid magazine extraction duration");
         require(std::abs(dot(p.outward,p.outward)-1)<.001f&&std::isfinite(p.travel)&&p.travel>0&&p.travel<1000&&
             std::isfinite(p.captureRadius)&&p.captureRadius>0&&p.captureRadius<p.travel&&std::isfinite(p.releaseMargin)&&p.releaseMargin>0,"Invalid insertion rail");
         const auto& grip=j.at("grip");const auto& placement=grip.at("placement");
@@ -83,21 +84,27 @@ void MagazineMotion::supply(const MagazineProfile& p,const rock::api::Transform&
     if(phase_!=MagazinePhase::Waiting)return;
     pose_=compose(hand,inverse(p.handInMagazine));previous_=subtract(position(pose_),position(p.seat));phase_=MagazinePhase::Free;
 }
-void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& hand) noexcept {
-    if(!carried()||phase_==MagazinePhase::Seating||!validTransform(hand))return;
-    const auto freePose=compose(hand,inverse(p.handInMagazine));const auto offset=subtract(position(freePose),position(p.seat));
+void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& hand,const rock::api::Transform* physical,bool captureEnabled) noexcept {
+    if(!carried()||!validTransform(hand))return;
+    const auto freePose=compose(hand,inverse(p.handInMagazine));const auto offset=subtract(position(physical?*physical:freePose),position(p.seat));
     if(phase_==MagazinePhase::Free) {
-        Point entrance{};for(int i=0;i<3;++i)entrance[i]=p.outward[i]*p.travel;
         const auto step=subtract(offset,previous_);const auto length=dot(step,step);
-        const float u=length>1e-10f?std::clamp(dot(subtract(entrance,previous_),step)/length,0.f,1.f):0;
-        Point difference{};for(int i=0;i<3;++i)difference[i]=previous_[i]+u*step[i]-entrance[i];
+        // Closest points between the swept free magazine and the FINITE
+        // insertion segment. Preserve the depth reached, including side entry.
+        const float along=dot(step,p.outward),start=dot(previous_,p.outward);
+        const float denominator=length-along*along;
+        float u=denominator>std::max(1e-8f,length*1e-6f)?std::clamp((along*start-dot(step,previous_))/denominator,0.f,1.f):0;
+        const float distance=std::clamp(start+u*along,0.f,p.travel);
+        if(length>1e-10f)u=std::clamp((along*distance-dot(step,previous_))/length,0.f,1.f);
+        Point difference{};for(int i=0;i<3;++i)difference[i]=previous_[i]+u*step[i]-p.outward[i]*distance;
         pose_=freePose;previous_=offset;
-        if(dot(difference,difference)>p.captureRadius*p.captureRadius)return;
-        phase_=MagazinePhase::Rail;railStartHand_=position(hand);railStartDistance_=p.travel;
+        if(!captureEnabled||dot(difference,difference)>p.captureRadius*p.captureRadius)return;
+        phase_=MagazinePhase::Rail;railStartHand_=position(hand);railStartDistance_=distance;
     }
     const float distance=std::max(0.f,railStartDistance_+dot(subtract(position(hand),railStartHand_),p.outward));
     pose_=p.seat;for(int i=0;i<3;++i)pose_.translate[i]+=p.outward[i]*distance;
     if(distance>p.travel+p.releaseMargin){phase_=MagazinePhase::Free;pose_=freePose;previous_=offset;}
     else if(distance<=p.travel*.005f){phase_=MagazinePhase::Seating;pose_=p.seat;}
+    else phase_=MagazinePhase::Rail;
 }
 }

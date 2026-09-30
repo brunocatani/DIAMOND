@@ -31,7 +31,7 @@ namespace diamond {
         const rock::api::hands::ApiV1* hands_{};
         const rock::api::input::v1_2::Api* input_{};
         const rock::api::animation::ApiV1* animation_{};
-        const rock::api::grab::ApiV1* grab_{};
+        const rock::api::grab::v1_3::Api* grab_{};
         const paper::physical_reload::ApiV1* physical_{};
         const paper::api::PaperProviderApiV1* paper_{};
         std::uint64_t callback_{},paperOwner_{};

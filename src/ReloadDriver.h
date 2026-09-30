@@ -3,14 +3,14 @@
 #include "SlideDriver.h"
 #include <ROCK/InputV1_2.h>
 #include <ROCK/Animation.h>
-#include <ROCK/Grab.h>
+#include <ROCK/GrabV1_3.h>
 
 namespace diamond {
     struct ReloadServices {
         SlideServices slide;
         const rock::api::input::v1_2::Api* input{};
         const rock::api::animation::ApiV1* animation{};
-        const rock::api::grab::ApiV1* grab{};
+        const rock::api::grab::v1_3::Api* grab{};
     };
     class ReloadDriver {
     public:
@@ -22,6 +22,7 @@ namespace diamond {
     private:
         bool clearHand() noexcept;
         bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);
+        bool updateMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool handValid);
         bool gate(const rock::api::core::SnapshotV1&,rock::api::Hand,std::uint32_t) noexcept;
         SlideUpdate fail(const char*,SlideDriver&,std::uint32_t status=0) noexcept;
         ReloadServices api_;
@@ -31,7 +32,10 @@ namespace diamond {
         SlideBinding binding_;
         std::uint32_t lastCount_{};
         std::array<std::uint32_t,2> lastRawInput_{};
-        bool inputLease_{},paperLease_{},leftGate_{},rightGate_{},handLease_{},reservation_{};
+        std::uint32_t magazineReference_{};
+        std::uint64_t magazineCommand_{};
+        bool releasingMagazine_{},targetLease_{};
+        bool inputLease_{},paperLease_{},rightGate_{},handLease_{};
         bool inputSeen_{},reloadArmed_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{};
     };
 }

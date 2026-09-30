@@ -1,0 +1,13 @@
+FormKey: 000802:DIAMOND.esp
+EditorID: DiamondGlock22Full
+ObjectBounds:
+  First: -2, -4, -9
+  Second: 2, 3, 4
+Name:
+  TargetLanguage: English
+  Value: Glock 22-round magazine (full)
+Model:
+  File: DIAMOND\Glock22Full.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.377

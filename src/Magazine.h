@@ -11,7 +11,7 @@ namespace diamond {
         struct Part {std::string name;rock::api::Transform weaponLocal;};
         std::vector<Part> parts;
         Point outward{};
-        float travel{},captureRadius{},releaseMargin{};
+        float travel{},captureRadius{},releaseMargin{},dropSeconds{};
     };
     std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path);
     void validateMagazineCoverage(const SlidePack&,std::span<const MagazineProfile>);
@@ -23,7 +23,8 @@ namespace diamond {
         void reset() noexcept {*this={};}
         bool eject() noexcept;
         void supply(const MagazineProfile&,const rock::api::Transform& handInWeapon) noexcept;
-        void move(const MagazineProfile&,const rock::api::Transform& handInWeapon) noexcept;
+        void move(const MagazineProfile&,const rock::api::Transform& handInWeapon,const rock::api::Transform* physicalMagazine=nullptr,bool captureEnabled=true) noexcept;
+        void dropped() noexcept {if(carried())phase_=MagazinePhase::Waiting;}
         void seat() noexcept {phase_=MagazinePhase::Seated;}
         MagazinePhase phase() const noexcept {return phase_;}
         bool carried() const noexcept {return phase_==MagazinePhase::Free||phase_==MagazinePhase::Rail||phase_==MagazinePhase::Seating;}
