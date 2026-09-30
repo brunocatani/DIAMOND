@@ -38,6 +38,8 @@ bool validTransform(const rock::api::Transform& t) noexcept {
 }
 void SlideMotion::begin(const Profile& profile,const Point& hand) {
     handStart_=hand;held_=true;overpulled_=false;
+    manual_=profile.mechanism==Mechanism::ManualBolt;
+    if(manual_){if(progress_==0)closing_=false;axis_=profile.inputAxis;travel_=profile.inputTravel;startProgress_=progress_;return;}
     const auto current=transform(sampleSlide(profile,profile.slideTrack,progress_));
     const auto contact=transformPoint(inverse(current),hand);
     // Just as in Reload Maker, project the physical grab point onto the source
@@ -48,6 +50,14 @@ void SlideMotion::begin(const Profile& profile,const Point& hand) {
 }
 void SlideMotion::pull(const Point& hand) noexcept {
     if(!held_)return;
+    if(manual_) {
+        float movement=0;for(int i=0;i<3;++i){if(!std::isfinite(hand[i]))return;movement+=(hand[i]-handStart_[i])*axis_[i];}
+        progress_=std::clamp(startProgress_+movement/travel_,0.f,1.f);peak_=std::max(peak_,progress_);
+        if(progress_>=.999f){progress_=1;closing_=true;}
+        // Keep the completed closing path until the next grab starts opening.
+        if(progress_<=.001f){progress_=0;startProgress_=0;handStart_=hand;}
+        return;
+    }
     Point desired{};for(int i=0;i<3;++i){if(!std::isfinite(hand[i]))return;desired[i]=curveStart_[i]+hand[i]-handStart_[i];}
     if(keyCount_>1) {
         const auto& end=curve_[keyCount_-1].point;const auto& start=curve_[0].point;
@@ -71,6 +81,6 @@ void SlideMotion::pull(const Point& hand) noexcept {
 }
 void SlideMotion::tick(float seconds) noexcept {
     // Reload Maker WeaponSimulation::tick returns at four strokes/second.
-    if(!held_&&std::isfinite(seconds)&&seconds>0)progress_=std::max(0.f,progress_-seconds*4.f);
+    if(!manual_&&!held_&&std::isfinite(seconds)&&seconds>0)progress_=std::max(0.f,progress_-seconds*4.f);
 }
 }

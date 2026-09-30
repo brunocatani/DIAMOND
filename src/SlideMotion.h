@@ -18,13 +18,14 @@ namespace diamond {
         void pull(const Point& handInAuthoringSpace) noexcept;
         void release() noexcept { held_=false; }
         void tick(float seconds) noexcept;
-        void reset() noexcept {progress_=peak_=0;held_=false;}
+        void reset() noexcept {progress_=peak_=0;held_=manual_=closing_=overpulled_=false;keyCount_=0;}
         void holdOpen() noexcept {progress_=1;peak_=1;}
         bool overpulled() const noexcept {return overpulled_;}
         float progress() const noexcept {return progress_;}
         float peak() const noexcept {return peak_;}
         bool held() const noexcept {return held_;}
         bool active() const noexcept {return held_||progress_>0;}
+        bool closingPath() const noexcept {return closing_;}
     private:
         struct Key {Point point;float progress;};
         std::array<Key,8192> curve_{};
@@ -32,5 +33,8 @@ namespace diamond {
         Point handStart_{},curveStart_{};
         float progress_{},peak_{};
         bool held_{},overpulled_{};
+        bool manual_{},closing_{};
+        Point axis_{};
+        float travel_{},startProgress_{};
     };
 }

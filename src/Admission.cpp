@@ -48,7 +48,9 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
         // The observed native Glock assembly retains these attachment frames
         // between HKX bones. Skip only this contract, never arbitrary ancestors
         // or another animated bone. The instance wrapper must name this weapon.
+        if(expected=="WeaponMagazine")return value=="Mag"||value=="P-Mag";
         if(expected!="Weapon")return false;
+        if(value=="WEAPON")return true; // Native receiver-model wrapper, beneath the animated Weapon frame.
         if(value=="P-Receiver")return true;
         if(value=="P-Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
         if(!value.starts_with("Weapon  (")||value.size()!=18||value.back()!=')')return false;

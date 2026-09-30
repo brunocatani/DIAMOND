@@ -1,0 +1,13 @@
+FormKey: 000820:DIAMOND.esp
+EditorID: DiamondM1A0026BAFull
+ObjectBounds:
+  First: -1, 0, -8
+  Second: 2, 12, 6
+Name:
+  TargetLanguage: English
+  Value: M14/M1A 20-round magazine (full)
+Model:
+  File: DIAMOND\M1A0026BAFull.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.64

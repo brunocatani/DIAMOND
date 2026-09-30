@@ -1,0 +1,124 @@
+#include "Profile.h"
+#include "SlideMotion.h"
+#include <nlohmann/json.hpp>
+#include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <stdexcept>
+
+namespace diamond {
+namespace {
+using Json=nlohmann::json;
+void require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+FormKey key(const Json& j) {
+    const auto s=j.get<std::string>();const auto split=s.find(':');
+    require(split!=std::string::npos&&split>0&&split<255,"Invalid weapon record");
+    FormKey k{s.substr(0,split)};
+    require(k.plugin.find_first_of("/\\") == std::string::npos,"Invalid plugin filename");
+    std::transform(k.plugin.begin(),k.plugin.end(),k.plugin.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+    const auto r=std::from_chars(s.data()+split+1,s.data()+s.size(),k.localId,16);
+    require(r.ec==std::errc{}&&r.ptr==s.data()+s.size()&&k.localId&&k.localId<=0xffffff,"Invalid local form");return k;
+}
+Pose pose(const Json& j) {
+    const auto v=j.get<std::array<float,10>>();
+    for(const auto n:v)require(std::isfinite(n),"Nonfinite mechanism sample");
+    require(v[7]>0&&std::abs(v[7]-v[8])<.0001f&&std::abs(v[7]-v[9])<.0001f,"Invalid sample scale");
+    Pose p{{v[0],v[1],v[2]},{v[3],v[4],v[5],v[6]},v[7]};
+    float norm=0;for(auto q:p.quaternion)norm+=q*q;require(std::abs(norm-1)<.001f,"Invalid sample rotation");
+    require(validTransform(transform(p)),"Invalid mechanism transform");return p;
+}
+std::vector<Pose> poses(const Json& j) {
+    require(j.is_array()&&j.size()>=2&&j.size()<=8192,"Invalid mechanism curve size");
+    std::vector<Pose> out;out.reserve(j.size());for(const auto& v:j)out.push_back(pose(v));return out;
+}
+std::vector<float> progress(const Json& j) {
+    auto p=j.get<std::vector<float>>();require(p.size()>=2&&p.size()<=8192&&p.front()==0&&p.back()==1,"Invalid mechanism progress endpoints");
+    for(std::size_t i=1;i<p.size();++i)require(std::isfinite(p[i])&&p[i]>=p[i-1]&&p[i]<=1,"Nonmonotonic mechanism progress");return p;
+}
+Pose sample(const std::vector<Pose>& p,float frame) {
+    frame=std::clamp(frame,0.f,float(p.size()-1));const auto a=static_cast<std::size_t>(frame);
+    return interpolate(p[a],p[std::min(a+1,p.size()-1)],frame-float(a));
+}
+Pose sample(const std::vector<Pose>& p,const std::vector<float>& keys,float u) {
+    const auto next=std::upper_bound(keys.begin(),keys.end(),u);
+    const auto b=std::min(static_cast<std::size_t>(next-keys.begin()),p.size()-1),a=b?b-1:0;
+    const float span=keys[b]-keys[a];return interpolate(p[a],p[b],span>0?std::clamp((u-keys[a])/span,0.f,1.f):0.f);
+}
+}
+SlidePack parseWeaponPack(std::string_view bytes) {
+    const auto j=Json::parse(bytes);require(j.at("version")==1,"Unsupported weapon pack version");
+    SlidePack pack;pack.weapon=key(j.at("weapon"));pack.standardReceiver=key(j.at("standardReceiver"));
+    for(const auto& s:j.at("slots")) {
+        ConfigurationSlot slot;slot.name=s.at("name");
+        require(slot.name=="Receiver"||slot.name=="Magazine","Unexpected mechanism selector");
+        for(const auto& r:s.at("records"))slot.records.push_back(key(r));
+        require(!slot.records.empty()&&slot.records.size()<=64,"Invalid mechanism selector count");pack.slots.push_back(std::move(slot));
+    }
+    require(pack.slots.size()==2,"Missing mechanism selectors");
+    const auto& entries=j.at("profiles");require(entries.is_array()&&!entries.empty()&&entries.size()<=64,"Invalid weapon variants");
+    for(const auto& v:entries) {
+        SlideVariant variant;variant.receiver=pack.standardReceiver;variant.magazine=key(v.at("magazine"));auto& p=variant.profile;
+        require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& x){return x.magazine==variant.magazine;}),"Duplicate weapon magazine variant");
+        p.weapon=pack.weapon;p.mods={variant.receiver,variant.magazine};p.recipeId=v.at("recipeId");p.animation=v.at("animation");p.animationHash=v.at("animationSha256");
+        require(p.animationHash.size()==64&&p.animationHash.find_first_not_of("0123456789abcdefABCDEF")==std::string::npos,"Invalid animation digest");
+        const std::string type=j.at("mechanism");
+        if(type=="ar15")p.mechanism=Mechanism::ChargingHandle;
+        else if(type=="m1a")p.mechanism=Mechanism::OperatingHandle;
+        else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
+        p.springReturn=p.mechanism!=Mechanism::ManualBolt;p.framePath="Weapon";
+        for(const auto& t:v.at("tracks")) {
+            Track track;track.name=t.at("name");track.path=track.runtimePath="Weapon/"+track.name;track.record=variant.receiver;track.model=t.at("model");
+            require(!track.name.empty()&&track.name.size()<64&&track.name.find('/')==std::string::npos,"Invalid operating part name");
+            track.poses=poses(t.at("poses"));
+            track.payload=t.value("payload",false);
+            if(track.payload){track.runtimePath="Weapon/WeaponMagazine/"+track.name;track.loadedRest=pose(t.at("loadedRest"));track.emptyRest=pose(t.at("emptyRest"));}
+            if(!p.springReturn){track.opening=poses(t.at("opening"));track.closing=poses(t.at("closing"));track.firedRest=pose(t.at("firedRest"));}
+            p.slideTracks.push_back(static_cast<unsigned>(p.tracks.size()));p.tracks.push_back(std::move(track));
+        }
+        require(!p.tracks.empty()&&p.tracks.size()<=16,"Invalid operating group size");
+        p.frames=static_cast<unsigned>(p.tracks.front().poses.size());p.openFrame=0;p.closedFrame=p.frames-1;p.duration=v.at("duration");
+        for(const auto& t:p.tracks)require(t.poses.size()==p.frames,"Mechanism track length mismatch");
+        p.slideTrack=v.at("slideTrack");p.boltTrack=v.at("boltTrack");
+        require(p.slideTrack<p.tracks.size()&&p.boltTrack<p.tracks.size()&&p.tracks[p.boltTrack].name=="WeaponBolt","Invalid operating tracks");
+        if(p.springReturn) {
+            p.fireCycle=poses(v.at("fireCycle"));p.fireDuration=v.at("fireDuration");p.fireOpen=v.at("fireOpen");
+            require(std::isfinite(p.fireDuration)&&p.fireDuration>0&&p.fireDuration<=2&&p.fireOpen>0&&p.fireOpen<p.fireCycle.size(),"Invalid native firing cycle");
+            p.ejectProgress=.95f;
+        }else {
+            p.inputAxis=v.at("inputAxis").get<std::array<float,3>>();p.inputTravel=v.at("inputTravel");p.ejectProgress=v.at("ejectProgress");
+            float norm=0;for(auto x:p.inputAxis){require(std::isfinite(x),"Invalid bolt input axis");norm+=x*x;}
+            require(std::abs(norm-1)<.001f&&std::isfinite(p.inputTravel)&&p.inputTravel>.01f&&p.inputTravel<100&&p.ejectProgress>0&&p.ejectProgress<=1,"Invalid manual bolt input");
+            p.openingProgress=progress(v.at("openingProgress"));p.closingProgress=progress(v.at("closingProgress"));
+            for(const auto& t:p.tracks)require(t.opening.size()==p.openingProgress.size()&&t.closing.size()==p.closingProgress.size(),"Incomplete manual bolt curve");
+        }
+        for(const auto& h:v.at("hands")) {
+            SavedHand hand;const std::string side=h.at("hand");require(side=="left"||side=="right","Invalid operating hand");
+            hand.hand=side=="left"?rock::api::Hand::Left:rock::api::Hand::Right;hand.placement=transform(pose(h.at("placement")));
+            const auto& fingers=h.at("fingers");require(fingers.size()==15,"Incomplete operating fingers");
+            for(std::size_t i=0;i<15;++i)hand.fingers[i]=transform(pose(fingers[i]));
+            require(std::none_of(p.operatingHands.begin(),p.operatingHands.end(),[&](const auto& x){return x.hand==hand.hand;}),"Duplicate operating hand");p.operatingHands.push_back(hand);
+        }
+        require(!p.operatingHands.empty()&&p.operatingHands.size()<=2,"Missing authored operating hand");
+        pack.variants.push_back(std::move(variant));
+    }
+    return pack;
+}
+Pose sampleMechanism(const Profile& p,std::uint32_t track,float pull,bool closing,bool fired,float fireSeconds) {
+    if(p.mechanism==Mechanism::Pistol)return sampleSlide(p,track,pull);
+    const auto& t=p.tracks.at(track);pull=std::clamp(pull,0.f,1.f);
+    if(p.mechanism==Mechanism::ManualBolt) {
+        if(pull==0&&fired)return t.firedRest;
+        return closing?sample(t.closing,p.closingProgress,pull):sample(t.opening,p.openingProgress,pull);
+    }
+    if(fireSeconds>=0) {
+        const auto bolt=sample(p.fireCycle,fireSeconds/p.fireDuration*float(p.fireCycle.size()-1));
+        if(track==p.boltTrack)return bolt;
+        if(p.mechanism==Mechanism::ChargingHandle)return sampleSlide(p,track,0);
+        float distance=0,travel=0;
+        for(int i=0;i<3;++i){distance+=std::pow(bolt.position[i]-p.fireCycle.front().position[i],2);travel+=std::pow(p.fireCycle[p.fireOpen].position[i]-p.fireCycle.front().position[i],2);}
+        return sampleSlide(p,track,travel>1e-8f?std::clamp(std::sqrt(distance/travel),0.f,1.f):0.f);
+    }
+    if(p.mechanism==Mechanism::ChargingHandle&&track==p.boltTrack)return sample(p.fireCycle,float(p.fireCycle.size()-1)+pull*(float(p.fireOpen)-float(p.fireCycle.size()-1)));
+    return sampleSlide(p,track,pull);
+}
+}

@@ -1,0 +1,951 @@
+{
+  "format": "diamond-physical-magazine-assets",
+  "version": 1,
+  "weapons": [
+    "RU556.esp:000f99",
+    "M1A.esp:000f9a",
+    "L118A2.esp:00206c"
+  ],
+  "existingGlockForms": "000800..00080D preserved",
+  "newForms": "00080E..000829",
+  "timberwolfLoosePresentation": "Source standard .338 FMJ material selection (L118A2.esp:001EF3); firing uses the equipped native ammunition.",
+  "assets": [
+    {
+      "name": "RU556004CB9Full",
+      "form": 2062,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_X15.nif",
+      "record": "RU556.esp:004cb9",
+      "family": "RU556",
+      "capacity": 50,
+      "full": true,
+      "mass": 0.82,
+      "minimum": [
+        -3.440503083162942,
+        -2.9354813009213694,
+        -9.041562079992195
+      ],
+      "maximum": [
+        3.545825122770049,
+        4.404362939682741,
+        3.268984394931835
+      ],
+      "triangles": 2255,
+      "hidden": [],
+      "sourceRecipe": "d644f8579d8143ea2e89f4f62a732b42d4dc1910783ff75e4a83587a51a94d09",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Bullet.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_X15.BGSM"
+      ],
+      "sha256": "317255029bc6fed4eb7cb7a25c28fa8003c9475e68bf340f4732ffa1658d169a",
+      "bytes": 116631,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU556004CB9Empty",
+      "form": 2063,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_X15.nif",
+      "record": "RU556.esp:004cb9",
+      "family": "RU556",
+      "capacity": 50,
+      "full": false,
+      "mass": 0.22,
+      "minimum": [
+        -3.440503083162942,
+        -2.9354813009213694,
+        -9.041562079992195
+      ],
+      "maximum": [
+        3.545825122770049,
+        4.404362939682741,
+        3.268984394931835
+      ],
+      "triangles": 1701,
+      "hidden": [
+        "MagBullet:0"
+      ],
+      "sourceRecipe": "d644f8579d8143ea2e89f4f62a732b42d4dc1910783ff75e4a83587a51a94d09",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_X15.BGSM"
+      ],
+      "sha256": "407fea8ef019c13df1b9a0257d39b98e997303a13679f9d2bc9e509d8ccd9fb5",
+      "bytes": 81975,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU5560089EEFull",
+      "form": 2064,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_Stanag60.nif",
+      "record": "RU556.esp:0089ee",
+      "family": "RU556",
+      "capacity": 60,
+      "full": true,
+      "mass": 0.96,
+      "minimum": [
+        -1.3721436881382842,
+        -2.7597002678551594,
+        -13.23687489538055
+      ],
+      "maximum": [
+        1.5135985014476177,
+        5.599675424664248,
+        3.6713280018389693
+      ],
+      "triangles": 4980,
+      "hidden": [],
+      "sourceRecipe": "45ae1e64c6470e48ae39b410e88be18afc33b7c25a2977d2ffcd835eeecf90bb",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Bullet.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_Stanag60.BGSM"
+      ],
+      "sha256": "48a2a40574abac9be561bc106da083bc3bda6851cecd3977f1b1f02064919c9d",
+      "bytes": 216674,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU5560089EEEmpty",
+      "form": 2065,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_Stanag60.nif",
+      "record": "RU556.esp:0089ee",
+      "family": "RU556",
+      "capacity": 60,
+      "full": false,
+      "mass": 0.24,
+      "minimum": [
+        -1.3721436881382842,
+        -2.7597002678551594,
+        -13.23687489538055
+      ],
+      "maximum": [
+        1.5135985014476177,
+        5.599675424664248,
+        3.6713280018389693
+      ],
+      "triangles": 3872,
+      "hidden": [
+        "MagBullet:0",
+        "MagBullet:1"
+      ],
+      "sourceRecipe": "45ae1e64c6470e48ae39b410e88be18afc33b7c25a2977d2ffcd835eeecf90bb",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_Stanag60.BGSM"
+      ],
+      "sha256": "71c5bf75b511a4ca85182c714075898ec0d41b0b28e2e3fa97d66a90cdc26321",
+      "bytes": 148213,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU556001ED3Full",
+      "form": 2066,
+      "model": "Weapons\\RU556\\RU556\\RU556_Mag.nif",
+      "record": "RU556.esp:001ed3",
+      "family": "RU556",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -0.9800539183335042,
+        -3.1659499866755927,
+        -8.510312608142538
+      ],
+      "maximum": [
+        1.0868405869470181,
+        2.4277999123667584,
+        3.899843762005408
+      ],
+      "triangles": 1600,
+      "hidden": [],
+      "sourceRecipe": "4bf160303c4cab0a91231dbd754cf96914e16698f01ccf151401ac865b655882",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Bullet.BGSM",
+        "Materials\\Weapons\\RU556\\RU556\\RU556.BGSM"
+      ],
+      "sha256": "82568816caaf24177b975a9a9a95e83fa5531e4d789cec3b6e59d673ace84ca4",
+      "bytes": 81122,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU556001ED3Empty",
+      "form": 2067,
+      "model": "Weapons\\RU556\\RU556\\RU556_Mag.nif",
+      "record": "RU556.esp:001ed3",
+      "family": "RU556",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -0.9800539183335042,
+        -3.1659499866755927,
+        -8.510312608142538
+      ],
+      "maximum": [
+        1.0868405869470181,
+        2.4277999123667584,
+        3.899843762005408
+      ],
+      "triangles": 492,
+      "hidden": [
+        "MagBullet:0",
+        "MagBullet:1"
+      ],
+      "sourceRecipe": "4bf160303c4cab0a91231dbd754cf96914e16698f01ccf151401ac865b655882",
+      "materials": [
+        "Materials\\Weapons\\RU556\\RU556\\RU556.BGSM"
+      ],
+      "sha256": "8ecf252f3b1553c2eacc881778a88df37bddca594ebf2be19c90e8b69281a831",
+      "bytes": 24581,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU5560089EBFull",
+      "form": 2068,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_P-MagWindowed30.nif",
+      "record": "RU556.esp:0089eb",
+      "family": "RU556",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -0.9654054771831759,
+        -2.908137735315091,
+        -10.830625477764341
+      ],
+      "maximum": [
+        1.0634031332540388,
+        3.7012377644669874,
+        3.946718669391367
+      ],
+      "triangles": 2790,
+      "hidden": [],
+      "sourceRecipe": "1b69872be49a44960c83f79e05f519016d8aac7b572d7e44246f5a4b08ac0d79",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Bullet.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-MagWindowed30.BGSM"
+      ],
+      "sha256": "1ab20162316f1b3f990a9c496609b07cb2daf38e9a437a665137fae9a87bd4c6",
+      "bytes": 122802,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU5560089EBEmpty",
+      "form": 2069,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_P-MagWindowed30.nif",
+      "record": "RU556.esp:0089eb",
+      "family": "RU556",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -0.9654054771831759,
+        -2.908137735315091,
+        -10.830625477764341
+      ],
+      "maximum": [
+        1.0634031332540388,
+        3.7012377644669874,
+        3.946718669391367
+      ],
+      "triangles": 1682,
+      "hidden": [
+        "MagBullet:0",
+        "MagBullet:1"
+      ],
+      "sourceRecipe": "1b69872be49a44960c83f79e05f519016d8aac7b572d7e44246f5a4b08ac0d79",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-MagWindowed30.BGSM"
+      ],
+      "sha256": "9be74bc4853390262c062ed6a9e2a903946d6135154f9d3fec299b81827b1c97",
+      "bytes": 66485,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU55600267EFull",
+      "form": 2070,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_Stanag30.nif",
+      "record": "RU556.esp:00267e",
+      "family": "RU556",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -0.8775148302812067,
+        -2.67766852808541,
+        -10.377499808607034
+      ],
+      "maximum": [
+        0.8622312646160393,
+        3.4043628295471247,
+        3.716249983637143
+      ],
+      "triangles": 1220,
+      "hidden": [],
+      "sourceRecipe": "6b9764c25910aaf199d303bdfd664f3380371b4edb9207ae5580904b019baa69",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_Stanag30.BGSM"
+      ],
+      "sha256": "4dc7052bd463111fd738696754fedc252228c5f8090b3e196440653df7daccc1",
+      "bytes": 44650,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU55600267EEmpty",
+      "form": 2071,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_Stanag30.nif",
+      "record": "RU556.esp:00267e",
+      "family": "RU556",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -0.8775148302812067,
+        -2.67766852808541,
+        -10.377499808607034
+      ],
+      "maximum": [
+        0.8622312646160393,
+        3.4043628295471247,
+        3.716249983637143
+      ],
+      "triangles": 1220,
+      "hidden": [],
+      "sourceRecipe": "6b9764c25910aaf199d303bdfd664f3380371b4edb9207ae5580904b019baa69",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_Stanag30.BGSM"
+      ],
+      "sha256": "67d0e0336a90569ef86a5e6a6e70a5d14b74ad315c85f61108f9f534a62f5d39",
+      "bytes": 44650,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU5560089E8Full",
+      "form": 2072,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_P-Mag40.nif",
+      "record": "RU556.esp:0089e8",
+      "family": "RU556",
+      "capacity": 40,
+      "full": true,
+      "mass": 0.6799999999999999,
+      "minimum": [
+        -0.8682375211571771,
+        -2.8495437099760497,
+        -14.588437071648586
+      ],
+      "maximum": [
+        0.9667234086249862,
+        4.998112809522467,
+        3.5000001247369292
+      ],
+      "triangles": 3550,
+      "hidden": [],
+      "sourceRecipe": "20da87405458357eb1208e53e4dc29243bc191323bcf391ea72704978f8fbaf5",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Bullet.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag40.BGSM"
+      ],
+      "sha256": "4bc5cea9e4c688a1ad941cf1533d15ae0ff72919b22423aac846b2a8d6f143d4",
+      "bytes": 164106,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU5560089E8Empty",
+      "form": 2073,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_P-Mag40.nif",
+      "record": "RU556.esp:0089e8",
+      "family": "RU556",
+      "capacity": 40,
+      "full": false,
+      "mass": 0.2,
+      "minimum": [
+        -0.8682375211571771,
+        -2.8495437099760497,
+        -14.588437071648586
+      ],
+      "maximum": [
+        0.9667234086249862,
+        4.998112809522467,
+        3.49554696877276
+      ],
+      "triangles": 2442,
+      "hidden": [
+        "MagBullet:0",
+        "MagBullet:1"
+      ],
+      "sourceRecipe": "20da87405458357eb1208e53e4dc29243bc191323bcf391ea72704978f8fbaf5",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag40.BGSM"
+      ],
+      "sha256": "f01112fd306e5280022721f35c288813eea89df97f40a05793b26462ba868d9d",
+      "bytes": 107917,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU556002684Full",
+      "form": 2074,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_P-Mag30.nif",
+      "record": "RU556.esp:002684",
+      "family": "RU556",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -0.9654054771831759,
+        -2.908137735315091,
+        -10.830625477764341
+      ],
+      "maximum": [
+        1.0634031332540388,
+        3.7012377644669874,
+        3.946718669391367
+      ],
+      "triangles": 2606,
+      "hidden": [],
+      "sourceRecipe": "6b1efd37c1157fb23cf7ccb6c6e0645a00bd6be476b359be3434a34ce385d35c",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Bullet.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag30.BGSM"
+      ],
+      "sha256": "3229da44ec2211786b3c8d1313f0a93c2675807cc642c485ffa2a553f7b06811",
+      "bytes": 117770,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU556002684Empty",
+      "form": 2075,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_P-Mag30.nif",
+      "record": "RU556.esp:002684",
+      "family": "RU556",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -0.9654054771831759,
+        -2.908137735315091,
+        -10.830625477764341
+      ],
+      "maximum": [
+        1.0634031332540388,
+        3.7012377644669874,
+        3.946718669391367
+      ],
+      "triangles": 1498,
+      "hidden": [
+        "MagBullet:0",
+        "MagBullet:1"
+      ],
+      "sourceRecipe": "6b1efd37c1157fb23cf7ccb6c6e0645a00bd6be476b359be3434a34ce385d35c",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag30.BGSM"
+      ],
+      "sha256": "6f71cb21cd749566bc9fb9d0e48240de490f7ae918834f4ccdfe2dab86d07026",
+      "bytes": 61453,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU5560089E3Full",
+      "form": 2076,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_P-Mag20.nif",
+      "record": "RU556.esp:0089e3",
+      "family": "RU556",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -0.8433351777200624,
+        -2.9276685556193143,
+        -7.147031313921419
+      ],
+      "maximum": [
+        0.9364500635304371,
+        2.959049905691873,
+        3.5703124858158675
+      ],
+      "triangles": 2958,
+      "hidden": [],
+      "sourceRecipe": "488c47bcfb2dc35028cb79e0d7b4d1fa04ffdb120bab344a839f326949ddf377",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Bullet.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag20.BGSM"
+      ],
+      "sha256": "1ab65c110e2092c0147f0252e90444f5ec18912a36f241340f6a9e320f2f2e40",
+      "bytes": 141042,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "RU5560089E3Empty",
+      "form": 2077,
+      "model": "Weapons\\RU556\\Attachments\\RU556_Mag_P-Mag20.nif",
+      "record": "RU556.esp:0089e3",
+      "family": "RU556",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -0.8433351777200624,
+        -2.9276685556193143,
+        -7.147031313921419
+      ],
+      "maximum": [
+        0.9364500635304371,
+        2.959049905691873,
+        3.5443750624842325
+      ],
+      "triangles": 1850,
+      "hidden": [
+        "MagBullet:0",
+        "MagBullet:1"
+      ],
+      "sourceRecipe": "488c47bcfb2dc35028cb79e0d7b4d1fa04ffdb120bab344a839f326949ddf377",
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag20.BGSM"
+      ],
+      "sha256": "4b0d7334962f3f76d61615eea617ec1aea8b7847d332666503ce02886fd03e6b",
+      "bytes": 85109,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "M1A0026B9Full",
+      "form": 2078,
+      "model": "Weapons\\M1A_404\\M1A\\M1A_Mag_Extended.nif",
+      "record": "M1A.esp:0026b9",
+      "family": "M1A",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.64,
+      "minimum": [
+        -0.9071801845672044,
+        0.1695667988619286,
+        -7.152557946124149
+      ],
+      "maximum": [
+        1.0137593496480324,
+        7.032883847527661,
+        4.616985500282821
+      ],
+      "triangles": 2193,
+      "hidden": [],
+      "sourceRecipe": "7919816103b66188c6931ebab3d6ab7140b486dafb5fb20fa6646ba7a971d075",
+      "materials": [
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A.BGSM",
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A_Bullet.BGSM"
+      ],
+      "sha256": "10cf08b82ea2ca5ae13a8c6e24e01c364ae3f5eba324802660b07cc4296c2267",
+      "bytes": 105413,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "M1A0026B9Empty",
+      "form": 2079,
+      "model": "Weapons\\M1A_404\\M1A\\M1A_Mag_Extended.nif",
+      "record": "M1A.esp:0026b9",
+      "family": "M1A",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -0.9071801845672044,
+        0.1695667988619286,
+        -7.152557946124149
+      ],
+      "maximum": [
+        1.0137593496480324,
+        7.032883847527661,
+        4.616985500282821
+      ],
+      "triangles": 1085,
+      "hidden": [
+        "Bullet:0",
+        "Bullet:1"
+      ],
+      "sourceRecipe": "7919816103b66188c6931ebab3d6ab7140b486dafb5fb20fa6646ba7a971d075",
+      "materials": [
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A.BGSM"
+      ],
+      "sha256": "7344a4d2bcf2103c83ddc8c54b2b7cc1ac9409c83a4773631416da48c35a04a1",
+      "bytes": 54768,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "M1A0026BAFull",
+      "form": 2080,
+      "model": "Weapons\\M1A_404\\M1A\\M1A_Mag_Extended.nif",
+      "record": "M1A.esp:0026ba",
+      "family": "M1A",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.64,
+      "minimum": [
+        -0.9071801845672044,
+        0.1695667988619286,
+        -7.152557946124149
+      ],
+      "maximum": [
+        1.0137593496480324,
+        11.404137385392726,
+        5.3867531528387795
+      ],
+      "triangles": 2193,
+      "hidden": [],
+      "sourceRecipe": "47e461c03fa7391a4308cf60004060ae196a5ebe5a670ce99689d46f6cd86a32",
+      "materials": [
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A.BGSM",
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A_Bullet.BGSM"
+      ],
+      "sha256": "6f9cfb32372d70d964efef67827f1c21200517287098d51ac5315a9b48831fea",
+      "bytes": 105941,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "M1A0026BAEmpty",
+      "form": 2081,
+      "model": "Weapons\\M1A_404\\M1A\\M1A_Mag_Extended.nif",
+      "record": "M1A.esp:0026ba",
+      "family": "M1A",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -0.9071801845672044,
+        0.1695667988619286,
+        -7.152557946124149
+      ],
+      "maximum": [
+        1.0137593496480324,
+        7.032883847527661,
+        4.616985500282821
+      ],
+      "triangles": 1085,
+      "hidden": [
+        "Bullet:0",
+        "Bullet:1"
+      ],
+      "sourceRecipe": "47e461c03fa7391a4308cf60004060ae196a5ebe5a670ce99689d46f6cd86a32",
+      "materials": [
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A.BGSM"
+      ],
+      "sha256": "6d34baaec5956f90be1df5306767706dd3167701e13f5f1df1ed622ca25f9491",
+      "bytes": 54768,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "M1A00106FFull",
+      "form": 2082,
+      "model": "Weapons\\M1A_404\\M1A\\M1A_Mag.nif",
+      "record": "M1A.esp:00106f",
+      "family": "M1A",
+      "capacity": 10,
+      "full": true,
+      "mass": 0.38,
+      "minimum": [
+        -0.9071813036851001,
+        0.16679958896414204,
+        -2.640726458083785
+      ],
+      "maximum": [
+        1.0137416675640032,
+        6.63557017536524,
+        4.619052423991445
+      ],
+      "triangles": 2193,
+      "hidden": [],
+      "sourceRecipe": "40e912be3b5b39103ff88e5f1b8bcd6d56644a3388b8dedc1bf6b1a2f8ae82dd",
+      "materials": [
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A.BGSM",
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A_Bullet.BGSM"
+      ],
+      "sha256": "846c7bc0518764308cd82fc2184d9011eb17b8ea7b7caab332f3e496c96f2039",
+      "bytes": 105269,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "M1A00106FEmpty",
+      "form": 2083,
+      "model": "Weapons\\M1A_404\\M1A\\M1A_Mag.nif",
+      "record": "M1A.esp:00106f",
+      "family": "M1A",
+      "capacity": 10,
+      "full": false,
+      "mass": 0.13999999999999999,
+      "minimum": [
+        -0.9071813036851001,
+        0.16679958896414204,
+        -2.640726458083785
+      ],
+      "maximum": [
+        1.0137416675640032,
+        6.63557017536524,
+        4.619052423991445
+      ],
+      "triangles": 1085,
+      "hidden": [
+        "Bullet:0",
+        "Bullet:1"
+      ],
+      "sourceRecipe": "40e912be3b5b39103ff88e5f1b8bcd6d56644a3388b8dedc1bf6b1a2f8ae82dd",
+      "materials": [
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A.BGSM"
+      ],
+      "sha256": "a7ddd69e7a340a35ff27e995e1f4b7966e6a0f46e3e534f80afe983c9386af37",
+      "bytes": 54624,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "M1A001070Full",
+      "form": 2084,
+      "model": "Weapons\\M1A_404\\M1A\\M1A_Mag.nif",
+      "record": "M1A.esp:001070",
+      "family": "M1A",
+      "capacity": 10,
+      "full": true,
+      "mass": 0.38,
+      "minimum": [
+        -0.9071813036851001,
+        0.16679958896414204,
+        -2.640726458083785
+      ],
+      "maximum": [
+        1.0137416675640032,
+        11.404137385392726,
+        5.3867531528387795
+      ],
+      "triangles": 2193,
+      "hidden": [],
+      "sourceRecipe": "1f70b92ec0424aeb01228c8285365a5064c48b25014a78448f937b126e07f6c8",
+      "materials": [
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A.BGSM",
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A_Bullet.BGSM"
+      ],
+      "sha256": "0e0650ec73860981299d14bab1369facf6a46364ee7988e70965c6c2a68e0110",
+      "bytes": 105797,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "M1A001070Empty",
+      "form": 2085,
+      "model": "Weapons\\M1A_404\\M1A\\M1A_Mag.nif",
+      "record": "M1A.esp:001070",
+      "family": "M1A",
+      "capacity": 10,
+      "full": false,
+      "mass": 0.13999999999999999,
+      "minimum": [
+        -0.9071813036851001,
+        0.16679958896414204,
+        -2.640726458083785
+      ],
+      "maximum": [
+        1.0137416675640032,
+        6.63557017536524,
+        4.619052423991445
+      ],
+      "triangles": 1085,
+      "hidden": [
+        "Bullet:0",
+        "Bullet:1"
+      ],
+      "sourceRecipe": "1f70b92ec0424aeb01228c8285365a5064c48b25014a78448f937b126e07f6c8",
+      "materials": [
+        "Materials\\Weapons\\M1A_404\\M1A\\M1A.BGSM"
+      ],
+      "sha256": "ad04645d88f09aef55a0966f12b7b6b5e6ee7d1324f386bb0d641e03ee045d4b",
+      "bytes": 54624,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "Timberwolf002071Full",
+      "form": 2086,
+      "model": "Weapons\\Timberwolf\\MagStandard.nif",
+      "record": "L118A2.esp:002071",
+      "family": "Timberwolf",
+      "capacity": 5,
+      "full": true,
+      "mass": 0.355,
+      "minimum": [
+        -0.8224608940467538,
+        -3.8789652046777654,
+        -5.9864890361604
+      ],
+      "maximum": [
+        1.441210875823794,
+        3.4921284527081933,
+        2.0693271334823438
+      ],
+      "triangles": 7768,
+      "hidden": [
+        "ammo_338_LM_v013:0",
+        "ammo_338_LM_v014:0",
+        "ammo_338_LM_v015:0",
+        "ammo_338_LM_v021:0",
+        "ammo_338_LM_v022:0",
+        "ammo_338_LM_v023:0",
+        "ammo_338_LM_v029:0",
+        "ammo_338_LM_v030:0",
+        "ammo_338_LM_v031:0",
+        "ammo_338_LM_v037:0",
+        "ammo_338_LM_v038:0",
+        "ammo_338_LM_v039:0",
+        ":76",
+        ":78",
+        ":80"
+      ],
+      "sourceRecipe": "0393e07e8568d17072639597f92a9849ddb8e85d022c7456458e4d8f58b85532",
+      "materials": [
+        "Materials\\Weapons\\L118\\338Brass.BGSM",
+        "Materials\\Weapons\\L118\\338CopperProjectile.BGSM",
+        "Materials\\Weapons\\Timberwolf\\Mag.bgsm"
+      ],
+      "sha256": "e79fa77d2a3e7dfd52e47e70e400550e384de96f97b2e2a56872dbe1a4ee2545",
+      "bytes": 462634,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "Timberwolf002071Empty",
+      "form": 2087,
+      "model": "Weapons\\Timberwolf\\MagStandard.nif",
+      "record": "L118A2.esp:002071",
+      "family": "Timberwolf",
+      "capacity": 5,
+      "full": false,
+      "mass": 0.13,
+      "minimum": [
+        -0.8224608940467538,
+        -3.8789652046777654,
+        -5.9864890361604
+      ],
+      "maximum": [
+        1.441210875823794,
+        3.4921284527081933,
+        1.7908548615214497
+      ],
+      "triangles": 508,
+      "hidden": [
+        "GoL96.nif",
+        "Booolet:71"
+      ],
+      "sourceRecipe": "0393e07e8568d17072639597f92a9849ddb8e85d022c7456458e4d8f58b85532",
+      "materials": [
+        "Materials\\Weapons\\Timberwolf\\Mag.bgsm"
+      ],
+      "sha256": "aa3af4df6a5ef020aa7e8abb6039a86e3dfb7f7f75ef1e8a52337107e8edc2ea",
+      "bytes": 34889,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "Timberwolf002072Full",
+      "form": 2088,
+      "model": "Weapons\\Timberwolf\\MagExtended.nif",
+      "record": "L118A2.esp:002072",
+      "family": "Timberwolf",
+      "capacity": 10,
+      "full": true,
+      "mass": 0.59,
+      "minimum": [
+        -0.8224604540518367,
+        -3.8801891075761716,
+        -8.934105462080955
+      ],
+      "maximum": [
+        1.4412113158187112,
+        3.498717295111842,
+        2.0693271334823438
+      ],
+      "triangles": 14056,
+      "hidden": [
+        "ammo_338_LM_v013:0",
+        "ammo_338_LM_v014:0",
+        "ammo_338_LM_v015:0",
+        "ammo_338_LM_v021:0",
+        "ammo_338_LM_v022:0",
+        "ammo_338_LM_v023:0",
+        "ammo_338_LM_v029:0",
+        "ammo_338_LM_v030:0",
+        "ammo_338_LM_v031:0",
+        "ammo_338_LM_v037:0",
+        "ammo_338_LM_v038:0",
+        "ammo_338_LM_v039:0",
+        "ammo_338_LM_v046:0",
+        "ammo_338_LM_v047:0",
+        "ammo_338_LM_v048:0",
+        "ammo_338_LM_v053:0",
+        "ammo_338_LM_v054:0",
+        "ammo_338_LM_v055:0",
+        "ammo_338_LM_v061:0",
+        "ammo_338_LM_v062:0",
+        "ammo_338_LM_v069:0",
+        "ammo_338_LM_v070:0",
+        "ammo_338_LM_v071:0",
+        "ammo_338_LM_v007:0",
+        "ammo_338_LM_v006:0",
+        "ammo_338_LM_v008:0"
+      ],
+      "sourceRecipe": "e47d0a1300ae32f950a915f97a28ea882a4a8f62b7825b626de0f1cff6df002e",
+      "materials": [
+        "Materials\\Weapons\\L118\\338Brass.BGSM",
+        "Materials\\Weapons\\L118\\338CopperProjectile.BGSM",
+        "Materials\\Weapons\\Timberwolf\\MagExt.bgsm"
+      ],
+      "sha256": "7f4467c3706989c439e8ebb66e3a2f597f0321e6528e6681adfa3d8749080975",
+      "bytes": 838361,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    },
+    {
+      "name": "Timberwolf002072Empty",
+      "form": 2089,
+      "model": "Weapons\\Timberwolf\\MagExtended.nif",
+      "record": "L118A2.esp:002072",
+      "family": "Timberwolf",
+      "capacity": 10,
+      "full": false,
+      "mass": 0.13999999999999999,
+      "minimum": [
+        -0.8224604540518367,
+        -3.8801891075761716,
+        -8.934105462080955
+      ],
+      "maximum": [
+        1.4412113158187112,
+        3.498717295111842,
+        1.792456964495301
+      ],
+      "triangles": 508,
+      "hidden": [
+        "GoL96.nif",
+        "Helpernode",
+        "WeaponMagazineChild1:99"
+      ],
+      "sourceRecipe": "e47d0a1300ae32f950a915f97a28ea882a4a8f62b7825b626de0f1cff6df002e",
+      "materials": [
+        "Materials\\Weapons\\Timberwolf\\MagExt.bgsm"
+      ],
+      "sha256": "79a6cbf9269617c2f8f0fd7318fa290bf87bb8b77cc6dcb3c906151e20c3b284",
+      "bytes": 34808,
+      "pipeline": "nif_mcp export -> magazine-local GLB with source materials -> nif_mcp import -> convex hulls -> Bethesda Elric",
+      "validation": "NIF parse/link scan, checker, source triangle count and FO4 physics block"
+    }
+  ]
+}

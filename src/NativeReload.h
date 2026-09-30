@@ -24,6 +24,7 @@ namespace diamond {
         std::uint32_t soundForm(const FormKey&) const noexcept;
         bool playSound(std::uint32_t descriptor,float gain) noexcept;
         bool present(const rock::api::Transform& weaponWorld,bool magazineAbsent,float deltaSeconds) noexcept;
+        void payload(bool loaded) noexcept;
         std::uint32_t spawnMagazine(const rock::api::Transform& world) noexcept;
         bool magazinePose(std::uint32_t reference,rock::api::Transform& world) const noexcept;
         bool consumeMagazine(std::uint32_t reference) noexcept;

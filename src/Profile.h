@@ -5,8 +5,15 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include <ROCK/Abi.h>
 
 namespace diamond {
+    enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt};
+    struct SavedHand {
+        rock::api::Hand hand{rock::api::Hand::None};
+        rock::api::Transform placement;
+        std::array<rock::api::Transform,15> fingers;
+    };
     struct FormKey {
         std::string plugin;
         std::uint32_t localId{};
@@ -22,6 +29,10 @@ namespace diamond {
         std::string model, path, name;
         std::vector<Pose> poses;
         std::string runtimePath;
+        std::vector<Pose> opening,closing;
+        Pose firedRest;
+        bool payload{};
+        Pose loadedRest,emptyRest;
     };
     struct Profile {
         std::string recipeId, animation, animationHash;
@@ -33,6 +44,14 @@ namespace diamond {
         float duration{};
         bool springReturn{};
         std::string framePath;
+        Mechanism mechanism{Mechanism::Pistol};
+        std::uint32_t boltTrack{};
+        std::vector<Pose> fireCycle;
+        float fireDuration{},ejectProgress{.98f},inputTravel{};
+        std::uint32_t fireOpen{};
+        std::array<float,3> inputAxis{};
+        std::vector<float> openingProgress,closingProgress;
+        std::vector<SavedHand> operatingHands;
     };
     struct SlideVariant {FormKey receiver,magazine;Profile profile;};
     struct ConfigurationSlot {std::string name;std::vector<FormKey> records;};
@@ -40,10 +59,14 @@ namespace diamond {
         FormKey weapon;
         std::vector<ConfigurationSlot> slots;
         std::vector<SlideVariant> variants;
+        FormKey standardReceiver{"glock19x.esp",0xfaf};
     };
     SlidePack parseSlidePack(std::string_view json);
     // One bounded startup read. Never call from a provider/frame callback.
     SlidePack loadSlidePack(const std::filesystem::path& path);
     // Samples the authoring curve directly; pull=0 closed, pull=1 fully open.
     Pose sampleSlide(const Profile& profile,std::uint32_t track,float pull);
+    Pose interpolate(const Pose&,const Pose&,float);
+    Pose sampleMechanism(const Profile&,std::uint32_t track,float pull,bool closing,bool fired,float fireSeconds=-1);
+    SlidePack parseWeaponPack(std::string_view json);
 }

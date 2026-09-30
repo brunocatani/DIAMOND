@@ -4,18 +4,26 @@
 namespace diamond {
     struct MagazineProfile {
         FormKey record;
+        FormKey fullForm,emptyForm;
         std::string model,gripId;
+        std::string fullPath{"Weapon/WeaponMagazine"},emptyPath{"Weapon/WeaponExtra3"},emptyHidePrefix;
         std::uint32_t capacity{};
         bool sharedBody{}; // Exported full/empty tracks resolve to one magazine node.
         rock::api::Transform seat,handInMagazine;
         std::array<rock::api::Transform,15> fingers;
+        SavedHand rightGrip;
+        struct RailKey {float progress;Pose delta;};
+        std::vector<RailKey> motion;
         struct Part {std::string name;rock::api::Transform weaponLocal;};
         std::vector<Part> parts;
+        std::vector<Part> emptyParts;
         Point outward{};
         float travel{},captureRadius{},releaseMargin{},dropSeconds{};
     };
     std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path);
     void validateMagazineCoverage(const SlidePack&,std::span<const MagazineProfile>);
+    rock::api::Transform magazineRailPose(const MagazineProfile&,float distance);
+    inline const rock::api::Transform& magazineHand(const MagazineProfile& p,rock::api::Hand hand) noexcept {return hand==rock::api::Hand::Right?p.rightGrip.placement:p.handInMagazine;}
     enum class MagazinePhase {Seated,Waiting,Free,Rail,Seating};
     // Same translation rail and swept capture used by Reload Maker. The raw
     // physical wrist remains the input when the displayed wrist is constrained.
@@ -23,7 +31,7 @@ namespace diamond {
     public:
         void reset() noexcept {*this={};}
         bool eject() noexcept;
-        void supply(const MagazineProfile&,const rock::api::Transform& handInWeapon) noexcept;
+        void supply(const MagazineProfile&,const rock::api::Transform& handInWeapon,rock::api::Hand hand=rock::api::Hand::Left) noexcept;
         void move(const MagazineProfile&,const rock::api::Transform& handInWeapon,const rock::api::Transform* physicalMagazine=nullptr,bool captureEnabled=true) noexcept;
         void dropped() noexcept {if(carried())phase_=MagazinePhase::Waiting;}
         void seat() noexcept {phase_=MagazinePhase::Seated;}
@@ -36,5 +44,6 @@ namespace diamond {
         Point previous_{},railStartHand_{};
         float railStartDistance_{};
         bool waitingForPhysicalExit_{};
+        rock::api::Hand hand_{rock::api::Hand::Left};
     };
 }

@@ -1,0 +1,13 @@
+FormKey: 000826:DIAMOND.esp
+EditorID: DiamondTimberwolf002071Full
+ObjectBounds:
+  First: -1, -4, -6
+  Second: 2, 4, 3
+Name:
+  TargetLanguage: English
+  Value: Timberwolf 5-round magazine (full)
+Model:
+  File: DIAMOND\Timberwolf002071Full.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.355

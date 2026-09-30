@@ -1,0 +1,540 @@
+{
+  "snapshot": "2026-09-30",
+  "purpose": "Read-only Reload Maker inputs for ImportWeapons.py",
+  "files": [
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\M1A-native-reload.project.json",
+      "copy": "local\\multiweapon\\source\\workspace\\M1A-native-reload.project.json",
+      "size": 3449811,
+      "sha256": "c737bcd2aa62574c9f79aa4e5b55c39098348ad7a247d15ab617deba09b70be1"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\RU556-native-reload.project.json",
+      "copy": "local\\multiweapon\\source\\workspace\\RU556-native-reload.project.json",
+      "size": 4490527,
+      "sha256": "f9f3be4e4ed227b2f032fd0ecec2fdb5423352c925f1792e6fd62ae7a47fd612"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\Timberwolf-native-reload.project.json",
+      "copy": "local\\multiweapon\\source\\workspace\\Timberwolf-native-reload.project.json",
+      "size": 6377038,
+      "sha256": "a6ce9f049f26d641abe103b90da9553d124cc9c450af269c5007fe4b8c32a504"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-0393e07e8568d17072639597f92a9849ddb8e85d022c7456458e4d8f58b85532.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-0393e07e8568d17072639597f92a9849ddb8e85d022c7456458e4d8f58b85532.json",
+      "size": 6962845,
+      "sha256": "2a8f22244cd68e83f53ef104b1d2f1f3e96266b86d46af5ed3b08e0c856e8bb9"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-1b69872be49a44960c83f79e05f519016d8aac7b572d7e44246f5a4b08ac0d79.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-1b69872be49a44960c83f79e05f519016d8aac7b572d7e44246f5a4b08ac0d79.json",
+      "size": 4463108,
+      "sha256": "5bad7f2bf7063a919e4f506239d6a85f8ef681826ef09a48a7dad325bde6a8ed"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-1f70b92ec0424aeb01228c8285365a5064c48b25014a78448f937b126e07f6c8.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-1f70b92ec0424aeb01228c8285365a5064c48b25014a78448f937b126e07f6c8.json",
+      "size": 3426141,
+      "sha256": "bf06373008154226584289b0432f4b839e1d34b62b331b74130a9d4ab059a7f1"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-40e912be3b5b39103ff88e5f1b8bcd6d56644a3388b8dedc1bf6b1a2f8ae82dd.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-40e912be3b5b39103ff88e5f1b8bcd6d56644a3388b8dedc1bf6b1a2f8ae82dd.json",
+      "size": 4399365,
+      "sha256": "04191df77adc7c93cf785834b6cf4bc99d10ea73dff9408337e4732b9ee95c5c"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-488c47bcfb2dc35028cb79e0d7b4d1fa04ffdb120bab344a839f326949ddf377.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-488c47bcfb2dc35028cb79e0d7b4d1fa04ffdb120bab344a839f326949ddf377.json",
+      "size": 4461698,
+      "sha256": "a437e7d35fd94d042ba580cedcab61163d6c8a60102fd0afb492cfac69280d36"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-6b9764c25910aaf199d303bdfd664f3380371b4edb9207ae5580904b019baa69.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-6b9764c25910aaf199d303bdfd664f3380371b4edb9207ae5580904b019baa69.json",
+      "size": 4438303,
+      "sha256": "46666454facc1a8a0dd6edc903536cff72b5f97c21c2138c67e64e74e19b030f"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-7919816103b66188c6931ebab3d6ab7140b486dafb5fb20fa6646ba7a971d075.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-7919816103b66188c6931ebab3d6ab7140b486dafb5fb20fa6646ba7a971d075.json",
+      "size": 4351219,
+      "sha256": "b7dcbd60724e68d003ccd141465757c3598007705d396b77172d0db1724c9553"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-85ea0d64cf0dad93c740effca186aba1954a4b03a5b0d0147db7caeb0dedd193.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-85ea0d64cf0dad93c740effca186aba1954a4b03a5b0d0147db7caeb0dedd193.json",
+      "size": 4399500,
+      "sha256": "c5b5a9cbcc32767799f9856e30227e4313d03d637f7dada194eb5f9857bfdc78"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-e47d0a1300ae32f950a915f97a28ea882a4a8f62b7825b626de0f1cff6df002e.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-e47d0a1300ae32f950a915f97a28ea882a4a8f62b7825b626de0f1cff6df002e.json",
+      "size": 6937613,
+      "sha256": "d2b8e5f1325af29c89a424d745648040ac6ab310b374900ef2edc993303dd146"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\simulation-fae9fa5d0625e8ce5a434eb8b4359b1c540b3fbaeb8ee9f7dc9fc7a098396f0f.json",
+      "copy": "local\\multiweapon\\source\\exports\\simulation-fae9fa5d0625e8ce5a434eb8b4359b1c540b3fbaeb8ee9f7dc9fc7a098396f0f.json",
+      "size": 6937613,
+      "sha256": "9c08231e5d6e6271859b09fd7f9edd17a349bc1e34ae3adb9bcf832cf369dcbe"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-0393e07e8568d17072639597f92a9849ddb8e85d022c7456458e4d8f58b85532.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-0393e07e8568d17072639597f92a9849ddb8e85d022c7456458e4d8f58b85532.json",
+      "size": 6086276,
+      "sha256": "abb4e6ffe58d0264181e9aa8e078ca60df2f297524d3f7cde90f4e24d735e417"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-1b69872be49a44960c83f79e05f519016d8aac7b572d7e44246f5a4b08ac0d79.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-1b69872be49a44960c83f79e05f519016d8aac7b572d7e44246f5a4b08ac0d79.json",
+      "size": 4789077,
+      "sha256": "6829b3b93eb40de9b80cd9420684ea8fe235908ce895854575641be00ad75154"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-1f70b92ec0424aeb01228c8285365a5064c48b25014a78448f937b126e07f6c8.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-1f70b92ec0424aeb01228c8285365a5064c48b25014a78448f937b126e07f6c8.json",
+      "size": 3377450,
+      "sha256": "539f08a473959eac777d15dedcece2d23f7a21ec1af5eb1111ed18c28fc14197"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-20da87405458357eb1208e53e4dc29243bc191323bcf391ea72704978f8fbaf5.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-20da87405458357eb1208e53e4dc29243bc191323bcf391ea72704978f8fbaf5.json",
+      "size": 4788490,
+      "sha256": "2c7fe6860ebd71d8fe58c4d717272af8398ee8c8425756834179e4a7be1f09fb"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-40e912be3b5b39103ff88e5f1b8bcd6d56644a3388b8dedc1bf6b1a2f8ae82dd.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-40e912be3b5b39103ff88e5f1b8bcd6d56644a3388b8dedc1bf6b1a2f8ae82dd.json",
+      "size": 4293982,
+      "sha256": "e09067746cb90ace82f009abaf3f70c29fcf707d3e94f2efa2fd309d68959174"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-45ae1e64c6470e48ae39b410e88be18afc33b7c25a2977d2ffcd835eeecf90bb.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-45ae1e64c6470e48ae39b410e88be18afc33b7c25a2977d2ffcd835eeecf90bb.json",
+      "size": 4784400,
+      "sha256": "1048440143156c0e7e50e1a77ef763b89b57270a9d9099fbb90bb39197995074"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-47e461c03fa7391a4308cf60004060ae196a5ebe5a670ce99689d46f6cd86a32.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-47e461c03fa7391a4308cf60004060ae196a5ebe5a670ce99689d46f6cd86a32.json",
+      "size": 3377486,
+      "sha256": "19bbc26af5124a7903517fa66cdc6e3a46aeee0ba3d9673eefc761afc143a5f2"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-488c47bcfb2dc35028cb79e0d7b4d1fa04ffdb120bab344a839f326949ddf377.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-488c47bcfb2dc35028cb79e0d7b4d1fa04ffdb120bab344a839f326949ddf377.json",
+      "size": 4787745,
+      "sha256": "1f25007d619d7708821be9987b42030e01dd02d09ee8d98bb6cfcd3d8707421b"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-4bf160303c4cab0a91231dbd754cf96914e16698f01ccf151401ac865b655882.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-4bf160303c4cab0a91231dbd754cf96914e16698f01ccf151401ac865b655882.json",
+      "size": 4782148,
+      "sha256": "92437c48333c2f8f2bf0b376edb1f0e0567681a831704d4ee9eccbc4e1b61681"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-6b1efd37c1157fb23cf7ccb6c6e0645a00bd6be476b359be3434a34ce385d35c.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-6b1efd37c1157fb23cf7ccb6c6e0645a00bd6be476b359be3434a34ce385d35c.json",
+      "size": 4789069,
+      "sha256": "09b362b3d1696a10eca0dab1e1b99265adf3e9eabd6304a3a70392908bb3981c"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-6b9764c25910aaf199d303bdfd664f3380371b4edb9207ae5580904b019baa69.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-6b9764c25910aaf199d303bdfd664f3380371b4edb9207ae5580904b019baa69.json",
+      "size": 4789070,
+      "sha256": "c7dd9780a1c23f3f9bc945e91ed96108b74e97b17caf9adf086aef8466cab883"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-7919816103b66188c6931ebab3d6ab7140b486dafb5fb20fa6646ba7a971d075.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-7919816103b66188c6931ebab3d6ab7140b486dafb5fb20fa6646ba7a971d075.json",
+      "size": 4294018,
+      "sha256": "ad5fa270009aae044b85ea09462a21ba0c6ab11a65448b8e875cfd7bc806fc0a"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-85ea0d64cf0dad93c740effca186aba1954a4b03a5b0d0147db7caeb0dedd193.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-85ea0d64cf0dad93c740effca186aba1954a4b03a5b0d0147db7caeb0dedd193.json",
+      "size": 4188841,
+      "sha256": "45352705a17d7e13f9cd2b6d3528b53c6ed12b457183ac4566803911f334e8af"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-d644f8579d8143ea2e89f4f62a732b42d4dc1910783ff75e4a83587a51a94d09.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-d644f8579d8143ea2e89f4f62a732b42d4dc1910783ff75e4a83587a51a94d09.json",
+      "size": 4788782,
+      "sha256": "6755ed2c305695e60be4d6558887d322da75940a797513a25833bff197cbe2a5"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-e47d0a1300ae32f950a915f97a28ea882a4a8f62b7825b626de0f1cff6df002e.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-e47d0a1300ae32f950a915f97a28ea882a4a8f62b7825b626de0f1cff6df002e.json",
+      "size": 6086145,
+      "sha256": "443ca5f92c76c1938d53d7026157e3165b5f6b13bf3c68655c2697ea78133e74"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\exports\\reload_bundle-fae9fa5d0625e8ce5a434eb8b4359b1c540b3fbaeb8ee9f7dc9fc7a098396f0f.json",
+      "copy": "local\\multiweapon\\source\\exports\\reload_bundle-fae9fa5d0625e8ce5a434eb8b4359b1c540b3fbaeb8ee9f7dc9fc7a098396f0f.json",
+      "size": 6086145,
+      "sha256": "063602a09853afba2dda9da571cb1a9cbb93e5edd0045ad51eeaa3fe1be8cb30"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\0c246c73-a1bd-4c2a-9a73-26a329ef26bb.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\0c246c73-a1bd-4c2a-9a73-26a329ef26bb.json",
+      "size": 16302,
+      "sha256": "54329e894ac32c554ed75c302f4828dcff9dd9efe5847eaa15e26f36bc1b7e90"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\0fafc31b-adb2-4844-8ca2-cb963fb07b00.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\0fafc31b-adb2-4844-8ca2-cb963fb07b00.json",
+      "size": 16874,
+      "sha256": "eb519328222b2608ea9f25e87502ff8f30b63b1cc89700e667e1414bdd698608"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\1c22579a-4972-4faf-8fed-c1cfc252d245.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\1c22579a-4972-4faf-8fed-c1cfc252d245.json",
+      "size": 15686,
+      "sha256": "34dda87e2ea346667099c66de4f8f044b5a0835539eb1f598786be9b01a0f051"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\1d593958-6133-476e-b02b-6cf284acd76b.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\1d593958-6133-476e-b02b-6cf284acd76b.json",
+      "size": 15904,
+      "sha256": "7400461f5808765de5ae3374ea68018968d4ef43f5bb305943f2e4d99d28fa52"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\258a3f56-f8e6-46e6-a067-0ad51c7100e3.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\258a3f56-f8e6-46e6-a067-0ad51c7100e3.json",
+      "size": 16845,
+      "sha256": "ad44a7e148a7e03e75f8256eb67244bd8e145f1f992a61eed06476b917f13d2b"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\28bc46c6-902f-4532-8d9a-2f67aaa6345f.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\28bc46c6-902f-4532-8d9a-2f67aaa6345f.json",
+      "size": 17461,
+      "sha256": "6a0e4702f1ed509832609aef5fe8a6e72bfb37ee2f323dd02dbfb5fdb4f5fee2"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\2bd5cc40-ccb5-4fe3-ba4a-3d99b7bd30af.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\2bd5cc40-ccb5-4fe3-ba4a-3d99b7bd30af.json",
+      "size": 16817,
+      "sha256": "7307db06708d4e427d4f5f59a5e28374beea9198061be76d6b43b883bac11e17"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\31971e8a-c6c9-48a2-880e-cfe1ee899b79.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\31971e8a-c6c9-48a2-880e-cfe1ee899b79.json",
+      "size": 16801,
+      "sha256": "11787167bd8f676cea0adc022e9cff92acd020d82c3b9382fb19ec57c390c903"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\320035dc-02c5-4e4d-9538-247a82a5ac3c.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\320035dc-02c5-4e4d-9538-247a82a5ac3c.json",
+      "size": 16525,
+      "sha256": "bd24afdd408c4c2a29e16dcfbcd4bb566d6007813db966d2a6c5cbc326ac668b"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\322683a8-4be6-46e1-b8da-ea38e323a413.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\322683a8-4be6-46e1-b8da-ea38e323a413.json",
+      "size": 17216,
+      "sha256": "056c5d7d9820a248744f38fe53c195cf721cd7ad1413cac962d199dd85f391df"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\340608a1-7d8c-4e7c-ad6b-f855ff6f08ae.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\340608a1-7d8c-4e7c-ad6b-f855ff6f08ae.json",
+      "size": 16823,
+      "sha256": "0d7cdf9f708884c113f21b520ba23f6483ba3910567bba44c3c31ba044f3b998"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\34921c27-dd7a-4389-9a1a-8b8d5de48417.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\34921c27-dd7a-4389-9a1a-8b8d5de48417.json",
+      "size": 16868,
+      "sha256": "8e18d9aaf75c0ef1738f3c13a616a636a28b3d0163e2b56ecc48549e23fb996b"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\35ace69e-d73f-4509-9a46-96e8c30c76e1.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\35ace69e-d73f-4509-9a46-96e8c30c76e1.json",
+      "size": 16783,
+      "sha256": "755da95482755f46215197a74a22c405499338bf0468f4c2e16610dde85ee657"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\3f9a345b-f989-48a4-9b04-738852707dbf.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\3f9a345b-f989-48a4-9b04-738852707dbf.json",
+      "size": 17426,
+      "sha256": "d9d78efded0931daaa53991e9fe84db9a78e53c13be25eef7d5f2208040159c0"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\4b469760-9848-4eeb-9b95-bf0f9e8aed84.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\4b469760-9848-4eeb-9b95-bf0f9e8aed84.json",
+      "size": 17446,
+      "sha256": "4673ab07d298cc1c02a035c1e4d6f98757b3288502b4361f4610d5eeffbdd1c5"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\56f31c89-2b01-42e9-9669-a958d0a04cfd.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\56f31c89-2b01-42e9-9669-a958d0a04cfd.json",
+      "size": 15742,
+      "sha256": "819c2dda0fb2e892e3f6874a337761361287fef886c71486e2e4e6ded4130cf3"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\57fe74d5-7957-4545-b17d-fd1a76c6d690.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\57fe74d5-7957-4545-b17d-fd1a76c6d690.json",
+      "size": 16299,
+      "sha256": "e32dd01863669e9818c4a5b513ab95992f9d859b366d2dbd09ef1082e180b317"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\5e1ea315-e664-41f9-b93c-b4c4e5fe7528.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\5e1ea315-e664-41f9-b93c-b4c4e5fe7528.json",
+      "size": 16380,
+      "sha256": "1273a2c5885e86a766ae619087fd3a1ba1a68fc6973d5c1683ea5c830decd786"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\625574fa-fd29-47cc-a466-5d333d5c2841.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\625574fa-fd29-47cc-a466-5d333d5c2841.json",
+      "size": 15581,
+      "sha256": "2a33095d9dd7a227200077211204885dbe889b05dc909ca5dd6343e4f3f34e93"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\6578003c-2a94-4c8c-be05-e885906f600c.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\6578003c-2a94-4c8c-be05-e885906f600c.json",
+      "size": 16473,
+      "sha256": "15c8cc40a37ed32bf1e4b17e997afe96087c05e6ed495e9aaf87c8381b500ab1"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\66d4f70f-fb1a-4d0d-af1f-c3336a71357d.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\66d4f70f-fb1a-4d0d-af1f-c3336a71357d.json",
+      "size": 15657,
+      "sha256": "e135f3e918aa09b2162aeb6bd0bd935256cbff7527244828ddd9405cd934c502"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\68709a56-d9ea-4108-b6d7-5475141f4d7f.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\68709a56-d9ea-4108-b6d7-5475141f4d7f.json",
+      "size": 15877,
+      "sha256": "0760753f43ae3c80f530cb40056c55835ae931f30b6760a8323fa8e0643c9ee7"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\69baef44-6097-4777-be4c-022a3c2c0e73.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\69baef44-6097-4777-be4c-022a3c2c0e73.json",
+      "size": 15536,
+      "sha256": "440d51e3e22a9dd544789c5163f3c963cb46be672973a15171a299da073204fa"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\6cef593c-cd8d-4ad5-b764-3be0e3cb6918.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\6cef593c-cd8d-4ad5-b764-3be0e3cb6918.json",
+      "size": 16480,
+      "sha256": "e0a7b033c12185e0b86df876ac165fabb7a0ff7c20306a5fbf5baccea1837e27"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\6fbae041-f660-4739-955c-81fda19d6b10.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\6fbae041-f660-4739-955c-81fda19d6b10.json",
+      "size": 16897,
+      "sha256": "fa3ef4020ae2e515e678ff5b13f883ced6ef128876422b7a48cd4838fbb8429b"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\73ab132d-6811-4118-85ae-c3002cb41af1.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\73ab132d-6811-4118-85ae-c3002cb41af1.json",
+      "size": 16752,
+      "sha256": "00fe56591b0aad85bfebe56cf694398e2c2c03ae7ed69a42b9db66c46e7bb9a2"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\7a0d4332-b0c8-4bec-9bae-a1e7368536b4.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\7a0d4332-b0c8-4bec-9bae-a1e7368536b4.json",
+      "size": 17431,
+      "sha256": "4974286003b0652ec7f1723e6579e2d809eee320557b38b1e051313b8bfa0b23"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\7f8f2100-aeae-4e6d-9979-02c8a13147cf.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\7f8f2100-aeae-4e6d-9979-02c8a13147cf.json",
+      "size": 16807,
+      "sha256": "86a98d0f353f6d10888077256b686c413917e5704488631336168622ff0e0173"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\84b7b953-2901-497f-8953-eda4fc2bae7e.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\84b7b953-2901-497f-8953-eda4fc2bae7e.json",
+      "size": 15902,
+      "sha256": "bbe918c855cc138ca242e19e8fe1ead711c9e44790cb1e8a169ea8fc92b6c682"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\87ce993e-e9a8-45e2-9bea-58a6adaec518.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\87ce993e-e9a8-45e2-9bea-58a6adaec518.json",
+      "size": 16180,
+      "sha256": "254a448e7c4777135b02b6063bab53756a5c225e638909f21960c6987b344f7a"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\886cd3d4-5861-42cc-aa8c-684ad801147c.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\886cd3d4-5861-42cc-aa8c-684ad801147c.json",
+      "size": 16812,
+      "sha256": "8aa2ce4cdb4ee387fe5c1eb0b31e3e15134692f851bb775b258befb576a45501"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\89f865ea-906e-482a-aa3c-250459c1f836.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\89f865ea-906e-482a-aa3c-250459c1f836.json",
+      "size": 17203,
+      "sha256": "50b7d0c95f44a85eaacbb42f247740699e141676b4cf56bc383fe32a60b289ba"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\8ea30c02-7804-4a08-8dd0-5a166a1b4735.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\8ea30c02-7804-4a08-8dd0-5a166a1b4735.json",
+      "size": 15936,
+      "sha256": "7f55c7a6350ce4abdd3d6d45544c9908190a057b94aa1cdbd052bb222be4cf43"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\95709494-88b7-46b5-993c-fa3e63827b89.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\95709494-88b7-46b5-993c-fa3e63827b89.json",
+      "size": 16836,
+      "sha256": "b17c2f0c77dea849d9f4a8b844479023edcf794e91a9d30933e76edaffc0aa74"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\9aa1eb7e-6bf9-42a7-8f10-2c2ac198872e.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\9aa1eb7e-6bf9-42a7-8f10-2c2ac198872e.json",
+      "size": 16841,
+      "sha256": "f0d653c201ab0943f9af27a5c91b3cb3471611ea3aff614eb9042df5c68a6dff"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\a91329f3-7c6e-4fd7-9e05-7b319ac0c10b.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\a91329f3-7c6e-4fd7-9e05-7b319ac0c10b.json",
+      "size": 16829,
+      "sha256": "0ad76f1c1ffe3230a32ff532d431d351705a2c367929845242fafc413243b059"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\aa81efe9-b909-40c5-bed3-03d5cd39ba97.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\aa81efe9-b909-40c5-bed3-03d5cd39ba97.json",
+      "size": 15769,
+      "sha256": "33f5ff268c73f673264cb3723f9afc3382b9e99eec83bd50ec76f473b9893441"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\adb1c375-0a39-4a0b-8d1a-8e433dd36286.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\adb1c375-0a39-4a0b-8d1a-8e433dd36286.json",
+      "size": 16823,
+      "sha256": "3a1da9b94c69018f34999d98175d36445400b88c38634b80175072aa2b456728"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\ae1253b5-691b-49e5-bc4d-cd117ac74ba8.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\ae1253b5-691b-49e5-bc4d-cd117ac74ba8.json",
+      "size": 16830,
+      "sha256": "569ed35a8d9eff11ebf01d41a4cfe38e385787d62326678dabdbc30f6a654ad6"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\afaff5cf-5b4b-4143-9859-233ee0147b12.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\afaff5cf-5b4b-4143-9859-233ee0147b12.json",
+      "size": 16812,
+      "sha256": "e017df7ba2b0e740113621478c152cf24df3578dff9ca9e13b64c7955ecfca3f"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\b2a24427-d888-4dcc-9307-00179cfc95b5.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\b2a24427-d888-4dcc-9307-00179cfc95b5.json",
+      "size": 16845,
+      "sha256": "52699d616bafc2aafbd3e144210346f61f22cdbe423bb2e74800bd4961f84b40"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\bf2386f1-6e66-4fe8-b9cf-1bfc9d65843d.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\bf2386f1-6e66-4fe8-b9cf-1bfc9d65843d.json",
+      "size": 16891,
+      "sha256": "0d237df6de4dc1a31c3dea4be4b4416d2165fa79044925340f37ad96c8c88608"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\bfcd4848-5008-46cb-a495-a0183c9454fd.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\bfcd4848-5008-46cb-a495-a0183c9454fd.json",
+      "size": 17462,
+      "sha256": "714e864efbc997763a27d60807957bb17ebc66656f65eaf6bc462844031afb68"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\c0e62ad1-6572-4b4f-ae02-e2a929a8234f.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\c0e62ad1-6572-4b4f-ae02-e2a929a8234f.json",
+      "size": 17888,
+      "sha256": "054778d458ce7e60f4f92d10ed5a001b4bb3d50ce619a4194557af705dbe2565"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\c3263372-4b47-4acf-9aab-95b2960533d2.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\c3263372-4b47-4acf-9aab-95b2960533d2.json",
+      "size": 17434,
+      "sha256": "fe358333ae5fefc04d5b142b5c1d19ddece070a071f07cb71a9c365dab2c0a46"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\c8a1f5c6-efdf-4e79-84aa-5912aa4257d3.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\c8a1f5c6-efdf-4e79-84aa-5912aa4257d3.json",
+      "size": 16858,
+      "sha256": "4a941383b7076951446d8e2996ef13e2e933163cce3fe6e8f23a5fc99ab2454b"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\ca75c347-da08-468a-aa8a-69f645343936.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\ca75c347-da08-468a-aa8a-69f645343936.json",
+      "size": 16858,
+      "sha256": "904619c96c0ae19b1df15789a202908dfd045c98f7cc521d1e9f5276a9a7277f"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\ce077d8e-480c-4134-837b-5dd7470c3d3a.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\ce077d8e-480c-4134-837b-5dd7470c3d3a.json",
+      "size": 16167,
+      "sha256": "e9e9fb789de5697bc969c9dcb8f6a4410f8218445acc776372672f0cff2e2722"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\cf3b1c19-c46e-46a4-9723-7c9263adcae5.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\cf3b1c19-c46e-46a4-9723-7c9263adcae5.json",
+      "size": 15706,
+      "sha256": "525ef26b621689c2fc5b28680de1865d74c9ba0a22dfecc5b6e23e453d184ddb"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\cfd2d42d-1883-4d44-8a0b-c7cf363ff08c.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\cfd2d42d-1883-4d44-8a0b-c7cf363ff08c.json",
+      "size": 16784,
+      "sha256": "b4206a4d0e328a6a3d33eeab6434b101b78e0391af275987508b9657a5e016e0"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\d454e820-fc02-498e-a2bb-9b3114b4cefd.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\d454e820-fc02-498e-a2bb-9b3114b4cefd.json",
+      "size": 16377,
+      "sha256": "ce117ca261b24dc78386a0f471b63d2ab5f2587aac1b97253136d69b2fc61986"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\dd0d46ab-c6e9-440c-975d-a3e8cf5dfd3c.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\dd0d46ab-c6e9-440c-975d-a3e8cf5dfd3c.json",
+      "size": 17420,
+      "sha256": "6731de0775ff03a9642359536c7ba6019f7875089c3686403a327659c6eb3b0c"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\e202d53c-bd12-4e95-ab7e-08cf6c65cd64.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\e202d53c-bd12-4e95-ab7e-08cf6c65cd64.json",
+      "size": 16500,
+      "sha256": "1f99bab46f8e1b9fd8e3967d45654deae074244e1a0ddf463eb1142149285007"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\e37374a6-9e4b-4c35-9b39-c7e625030968.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\e37374a6-9e4b-4c35-9b39-c7e625030968.json",
+      "size": 16822,
+      "sha256": "1ffa52f56db61911288e91d0fc8bb05479cf5301604c70410fc461f428f7a2c1"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\e51e36ce-7fdc-4153-abff-e6ca46c7624c.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\e51e36ce-7fdc-4153-abff-e6ca46c7624c.json",
+      "size": 16849,
+      "sha256": "3a6bd2b6e9467ee6d097fc63fafeb33b9e8f0a131b36133fd7ad54c794e86d9c"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\ec9df4d9-0da5-4dff-a47e-dadea3cd9ad0.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\ec9df4d9-0da5-4dff-a47e-dadea3cd9ad0.json",
+      "size": 17463,
+      "sha256": "23424d3722691be9973e492dcdf956904ad05513741fd3fa7ced47db0c511097"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\f32cfeb2-a162-4222-9b0f-7614d31147ff.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\f32cfeb2-a162-4222-9b0f-7614d31147ff.json",
+      "size": 16300,
+      "sha256": "5d41a7d97eb4ecef8d91d8fc31c6472e4fcc4318e8d87395bed7a76b43a15612"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\f5f85bf1-28c7-4fa1-be17-0ea475d21827.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\f5f85bf1-28c7-4fa1-be17-0ea475d21827.json",
+      "size": 16814,
+      "sha256": "a0a831e46c7ed819f149a94b961817efa6ab2dd8b14de14571eb7ef0534bbfa4"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\fb855d5a-c8ad-4d71-9168-ce1de235281b.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\fb855d5a-c8ad-4d71-9168-ce1de235281b.json",
+      "size": 16358,
+      "sha256": "64b2d82ac3430ede4aa5f97331d0ecda10da544f7fbe01e06b8dcf350707405f"
+    },
+    {
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\workspace\\part-grips\\fe5351a8-c5b0-4efe-9401-025fbecc8c32.json",
+      "copy": "local\\multiweapon\\source\\workspace\\part-grips\\fe5351a8-c5b0-4efe-9401-025fbecc8c32.json",
+      "size": 16829,
+      "sha256": "ce31faaaa9ae8c605c7512b1fc856466834be387838ac3282fb35e624a09443a"
+    }
+  ]
+}

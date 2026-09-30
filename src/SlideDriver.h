@@ -5,6 +5,7 @@
 #include <ROCK/Input.h>
 #include <ROCK/Weapon.h>
 #include <ROCK/WeaponParts.h>
+#include <ROCK/Animation.h>
 #include <PAPERPhysicalReloadApi.h>
 #include <utility>
 
@@ -18,6 +19,7 @@ namespace diamond {
         const rock::api::input::ApiV1* input{};
         const paper::physical_reload::ApiV1* paper{};
         bool externalControl{};
+        const rock::api::animation::ApiV1* animation{};
     };
     struct SlideBinding {
         std::uint64_t generation{},anchorKey{};
@@ -43,12 +45,18 @@ namespace diamond {
         bool bound() const noexcept {return profile_!=nullptr;}
         float progress() const noexcept {return motion_.progress();}
         void externalControl(bool value) noexcept {api_.externalControl=value;}
-        void lockOpen() noexcept {locked_=true;motion_.holdOpen();}
+        void lockOpen() noexcept {if(mechanism()==Mechanism::ManualBolt)return;locked_=true;boltPull_=1;if(mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();}
         void releaseLock() noexcept {locked_=false;}
         void allowManualUnlock(bool value) noexcept {manualUnlock_=value;}
         bool locked() const noexcept {return locked_;}
         bool held() const noexcept {return motion_.held();}
-        bool active() const noexcept {return motion_.active()||drive_;}
+        bool active() const noexcept {return motion_.active()||locked_||boltPull_>0||(mechanism()==Mechanism::Pistol&&drive_);}
+        Mechanism mechanism() const noexcept {return profile_?profile_->mechanism:Mechanism::Pistol;}
+        void shot() noexcept {fired_=true;if(mechanism()!=Mechanism::ManualBolt&&mechanism()!=Mechanism::Pistol)fireSeconds_=0;}
+        void cocked() noexcept {fired_=false;}
+        void payload(bool loaded,bool feeding) noexcept {payloadLoaded_=loaded;payloadFeeding_=feeding;}
+        bool takeEject() noexcept {return std::exchange(ejectPending_,false);}
+        rock::api::Hand operatingHand() const noexcept {return motion_.held()?hand_:rock::api::Hand::None;}
         bool takeRack() noexcept {return std::exchange(rackPending_,false);}
     private:
         SlideUpdate fail(const char* reason,std::uint32_t status=0) noexcept;
@@ -63,5 +71,9 @@ namespace diamond {
         rock::api::Hand blockedHand_{rock::api::Hand::None};
         bool targets_{},control_{},inputGate_{},drive_{},applied_{},closing_{},cleanupPending_{},clearTargetsPending_{};
         bool locked_{},rackLatched_{},rackPending_{},manualUnlock_{true};
+        bool fired_{},ejectLatched_{},ejectPending_{},closedReported_{};
+        bool payloadLoaded_{true},payloadFeeding_{};
+        float boltPull_{},fireSeconds_{-1};
+        rock::api::Hand visualHand_{rock::api::Hand::None};
     };
 }

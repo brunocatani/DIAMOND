@@ -20,7 +20,7 @@ add_subdirectory("${COMMON_LIB_F4VR_PATH}/CommonLibF4" "CommonLibF4" EXCLUDE_FRO
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
-add_library(DiamondProfile STATIC src/Profile.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/PouchConfig.cpp src/ReloadSounds.cpp)
+add_library(DiamondProfile STATIC src/Profile.cpp src/WeaponPack.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/PouchConfig.cpp src/ReloadSounds.cpp)
 target_compile_features(DiamondProfile PUBLIC cxx_std_23)
 target_include_directories(DiamondProfile PUBLIC src include "${RPS_SDK_ROOT}/SDK/ROCK/include")
 target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json)
@@ -33,7 +33,7 @@ target_compile_definitions(DiamondUI PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(DiamondUI PRIVATE /utf-8 /MP2)
 target_link_libraries(DiamondUI PUBLIC DiamondProfile PRIVATE spdlog::spdlog d3d11 d3dcompiler)
 
-add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeAmmoHUD.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/exports.def)
+add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeAmmoHUD.cpp src/NativeCasing.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/exports.def)
 target_compile_features(DIAMOND PRIVATE cxx_std_23)
 target_compile_definitions(DIAMOND PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 target_include_directories(DIAMOND PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
@@ -93,7 +93,6 @@ target_compile_definitions(DiamondReloadTests PRIVATE NOMINMAX WIN32_LEAN_AND_ME
 target_compile_options(DiamondReloadTests PRIVATE /UNDEBUG)
 add_test(NAME DiamondReloadTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json")
 add_test(NAME DiamondDrumReloadTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json" 0x2e6c)
-
 add_test(NAME DiamondReloadSoundTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json" 0xfa4 "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockSounds.json")
 add_executable(DiamondSoundTests tests/SoundTests.cpp)
 target_link_libraries(DiamondSoundTests PRIVATE DiamondProfile)
@@ -135,5 +134,25 @@ if(POST_BUILD_COPY_PLUGIN)
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockSounds.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/GlockSounds.json"
     COMMAND ${CMAKE_COMMAND} -E rm -f "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/AmmoPouch.json"
     DEPENDS DIAMOND DiamondProfileCheck
-    COMMENT "Validating and deploying the authored Glock slide variant pack")
+    COMMENT "Validating and deploying authored reload profiles")
+  foreach(weapon IN ITEMS RU556 M1A Timberwolf)
+    add_custom_command(TARGET DiamondTestProfile POST_BUILD
+      COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}.json"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Magazines.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}Magazines.json")
+  endforeach()
 endif()
+
+foreach(weapon IN ITEMS RU556 M1A Timberwolf)
+  add_test(NAME Diamond${weapon}Profiles COMMAND DiamondProfileCheck "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json")
+  add_test(NAME Diamond${weapon}Hands COMMAND DiamondMagazineHandsTests "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Magazines.json")
+endforeach()
+foreach(magazine IN ITEMS 0x4cb9 0x89ee 0x1ed3 0x89eb 0x267e 0x89e8 0x2684 0x89e3)
+  add_test(NAME DiamondRU556Reload_${magazine} COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/RU556.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/RU556Magazines.json" ${magazine})
+endforeach()
+foreach(magazine IN ITEMS 0x106f 0x1070 0x26b9 0x26ba)
+  add_test(NAME DiamondM1AReload_${magazine} COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/M1A.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/M1AMagazines.json" ${magazine})
+endforeach()
+foreach(magazine IN ITEMS 0x2071 0x2072)
+  add_test(NAME DiamondTimberwolfReload_${magazine} COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Timberwolf.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/TimberwolfMagazines.json" ${magazine})
+endforeach()

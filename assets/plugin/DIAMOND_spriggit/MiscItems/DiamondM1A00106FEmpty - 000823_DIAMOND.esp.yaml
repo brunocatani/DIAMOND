@@ -1,0 +1,13 @@
+FormKey: 000823:DIAMOND.esp
+EditorID: DiamondM1A00106FEmpty
+ObjectBounds:
+  First: -1, 0, -3
+  Second: 2, 7, 5
+Name:
+  TargetLanguage: English
+  Value: M14/M1A 10-round magazine (empty)
+Model:
+  File: DIAMOND\M1A00106FEmpty.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.13999999999999999

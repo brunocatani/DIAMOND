@@ -1,0 +1,13 @@
+FormKey: 000818:DIAMOND.esp
+EditorID: DiamondRU5560089E8Full
+ObjectBounds:
+  First: -1, -3, -15
+  Second: 1, 5, 4
+Name:
+  TargetLanguage: English
+  Value: RU556 40-round magazine (full)
+Model:
+  File: DIAMOND\RU5560089E8Full.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.6799999999999999

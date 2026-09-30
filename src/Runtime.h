@@ -14,7 +14,7 @@
 #include <optional>
 
 namespace diamond {
-    // Glock reload admission and owner-thread lifecycle. Reload Maker owns
+    // Authored reload admission and owner-thread lifecycle. Reload Maker owns
     // the authored motion/poses; the equipped game weapon owns ammunition.
     class Runtime {
     public:
@@ -33,9 +33,11 @@ namespace diamond {
         bool pouchInput(const rock::api::core::SnapshotV1&);
         void samplePalms(const rock::api::core::SnapshotV1&);
         void updateAmmoHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
-        std::optional<SlidePack> pack_;
+        struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;};
+        std::vector<WeaponEntry> catalog_;
+        const SlidePack* pack_{};
         const Profile* profile_{};
-        ResolvedSlidePack forms_;
+        const ResolvedSlidePack* forms_{};
         rock::api::Client rock_;
         const rock::api::weapon::ApiV1* weapon_{};
         const rock::api::weaponparts::ApiV1* parts_{};
@@ -71,12 +73,13 @@ namespace diamond {
         PouchUI pouchUI_;
         AmmoUI ammoUI_;
         std::uint64_t hudGripGeneration_{};
+        rock::api::Hand hudHand_{rock::api::Hand::None},pouchHand_{rock::api::Hand::None};
         rock::api::Transform hudPalmInWeapon_;
         rock::api::Transform pouchWorld_;
         bool pouchAvailable_{},pouchVisible_{},pouchInside_{},pouchFree_{},pouchNeedsConfigure_{};
         MagazineHands magazineHands_;
         bool pouchGrab_{},magazineGripFailed_{};
-        bool nativeReady_{},cleanupPending_{};
+        bool nativeReady_{},casingReady_{},cleanupPending_{};
         const char* lastSlideFailure_{};
         std::uint32_t lastSlideFailureStatus_{};
     };

@@ -1,0 +1,13 @@
+FormKey: 000813:DIAMOND.esp
+EditorID: DiamondRU556001ED3Empty
+ObjectBounds:
+  First: -1, -4, -9
+  Second: 2, 3, 4
+Name:
+  TargetLanguage: English
+  Value: RU556 20-round magazine (empty)
+Model:
+  File: DIAMOND\RU556001ED3Empty.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.16

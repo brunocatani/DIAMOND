@@ -74,6 +74,7 @@ SlidePack loadSlidePack(const std::filesystem::path& path) {return parseSlidePac
 SlidePack parseSlidePack(std::string_view bytes) {
     require(!bytes.empty()&&bytes.size()<=maximumBytes,"Slide pack exceeds 16 MiB or is empty");
     const auto root=Json::parse(bytes);
+    if(root.at("format")=="diamond-weapon-pack")return parseWeaponPack(bytes);
     require(root.at("format")=="reload-maker-glock-slide-pack"&&root.at("version")==1,"Expected native Glock slide pack version 1");
     SlidePack pack;pack.weapon=form(root.at("weapon"));
     require(pack.weapon==FormKey{"glock19x.esp",0xf9b},"Only Glock 19X is supported");
@@ -140,7 +141,9 @@ Pose sampleSlide(const Profile& profile,std::uint32_t track,float pull) {
     const auto index=static_cast<std::size_t>(std::floor(frame));
     const auto next=std::min(index+1,static_cast<std::size_t>(profile.frames-1));
     const auto weight=frame-static_cast<float>(index);
-    const auto& a=profile.tracks[track].poses[index];const auto& b=profile.tracks[track].poses[next];
+    return interpolate(profile.tracks[track].poses[index],profile.tracks[track].poses[next],weight);
+}
+Pose interpolate(const Pose& a,const Pose& b,float weight) {
     Pose result;
     for(std::size_t i=0;i<3;++i)result.position[i]=a.position[i]+weight*(b.position[i]-a.position[i]);
     result.scale=a.scale+weight*(b.scale-a.scale);

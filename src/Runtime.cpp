@@ -1,12 +1,13 @@
 #include "PCH.h"
 #include "Runtime.h"
 #include "NativeAmmoHUD.h"
+#include "NativeCasing.h"
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include <cstring>
 
 namespace diamond {
-void pulsePouchHaptic(float intensity) noexcept;
+void pulsePouchHaptic(float intensity,bool rightHand) noexcept;
 void Runtime::settings(const std::filesystem::path& path) {settingsPath_=path;reloadSettings(true);}
 bool Runtime::reloadSettings(bool createIfMissing) noexcept {
     try {
@@ -23,17 +24,20 @@ void Runtime::load(const std::filesystem::path& path) {
         spdlog::info("Imported physical Glock sound profiles={}",sounds_.size());
     }catch(const std::exception& error){spdlog::warn("Physical reload sounds unavailable: {}",error.what());}
 
-
-    if(!std::filesystem::exists(path)) {
-        spdlog::info("No Glock slide pack at {}; waiting for a tested Reload Maker export",path.string());return;
+    catalog_.clear();magazines_.clear();pack_=nullptr;forms_=nullptr;
+    for(const auto* name:{"Glock","RU556","M1A","Timberwolf"}) {
+        const auto profilePath=path.parent_path()/(std::string(name)+".json");
+        try {
+            auto pack=loadSlidePack(profilePath);
+            auto magazines=loadMagazines(path.parent_path()/(std::string(name)+"Magazines.json"));
+            validateMagazineCoverage(pack,magazines);
+            spdlog::info("Imported {}: variants={} magazines={}",name,pack.variants.size(),magazines.size());
+            catalog_.push_back({std::move(pack),{}});
+            for(auto& magazine:magazines)magazines_.push_back(std::move(magazine));
+        }catch(const std::exception& error){spdlog::error("{} disabled: {}",name,error.what());}
     }
-    try {
-        pack_=loadSlidePack(path);
-        magazines_=loadMagazines(path.parent_path()/"GlockMagazines.json");
-        validateMagazineCoverage(*pack_,magazines_);
-        spdlog::info("Imported Glock native slide pack: variants={} slots={}",pack_->variants.size(),pack_->slots.size());
-    }catch(const std::exception& error){pack_.reset();spdlog::error("Glock slide pack rejected: {}",error.what());}
 }
+
 bool Runtime::connect() {
     using namespace rock::api;
     if(callback_)return true;
@@ -67,8 +71,9 @@ bool Runtime::connect() {
     if(core->registerFrameCallbackForOwnerV1(rock_.owner(),&onFrame,this,&callback_)!=Status::Ok){
         paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;rock_.close();return false;
     }
-    slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_});
+    slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_,false,animation_});
     nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_},input_,animation_,grab_,contacts_,partCollision_});
+    casingReady_=native_casing::install();
     magazineHands_.connect(rock_.owner(),grab_,hands_,references_,animation_);
     const diagnostics::ApiV1* diagnostics{};
     if(rock_.acquire(2,diagnostics)!=Status::Ok)spdlog::warn("Pouch boundary renderer unavailable; reload remains active");
@@ -78,28 +83,24 @@ bool Runtime::connect() {
     return true;
 }
 void Runtime::resolveForms() {
-    forms_={};reset();
-    if(!pack_)return;
+    forms_=nullptr;pack_=nullptr;reset();
     auto* handler=RE::TESDataHandler::GetSingleton();if(!handler)return;
-    // CommonLib's lookup resolves regular/ESL load indexes from the active game.
     const auto resolve=[&](const FormKey& key){return handler->LookupFormID(key.localId,key.plugin);};
-    forms_.weapon=resolve(pack_->weapon);
-    // Verified Glock Magazine attach point and Standard receiver. Accessories
-    // never gate reload; an unexported receiver uses this complete tested curve.
-    forms_.magazineAttachPoint=handler->LookupFormID(0x5d4d7,"Fallout4.esm");
-    forms_.standardReceiver=handler->LookupFormID(0xfaf,"Glock19x.esp");
-    for(const auto& v:pack_->variants)forms_.variants.push_back({resolve(v.receiver),resolve(v.magazine)});
-    constexpr std::array<std::uint32_t,7> capacities{17,22,24,29,33,38,50};
-    std::array<WorldMagazineGrip,14> grips{};std::size_t gripCount{};
-    for(const auto& magazine:magazines_) {
-        const auto found=std::find(capacities.begin(),capacities.end(),magazine.capacity);if(found==capacities.end())continue;
-        const auto local=0x800u+2u*static_cast<std::uint32_t>(found-capacities.begin());
-        for(const auto id:{local,local+1})grips[gripCount++]={handler->LookupFormID(id,"DIAMOND.esp"),&magazine};
+    for(auto& entry:catalog_) {
+        entry.forms={};auto& forms=entry.forms;
+        forms.weapon=resolve(entry.pack.weapon);
+        forms.magazineAttachPoint=handler->LookupFormID(0x5d4d7,"Fallout4.esm");
+        forms.standardReceiver=resolve(entry.pack.standardReceiver);
+        for(const auto& v:entry.pack.variants)forms.variants.push_back({resolve(v.receiver),resolve(v.magazine)});
+        spdlog::info("Resolved {} {:06X}: liveWeapon={:08X} variants={}",entry.pack.weapon.plugin,entry.pack.weapon.localId,forms.weapon,forms.variants.size());
     }
+    std::array<WorldMagazineGrip,128> grips{};std::size_t gripCount{};
+    for(const auto& magazine:magazines_)for(const auto& form:{magazine.fullForm,magazine.emptyForm})
+        if(gripCount<grips.size())grips[gripCount++]={resolve(form),&magazine};
     magazineHands_.profiles(std::span(grips).first(gripCount));
     if(const auto config=pouchSettings_.take())pouchConfig_=config;
     if(pouchConfig_&&!pouch_.prepare(*pouchConfig_))spdlog::error("Ammo pouch model preparation failed; pouch supply disabled");
-    spdlog::info("Resolved Glock form={:08X}; {} receiver/magazine variants",forms_.weapon,forms_.variants.size());
+
 }
 void Runtime::reset() noexcept {
     checkedWeapon_=checkedComposition_=0;checkedCollision_=0;profile_=nullptr;world_=skeleton_=provider_=0;reported_=-1;faulted_=false;resetPending_=true;
@@ -109,7 +110,7 @@ void Runtime::report(int state,const char* message) {
     reported_=state;spdlog::info("Preflight: {}",message);
 }
 void Runtime::clearMechanisms() {
-    native_ammo_hud::replace(false);ammoUI_.hide();hudGripGeneration_=0;
+    native_casing::manual(0);native_ammo_hud::replace(false);ammoUI_.hide();hudGripGeneration_=0;
     reportSlide(slide_.clear());cleanupPending_=!reload_.clear();slide_.externalControl(false);
     if(cleanupPending_)report(14,"reload cleanup pending on provider owner thread");
 }
@@ -125,14 +126,15 @@ void Runtime::reportSlide(const SlideUpdate& update) {
 void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void* context) noexcept {
     if(!snapshot||!context)return;
     auto& runtime=*static_cast<Runtime*>(context);
-    if(runtime.faulted_){native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
+    if(runtime.faulted_){native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
     try {
         runtime.samplePalms(*snapshot);
         runtime.pouchGrab_=runtime.pouchInput(*snapshot);
         runtime.frame(*snapshot);
+        native_casing::manual(runtime.reload_.bound()&&runtime.slide_.mechanism()==Mechanism::ManualBolt&&runtime.casingReady_&&runtime.forms_?runtime.forms_->weapon:0);
         const auto& pouch=runtime.pouch_.config();
         const bool feedback=runtime.pouchAvailable_&&runtime.reload_.canSupplyMagazine()&&pouch.haptics&&pouch.hapticIntensity>0;
-        if(runtime.pouchFeedback_.update(feedback,snapshot->deltaSeconds,pouch.hapticInterval))pulsePouchHaptic(pouch.hapticIntensity);
+        if(runtime.pouchFeedback_.update(feedback,snapshot->deltaSeconds,pouch.hapticInterval))pulsePouchHaptic(pouch.hapticIntensity,runtime.reload_.supplyHand()==rock::api::Hand::Right);
         rock::api::hands::HeadPoseV1 head;Point viewer{};
         const bool headValid=runtime.hands_->getHeadPose(runtime.rock_.owner(),&head)==rock::api::Status::Ok&&head.valid&&
             head.sample.worldGeneration==snapshot->worldGeneration&&head.sample.skeletonGeneration==snapshot->skeletonGeneration&&
@@ -145,10 +147,10 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
                 !runtime.pouchInside_?PouchHint::Outside:runtime.pouchFree_?PouchHint::Ready:PouchHint::Busy;
             runtime.pouchUI_.present(pouch,runtime.pouchWorld_,*snapshot,hint,runtime.pouchInside_,headValid?&viewer:nullptr);
         }else runtime.pouchUI_.hide();
-        const bool failed=!runtime.magazineHands_.update(*snapshot,runtime.reload_.ownsMagazineHand());
+        const bool failed=!runtime.magazineHands_.update(*snapshot,runtime.reload_.ownsMagazineHand()?runtime.reload_.supplyHand():rock::api::Hand::None,runtime.slide_.operatingHand());
         if(failed&&!runtime.magazineGripFailed_)spdlog::warn("Saved world-magazine grip rejected; released its visual/drive leases");
         runtime.magazineGripFailed_=failed;
-    }catch(...){native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
+    }catch(...){native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
 }
 void Runtime::samplePalms(const rock::api::core::SnapshotV1& frame) {
     using namespace rock::api;palms_={};
@@ -162,18 +164,19 @@ void Runtime::samplePalms(const rock::api::core::SnapshotV1& frame) {
 }
 void Runtime::updateAmmoHUD(const rock::api::core::SnapshotV1& frame,const Point* viewer) {
     using namespace rock::api;
+    Hand firing=Hand::Right;weapon_->getPrimaryHandV1(rock_.owner(),&firing);const auto palm=firing==Hand::Right?0:1;
     const auto close=[&]{ammoUI_.hide();native_ammo_hud::replace(false);};
-    if(!reload_.bound()||!viewer||!palms_[0]||frame.menuBlocking||frame.configBlocking){close();return;}
+    if(!forms_||!reload_.bound()||!viewer||!palms_[palm]||frame.menuBlocking||frame.configBlocking){close();return;}
     weapon::EquippedWeaponGripStateV1 grip;
     constexpr unsigned required=1u|16u;
     if(weapon_->getEquippedWeaponGripStateV1(rock_.owner(),&grip)!=Status::Ok||(grip.flags&required)!=required||
-        grip.weaponGenerationKey!=checkedWeapon_||grip.weaponFormId!=forms_.weapon||!validTransform(grip.weaponWorld)){close();return;}
-    if(hudGripGeneration_!=grip.weaponGenerationKey) {
+        grip.weaponGenerationKey!=checkedWeapon_||grip.weaponFormId!=forms_->weapon||!validTransform(grip.weaponWorld)){close();return;}
+    if(hudGripGeneration_!=grip.weaponGenerationKey||hudHand_!=firing) {
         // Capture the actual firing-palm placement once for this weapon binding.
         // The existing grip API only supplies hand-in-weapon baselines while a
         // support grip is active; requiring those would hide one-handed pistols.
-        hudPalmInWeapon_=compose(inverse(grip.weaponWorld),*palms_[0]);
-        hudGripGeneration_=grip.weaponGenerationKey;
+        hudPalmInWeapon_=compose(inverse(grip.weaponWorld),*palms_[palm]);
+        hudGripGeneration_=grip.weaponGenerationKey;hudHand_=firing;
     }
     const auto pose=weaponHudPose(grip.weaponWorld,hudPalmInWeapon_,*viewer);
     native_ammo_hud::replace(ammoUI_.present(reload_.ammo(),pose));
@@ -199,21 +202,23 @@ bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     if(frame.menuBlocking||frame.configBlocking||(frame.lifecycleFlags&writes)!=writes) {
         pouchPress_.reset();return false;
     }
+    const auto supply=reload_.supplyHand();const auto palm=supply==Hand::Left?1:0;
+    if(pouchHand_!=supply){pouchPress_.reset();pouchHand_=supply;}
     input::RawWandButtonStateV1 grab;grab::HandInteractionStateV1 interaction;
-    const bool available=pouchVisible_&&palms_[1]&&
-        input_->v1_1.v1.getRawWandButtonStateV1(rock_.owner(),Hand::Left,2,&grab)==Status::Ok&&grab.available;
-    const bool inside=available&&insidePouch(pouch_.config(),pouchWorld_,{palms_[1]->translate[0],palms_[1]->translate[1],palms_[1]->translate[2]});
-    const bool free=inside&&grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),Hand::Left,&interaction)==Status::Ok&&
+    const bool available=pouchVisible_&&palms_[palm]&&
+        input_->v1_1.v1.getRawWandButtonStateV1(rock_.owner(),supply,2,&grab)==Status::Ok&&grab.available;
+    const bool inside=available&&insidePouch(pouch_.config(),pouchWorld_,{palms_[palm]->translate[0],palms_[palm]->translate[1],palms_[palm]->translate[2]});
+    const bool free=inside&&grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),supply,&interaction)==Status::Ok&&
         interaction.worldGeneration==frame.worldGeneration&&interaction.skeletonGeneration==frame.skeletonGeneration&&interaction.providerGeneration==frame.providerGeneration&&
         interaction.frameIndex<=frame.frameIndex&&frame.frameIndex-interaction.frameIndex<=1&&pouchHandFree(interaction);
-    pouchAvailable_=free&&reload_.canSupplyMagazine();
+    pouchAvailable_=free&&reload_.canSupplyMagazine()&&(supply==Hand::Left||reload_.supportsRightMagazine());
     pouchInside_=inside;pouchFree_=free;
     return pouchPress_.update(available,grab.held!=0,inside,pouchAvailable_);
 }
 void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     using namespace rock::api;
     if(resetPending_||cleanupPending_){clearMechanisms();resetPending_=false;if(cleanupPending_)return;}
-    if(!pack_){report(0,"waiting for Glock slide pack; no interaction authority acquired");return;}
+    if(catalog_.empty()){report(0,"no valid weapon packs; no interaction authority acquired");return;}
     const auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     if(!snapshot.providerReady||!snapshot.frikSkeletonReady||snapshot.menuBlocking||snapshot.configBlocking||(snapshot.lifecycleFlags&writes)!=writes){
         if(reported_!=1)spdlog::info("Reload lifecycle suspended: frame={} ready={} skeleton={} menu={} config={} flags={:08X} reason={}",
@@ -228,10 +233,13 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     weapon::EquippedWeaponStateV1 equipped;
     const auto drawn=static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::Valid)|static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::WeaponDrawn);
     if(weapon_->getEquippedWeaponStateV1(rock_.owner(),&equipped)!=Status::Ok||
-        equipped.weaponFormId!=forms_.weapon||!forms_.weapon||(equipped.flags&drawn)!=drawn){
+        (equipped.flags&drawn)!=drawn){
         clearMechanisms();
-        checkedWeapon_=checkedComposition_=0;report(2,"supported Glock is not equipped");return;
+        checkedWeapon_=checkedComposition_=0;report(2,"supported weapon is not equipped");return;
     }
+    const auto selectedWeapon=std::find_if(catalog_.begin(),catalog_.end(),[&](const auto& value){return value.forms.weapon&&value.forms.weapon==equipped.weaponFormId;});
+    if(selectedWeapon==catalog_.end()) {clearMechanisms();pack_=nullptr;forms_=nullptr;checkedWeapon_=checkedComposition_=0;report(2,"supported weapon is not equipped");return;}
+    pack_=&selectedWeapon->pack;forms_=&selectedWeapon->forms;
     paper::api::PaperRuntimeStateV1 paperState;
     if(!paper_->getRuntimeStateV1(paperOwner_,&paperState)||paperState.weaponFormId!=equipped.weaponFormId||
         paperState.weaponGenerationKey!=equipped.weaponGenerationKey||paperState.worldGeneration!=snapshot.worldGeneration||
@@ -256,7 +264,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     std::array<weapon::WeaponCompositionEntryV1,weapon::kMaxCompositionEntries> entries;
     std::uint32_t count{};
     if(weapon_->copyWeaponCompositionEntriesV1(rock_.owner(),entries.data(),static_cast<std::uint32_t>(entries.size()),&count)!=Status::Ok||count>entries.size())return;
-    const int selected=selectSlideVariant(forms_,composition,std::span(entries).first(count));
+    const int selected=selectSlideVariant(*forms_,composition,std::span(entries).first(count));
     if(selected<0){
         profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
         report(5,"equipped magazine is unsupported, missing or ambiguous");
@@ -264,14 +272,14 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
         return;
     }
     profile_=&pack_->variants[static_cast<std::size_t>(selected)].profile;
-    if(std::none_of(entries.begin(),entries.begin()+count,[&](const auto& e){return (e.flags&1)&&!(e.flags&2)&&e.omodFormId==forms_.variants[selected].receiver;}))
-        spdlog::info("Receiver has no exported match; using complete standard Glock motion for the supported magazine");
+    if(std::none_of(entries.begin(),entries.begin()+count,[&](const auto& e){return (e.flags&1)&&!(e.flags&2)&&e.omodFormId==forms_->variants[selected].receiver;}))
+        spdlog::info("Receiver has no exported match; using complete standard receiver motion for the supported magazine");
     std::uint32_t copied{},total{};
     if(parts_->copySources(rock_.owner(),equipped.weaponGenerationKey,sources_.data(),static_cast<std::uint32_t>(sources_.size()),&copied,&total)!=Status::Ok||
         !copied||copied!=total||copied>sources_.size()){report(6,"waiting for complete native source catalog");return;}
     checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
     spdlog::info("Selected slide profile={} receiver={:08X} magazine={:08X} followers={} samples={}",profile_->recipeId,
-        forms_.variants[selected].receiver,forms_.variants[selected].magazine,profile_->slideTracks.size(),profile_->frames);
+        forms_->variants[selected].receiver,forms_->variants[selected].magazine,profile_->slideTracks.size(),profile_->frames);
     const auto resolved=bindSlideSources(*profile_,equipped.weaponFormId,equipped.weaponGenerationKey,std::span(sources_).first(copied));
     if(resolved.status!=SourceBindingStatus::Ready) {
         report(7,"native slide binding incomplete; control remains inactive");
@@ -282,6 +290,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     SlideBinding binding;binding.generation=equipped.weaponGenerationKey;binding.weaponForm=equipped.weaponFormId;
     binding.anchorKey=resolved.anchor;binding.trackKeys=resolved.tracks;
     for(const auto i:profile_->slideTracks)spdlog::info("Slide follower {} -> source {}",profile_->tracks[i].runtimePath,binding.trackKeys[i]);
+    if(profile_->mechanism==Mechanism::ManualBolt&&!casingReady_){report(16,"manual bolt casing event unavailable; weapon authority not acquired");return;}
     const auto& targets=resolved.targets;const auto targetCount=resolved.count;
     const auto status=slide_.bind(*profile_,binding,std::span(targets).first(targetCount));
     if(status!=Status::Ok){report(11,"slide grab target admission failed");spdlog::warn("Slide bind status={} colliders={}",static_cast<unsigned>(status),targetCount);return;}
@@ -301,12 +310,11 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     if(magazine!=magazines_.end()) {
         const auto sound=std::find_if(sounds_.begin(),sounds_.end(),[&](const auto& value){return value.magazine==magazineRecord;});
         if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds_.end()?nullptr:&*sound)) {
-
             clearMechanisms();report(13,"reload scene/native binding failed; no physical reload authority acquired");return;
         }
         slide_.externalControl(true);
     }else spdlog::info("No authored left-hand magazine grip; retaining slide-only behavior for {:06X}",magazineRecord.localId);
-    spdlog::info("Glock slide ready: colliders={} followers={} authoringFrame={}; grab the slide with the free hand",targetCount,profile_->slideTracks.size(),binding.anchorKey);
+    spdlog::info("Weapon mechanism ready: colliders={} followers={} authoringFrame={}; grab the slide with the free hand",targetCount,profile_->slideTracks.size(),binding.anchorKey);
     report(8,"slide grab and full follower motion ready");
     const bool fullReload=reload_.bound();
     const auto update=fullReload?reload_.update(snapshot,paperState,slide_,pouchGrab_):slide_.update(snapshot,paperState);reportSlide(update);
