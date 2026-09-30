@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "Runtime.h"
+#include "NativeAmmoHUD.h"
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include <cstring>
@@ -65,6 +66,7 @@ bool Runtime::connect() {
     const diagnostics::ApiV1* diagnostics{};
     if(rock_.acquire(2,diagnostics)!=Status::Ok)spdlog::warn("Pouch boundary renderer unavailable; reload remains active");
     pouchUI_.connect(rock_.owner(),diagnostics);
+    ammoUI_.connect();
     spdlog::info("Bound regular ROCK/PAPER; chest pouch supply and saved world-magazine grips; nativeReady={}",nativeReady_);
     return true;
 }
@@ -100,6 +102,7 @@ void Runtime::report(int state,const char* message) {
     reported_=state;spdlog::info("Preflight: {}",message);
 }
 void Runtime::clearMechanisms() {
+    native_ammo_hud::replace(false);ammoUI_.hide();hudGripGeneration_=0;
     reportSlide(slide_.clear());cleanupPending_=!reload_.clear();slide_.externalControl(false);
     if(cleanupPending_)report(14,"reload cleanup pending on provider owner thread");
 }
@@ -115,7 +118,7 @@ void Runtime::reportSlide(const SlideUpdate& update) {
 void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void* context) noexcept {
     if(!snapshot||!context)return;
     auto& runtime=*static_cast<Runtime*>(context);
-    if(runtime.faulted_){runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
+    if(runtime.faulted_){native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
     try {
         runtime.samplePalms(*snapshot);
         runtime.pouchGrab_=runtime.pouchInput(*snapshot);
@@ -123,21 +126,22 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
         const auto& pouch=runtime.pouch_.config();
         const bool feedback=runtime.pouchAvailable_&&runtime.reload_.canSupplyMagazine()&&pouch.haptics&&pouch.hapticIntensity>0;
         if(runtime.pouchFeedback_.update(feedback,snapshot->deltaSeconds,pouch.hapticInterval))pulsePouchHaptic(pouch.hapticIntensity);
+        rock::api::hands::HeadPoseV1 head;Point viewer{};
+        const bool headValid=runtime.hands_->getHeadPose(runtime.rock_.owner(),&head)==rock::api::Status::Ok&&head.valid&&
+            head.sample.worldGeneration==snapshot->worldGeneration&&head.sample.skeletonGeneration==snapshot->skeletonGeneration&&
+            head.sample.providerGeneration==snapshot->providerGeneration&&head.sample.frameIndex<=snapshot->frameIndex&&snapshot->frameIndex-head.sample.frameIndex<=1;
+        if(headValid)std::copy_n(head.transform.translate,3,viewer.begin());
+        runtime.updateAmmoHUD(*snapshot,headValid?&viewer:nullptr);
         if(runtime.pouchVisible_) {
             const auto hint=snapshot->menuBlocking||snapshot->configBlocking?PouchHint::Paused:
                 !runtime.reload_.canSupplyMagazine()?PouchHint::Unavailable:
                 !runtime.pouchInside_?PouchHint::Outside:runtime.pouchFree_?PouchHint::Ready:PouchHint::Busy;
-            rock::api::hands::HeadPoseV1 head;Point viewer{};
-            const bool headValid=runtime.hands_->getHeadPose(runtime.rock_.owner(),&head)==rock::api::Status::Ok&&head.valid&&
-                head.sample.worldGeneration==snapshot->worldGeneration&&head.sample.skeletonGeneration==snapshot->skeletonGeneration&&
-                head.sample.providerGeneration==snapshot->providerGeneration&&head.sample.frameIndex<=snapshot->frameIndex&&snapshot->frameIndex-head.sample.frameIndex<=1;
-            if(headValid)std::copy_n(head.transform.translate,3,viewer.begin());
             runtime.pouchUI_.present(pouch,runtime.pouchWorld_,*snapshot,hint,runtime.pouchInside_,headValid?&viewer:nullptr);
         }else runtime.pouchUI_.hide();
         const bool failed=!runtime.magazineHands_.update(*snapshot,runtime.reload_.ownsMagazineHand());
         if(failed&&!runtime.magazineGripFailed_)spdlog::warn("Saved world-magazine grip rejected; released its visual/drive leases");
         runtime.magazineGripFailed_=failed;
-    }catch(...){runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
+    }catch(...){native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
 }
 void Runtime::samplePalms(const rock::api::core::SnapshotV1& frame) {
     using namespace rock::api;palms_={};
@@ -148,6 +152,24 @@ void Runtime::samplePalms(const rock::api::core::SnapshotV1& frame) {
         collision_->copyPlayerColliderDescriptorsV1(rock_.owner(),colliders.data(),static_cast<unsigned>(colliders.size()),&count)!=Status::Ok||count>colliders.size())return;
     const auto values=std::span(colliders).first(count);
     palms_[0]=palmSample(values,sample,frame,Hand::Right);palms_[1]=palmSample(values,sample,frame,Hand::Left);
+}
+void Runtime::updateAmmoHUD(const rock::api::core::SnapshotV1& frame,const Point* viewer) {
+    using namespace rock::api;
+    const auto close=[&]{ammoUI_.hide();native_ammo_hud::replace(false);};
+    if(!reload_.bound()||!viewer||!palms_[0]||frame.menuBlocking||frame.configBlocking){close();return;}
+    weapon::EquippedWeaponGripStateV1 grip;
+    constexpr unsigned required=1u|16u;
+    if(weapon_->getEquippedWeaponGripStateV1(rock_.owner(),&grip)!=Status::Ok||(grip.flags&required)!=required||
+        grip.weaponGenerationKey!=checkedWeapon_||grip.weaponFormId!=forms_.weapon||!validTransform(grip.weaponWorld)){close();return;}
+    if(hudGripGeneration_!=grip.weaponGenerationKey) {
+        // Capture the actual firing-palm placement once for this weapon binding.
+        // The existing grip API only supplies hand-in-weapon baselines while a
+        // support grip is active; requiring those would hide one-handed pistols.
+        hudPalmInWeapon_=compose(inverse(grip.weaponWorld),*palms_[0]);
+        hudGripGeneration_=grip.weaponGenerationKey;
+    }
+    const auto pose=weaponHudPose(grip.weaponWorld,hudPalmInWeapon_,*viewer);
+    native_ammo_hud::replace(ammoUI_.present(reload_.ammo(),pose));
 }
 bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     using namespace rock::api;

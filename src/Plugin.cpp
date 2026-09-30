@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "Runtime.h"
+#include "NativeAmmoHUD.h"
 #include <Windows.h>
 #include <ShlObj_core.h>
 #include <memory>
@@ -61,6 +62,7 @@ extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadIn
         const std::unique_ptr<wchar_t,decltype(&CoTaskMemFree)> documents(raw,&CoTaskMemFree);
         if(FAILED(result)||!documents)return false;
         runtime().settings(std::filesystem::path(documents.get())/"My Games/Fallout4VR/Mods_Config/DIAMOND/DIAMOND.ini");
+        (void)diamond::native_ammo_hud::install();
         runtime().load(std::filesystem::path(executable.data()).parent_path()/"Data/F4SE/Plugins/DIAMOND/Glock.json");
         const auto* messaging=F4SE::GetMessagingInterface();
         if(!messaging||!messaging->RegisterListener(&onMessage))return false;

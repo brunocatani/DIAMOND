@@ -5,6 +5,7 @@
 #include "AmmoPouch.h"
 #include "PouchSettingsMailbox.h"
 #include "PouchUI.h"
+#include "AmmoUI.h"
 #include "PalmSample.h"
 #include "MagazineHands.h"
 #include <ROCK/Client.h>
@@ -31,6 +32,7 @@ namespace diamond {
         void clearMechanisms();
         bool pouchInput(const rock::api::core::SnapshotV1&);
         void samplePalms(const rock::api::core::SnapshotV1&);
+        void updateAmmoHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
         std::optional<SlidePack> pack_;
         const Profile* profile_{};
         ResolvedSlidePack forms_;
@@ -66,6 +68,9 @@ namespace diamond {
         std::filesystem::path settingsPath_;
         PouchSettingsMailbox pouchSettings_;
         PouchUI pouchUI_;
+        AmmoUI ammoUI_;
+        std::uint64_t hudGripGeneration_{};
+        rock::api::Transform hudPalmInWeapon_;
         rock::api::Transform pouchWorld_;
         bool pouchAvailable_{},pouchVisible_{},pouchInside_{},pouchFree_{},pouchNeedsConfigure_{};
         MagazineHands magazineHands_;

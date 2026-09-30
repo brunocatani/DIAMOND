@@ -224,8 +224,10 @@ int main(int argc,char** argv) {
     for(int i=0;i<10;++i)step();assert(contactLease&&heldReference==insertionReference&&consumed==0);
     handAt(0);for(int i=0;i<8;++i)step();blocked=false;
     assert(!absent&&!carried&&rounds==mag.capacity&&!poseLease&&!leftGate&&!reservation&&slide.locked()&&rightGate&&consumed==1&&dropped==1);
+    assert(reload.ammo().active&&reload.ammo().magazine==mag.capacity&&!reload.ammo().chambered);
     assert(references.contains(abandoned)&&!guideLease&&!contactLease&&!installedCollisionSuppressed);
     reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();assert(!slide.locked()&&!slide.active()&&!rightGate&&paperLease&&shells==0);
+    assert(reload.ammo().magazine==mag.capacity-1&&reload.ammo().chambered);
     // Rack a live chamber: exactly one engine shell and one native round.
     grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
     hand=transform(sampleSlide(profile,profile.slideTrack,1));step();assert(shells==1&&rounds==mag.capacity-1);
@@ -268,10 +270,13 @@ int main(int argc,char** argv) {
     assert(rounds==1&&!rightGate);
     handAt(mag.travel);for(int i=0;i<5;++i)step();handAt(0);for(int i=0;i<8;++i)step();
     assert(!absent&&rounds==mag.capacity+1&&!rightGate&&!slide.active());
+    assert(reload.ammo().magazinePresent&&reload.ammo().magazine==mag.capacity&&reload.ammo().chambered);
     --rounds;step();assert(rounds==mag.capacity&&!rightGate); // fire immediately, no rack
     reloadHeld=true;step();reloadHeld=false;for(int i=0;i<5;++i)step();
     assert(absent&&rounds==1&&!rightGate);
+    assert(!reload.ammo().magazinePresent&&reload.ammo().magazine==0&&reload.ammo().chambered);
     rounds=0;step();assert(rightGate); // retained chamber can fire once without a magazine
+    assert(reload.ammo().magazine==0&&!reload.ammo().chambered);
     // An empty full manual pull stays back, including over-pull and release.
     ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
     hand=transform(sampleSlide(profile,profile.slideTrack,1));step();assert(slide.locked());

@@ -1,6 +1,7 @@
 #pragma once
 #include "NativeReload.h"
 #include "SlideDriver.h"
+#include "AmmoState.h"
 #include <ROCK/InputV1_2.h>
 #include <ROCK/Animation.h>
 #include <ROCK/GrabV1_3.h>
@@ -27,6 +28,10 @@ namespace diamond {
         bool canSupplyMagazine() const noexcept {return profile_&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
         bool clear() noexcept;
         bool bound() const noexcept {return profile_!=nullptr;}
+        WeaponAmmo ammo() const noexcept {
+            const bool present=magazine_.phase()==MagazinePhase::Seated;
+            return {profile_&&present?lastCount_-(chambered_&&lastCount_?1u:0u):0u,chambered_,present,profile_!=nullptr};
+        }
     private:
         bool clearHand() noexcept;
         bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);
