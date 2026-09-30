@@ -59,6 +59,7 @@ PouchConfig loadPouchConfig(const std::filesystem::path& path,bool createIfMissi
     for(int axis=0;axis<3;++axis){result.chestLocal.translate[axis]=static_cast<float>(values[1+axis]);result.grabCenter[axis]=static_cast<float>(values[8+axis]);result.grabHalfExtents[axis]=static_cast<float>(values[11+axis]);}
     result.chestLocal.scale=static_cast<float>(values[7]);result.enabled=values[0]!=0;result.haptics=values[14]!=0;
     result.hapticIntensity=static_cast<float>(values[15]);result.hapticInterval=static_cast<float>(values[16]);
+    result.showGrabZone=values[17]!=0;
     if(!validTransform(result.chestLocal))throw std::runtime_error("Invalid DIAMOND pouch rotation");return result;
 }
 bool insidePouch(const PouchConfig& config,const rock::api::Transform& world,const Point& hand) noexcept {

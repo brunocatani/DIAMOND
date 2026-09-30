@@ -10,7 +10,7 @@ namespace diamond {
     struct PouchConfig {
         rock::api::Transform chestLocal;
         Point grabCenter{},grabHalfExtents{};
-        bool enabled{true},haptics{true};
+        bool enabled{true},haptics{true},showGrabZone{true};
         float hapticIntensity{.35f},hapticInterval{.12f};
     };
     PouchConfig loadPouchConfig(const std::filesystem::path&,bool createIfMissing=false);

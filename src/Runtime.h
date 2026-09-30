@@ -3,6 +3,8 @@
 #include "SlideDriver.h"
 #include "ReloadDriver.h"
 #include "AmmoPouch.h"
+#include "PouchSettingsMailbox.h"
+#include "PouchUI.h"
 #include "MagazineHands.h"
 #include <ROCK/Client.h>
 #include <ROCK/InputV1_2.h>
@@ -58,8 +60,10 @@ namespace diamond {
         PouchPress pouchPress_;
         PouchFeedback pouchFeedback_;
         std::filesystem::path settingsPath_;
-        std::uint32_t settingsThread_{};
-        bool pouchSettingsDirty_{},pouchAvailable_{};
+        PouchSettingsMailbox pouchSettings_;
+        PouchUI pouchUI_;
+        rock::api::Transform pouchWorld_;
+        bool pouchAvailable_{},pouchVisible_{},pouchInside_{},pouchFree_{},pouchNeedsConfigure_{};
         MagazineHands magazineHands_;
         bool pouchGrab_{},magazineGripFailed_{};
         bool nativeReady_{},cleanupPending_{};

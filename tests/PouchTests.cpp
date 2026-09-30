@@ -4,6 +4,10 @@
 #include <fstream>
 #include <iterator>
 #include <DIAMOND/Configuration.h>
+#include "PouchSettingsMailbox.h"
+#include "PouchGuide.h"
+#include <thread>
+#include <atomic>
 using namespace diamond;
 int main(int argc,char** argv) {
     assert(argc==2);const std::filesystem::path path=argv[1];std::filesystem::remove(path);
@@ -41,6 +45,25 @@ int main(int argc,char** argv) {
     const auto custom=read();const auto changed=loadPouchConfig(path,true);
     assert(changed.chestLocal.translate[0]==-4.25f&&changed.chestLocal.scale==1.5f&&!changed.haptics&&validTransform(changed.chestLocal));
     assert(read()==custom);
+    // PALM's settings caller and ROCK's frame callback are different threads.
+    // The production mailbox publishes complete snapshots and keeps the latest.
+    PouchSettingsMailbox mailbox;std::atomic_bool done{};
+    std::thread producer([&]{for(int n=1;n<=1000;++n){auto value=config;value.chestLocal.translate[0]=float(n);value.grabCenter[0]=float(-n);mailbox.publish(value);}done=true;});
+    int last=0;
+    while(!done.load()){if(const auto value=mailbox.take()){assert(value->chestLocal.translate[0]==-value->grabCenter[0]);last=static_cast<int>(value->chestLocal.translate[0]);}std::this_thread::yield();}
+    producer.join();if(const auto value=mailbox.take())last=static_cast<int>(value->chestLocal.translate[0]);assert(last==1000&&!mailbox.take());
+    const auto lines=pouchBoundary(config,pouch,PouchHint::Ready);
+    assert(lines.size()==12);
+    for(const auto& line:lines)for(const auto* endpoint:{line.startGame,line.endGame}) {
+        const auto local=transformPoint(inverse(pouch),{endpoint[0],endpoint[1],endpoint[2]});
+        for(int axis=0;axis<3;++axis)assert(std::abs(std::abs(local[axis]-config.grabCenter[axis])-config.grabHalfExtents[axis])<.001f);
+    }
+    for(int axis=0;axis<3;++axis) {
+        auto within=config.grabCenter,outside=within;within[axis]+=.99f*config.grabHalfExtents[axis];outside[axis]+=1.01f*config.grabHalfExtents[axis];
+        assert(insidePouch(config,pouch,transformPoint(pouch,within))&&!insidePouch(config,pouch,transformPoint(pouch,outside)));
+    }
+    const Point viewer{2400,-400,150};const auto hint=pouchHintPose(config,pouch,viewer);assert(hint&&std::abs(hint->physicalWidth/hint->physicalHeight-4.f)<.001f);
+    float facing=0;for(int i=0;i<3;++i)facing+=hint->front[i]*(viewer[i]-hint->center[i]);assert(facing>0);
     for(const auto invalid:{"nan","999","invalid"}) {
         {std::ofstream out(path);out<<"[Pouch]\nfScale = "<<invalid<<'\n';}
         bool rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);

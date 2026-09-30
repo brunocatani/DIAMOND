@@ -4,8 +4,8 @@
 
 namespace diamond::configuration {
     inline constexpr char kReloadExport[]="DIAMONDAPI_ReloadSettingsV1";
-    // PALM calls this on its F4SE game-thread action path after saving the INI.
-    // False means the file was rejected or could not be applied.
+    // PALM calls this on its F4SE task thread after saving the INI. Validated
+    // values are queued for the animation frame owner; false means rejection.
     using ReloadSettings=bool(*)() noexcept;
     struct Setting {
         const char* section;const char* key;const char* label;const char* defaultValue;
@@ -22,13 +22,14 @@ namespace diamond::configuration {
         Setting{"Pouch","fScale","Pouch size","0.8",false,.1,3,.05},
         Setting{"GrabArea","fCenterX","Pickup center X","0.0",false,-30,30,.1},
         Setting{"GrabArea","fCenterY","Pickup center Y","4.0",false,-30,30,.1},
-        Setting{"GrabArea","fCenterZ","Pickup center Z","5.0",false,-30,30,.1},
-        Setting{"GrabArea","fHalfWidth","Pickup half width","9.0",false,1,30,.1},
-        Setting{"GrabArea","fHalfHeight","Pickup half height","7.0",false,1,30,.1},
-        Setting{"GrabArea","fHalfDepth","Pickup half depth","8.0",false,1,30,.1},
+        Setting{"GrabArea","fCenterZ","Pickup center Z","3.0",false,-30,30,.1},
+        Setting{"GrabArea","fHalfWidth","Pickup half width","4.0",false,1,30,.1},
+        Setting{"GrabArea","fHalfHeight","Pickup half height","3.0",false,1,30,.1},
+        Setting{"GrabArea","fHalfDepth","Pickup half depth","3.0",false,1,30,.1},
         Setting{"Feedback","bHaptics","Pouch hover vibration","true",true,0,1,1},
         Setting{"Feedback","fHapticIntensity","Vibration strength","0.35",false,0,1,.01},
-        Setting{"Feedback","fHapticIntervalSeconds","Vibration interval","0.12",false,.05,1,.01}
+        Setting{"Feedback","fHapticIntervalSeconds","Vibration interval","0.12",false,.05,1,.01},
+        Setting{"Feedback","bShowGrabZone","Show grab zone boundary","true",true,0,1,1}
     };
     constexpr const Setting* find(std::string_view key) noexcept {
         for(const auto& setting:kSettings)if(key==setting.key)return &setting;return nullptr;
