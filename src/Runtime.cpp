@@ -92,6 +92,8 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     if(!pack_){report(0,"waiting for Glock slide pack; no interaction authority acquired");return;}
     const auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     if(!snapshot.providerReady||!snapshot.frikSkeletonReady||snapshot.menuBlocking||snapshot.configBlocking||(snapshot.lifecycleFlags&writes)!=writes){
+        if(reported_!=1)spdlog::info("Reload lifecycle suspended: frame={} ready={} skeleton={} menu={} config={} flags={:08X} reason={}",
+            snapshot.frameIndex,snapshot.providerReady,snapshot.frikSkeletonReady,snapshot.menuBlocking,snapshot.configBlocking,snapshot.lifecycleFlags,static_cast<unsigned>(snapshot.lastLifecycleReason));
         clearMechanisms();
         checkedWeapon_=checkedComposition_=0;report(1,"suspended by lifecycle/menu");return;
     }

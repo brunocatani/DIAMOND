@@ -15,7 +15,7 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
     std::uint32_t count{};
     if(!native_.count(binding.weaponForm,count)||!native_.bindMagazine(profile,api_.slide.owner,*api_.slide.parts,binding.weaponForm,binding.generation,sources))return false;
     profile_=&profile;binding_=binding;lastCount_=count;chambered_=count>0;
-    spdlog::info("Reload ready: capacity={} grip={} magazine={:06X}; X eject, left-hand insertion, X/rack release",profile.capacity,profile.gripId,profile.record.localId);
+    spdlog::info("Reload ready: capacity={} loaded={} grip={} magazine={:06X}; physical left X eject, left-hand insertion, X/rack release",profile.capacity,count,profile.gripId,profile.record.localId);
     return true;
 }
 bool ReloadDriver::clearHand() noexcept {
@@ -34,7 +34,7 @@ bool ReloadDriver::clear() noexcept {
         const auto status=api_.slide.paper->clear(api_.slide.paperOwner);
         if(status==paper::api::PaperResultV1::Ok||status==paper::api::PaperResultV1::UnknownOwner)paperLease_=false;
     }
-    pressSequence_=0;inputSeen_=emptyLatched_=chambered_=feedOnClose_=inserted_=false;
+    lastRawInput_.fill(0);inputSeen_=xArmed_=emptyLatched_=chambered_=feedOnClose_=inserted_=false;
     return ok&&!rightGate_&&!inputLease_&&!paperLease_;
 }
 bool ReloadDriver::gate(const core::SnapshotV1& frame,Hand hand,std::uint32_t flags) noexcept {
@@ -60,9 +60,9 @@ bool ReloadDriver::handPose(const core::SnapshotV1& frame,const Transform& magaz
     if(api_.animation->setHandVisualAuthorityV1(api_.slide.owner,&pose)!=Status::Ok)return false;
     handLease_=true;return true;
 }
-SlideUpdate ReloadDriver::fail(const char* reason,SlideDriver& slide) noexcept {
+SlideUpdate ReloadDriver::fail(const char* reason,SlideDriver& slide,std::uint32_t status) noexcept {
     slide.clear();clear();slide.externalControl(false);
-    return {SlideEvent::Failed,reason};
+    return {SlideEvent::Failed,reason,status};
 }
 SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState,SlideDriver& slide) {
     if(!profile_)return slide.update(frame,paperState);
@@ -72,16 +72,48 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     paper::physical_reload::Request request;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
     request.observedFrame=paperState.frameIndex;request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;
     request.rockProviderGeneration=frame.providerGeneration;request.paperProviderGeneration=paperState.paperProviderGeneration;
-    if(api_.slide.paper->acquire(api_.slide.paperOwner,&request)!=paper::api::PaperResultV1::Ok)return fail("PAPER declined physical reload session",slide);
+    const auto paperResult=api_.slide.paper->acquire(api_.slide.paperOwner,&request);
+    if(paperResult!=paper::api::PaperResultV1::Ok) {
+        paper::physical_reload::State lease;
+        const auto read=api_.slide.paper->read(api_.slide.paperOwner,&lease);
+        spdlog::warn("Reload PAPER rejected: result={} stateFlags={:08X} frame={} observed={} leaseRead={} active={} owner={} expires={}",
+            static_cast<unsigned>(paperResult),paperState.statusFlags,frame.frameIndex,paperState.frameIndex,static_cast<unsigned>(read),lease.active,lease.owner,lease.expiresAfterFrame);
+        return fail("PAPER declined physical reload session",slide,static_cast<std::uint32_t>(paperResult));
+    }
     paperLease_=true;
     input::v1_2::ReloadInputRequest capture;capture.weaponFormId=binding_.weaponForm;capture.weaponGenerationKey=binding_.generation;
     if(api_.input->v1_1.v1.getSample(api_.slide.owner,&capture.sample)!=Status::Ok||api_.input->setReloadInput(api_.slide.owner,&capture)!=Status::Ok)
         return fail("X reload input lease unavailable",slide);
     inputLease_=true;input::v1_2::ReloadInputState button;
     if(api_.input->getReloadInput(api_.slide.owner,&button)!=Status::Ok||!button.active||button.owner!=api_.slide.owner)return fail("X reload input lease lost",slide);
-    bool pressed=inputSeen_&&button.pressSequence!=pressSequence_;pressSequence_=button.pressSequence;inputSeen_=true;
+    // Input 1.2 owns the game's X routing, but its press stream is intentionally
+    // drained during any SuppressOpenVrGameInput lease (including our right
+    // firing gate). The published raw level remains physical. Require release
+    // after acquisition/unavailable input; never replay a held UI button.
+    bool pressed=false;
+    for(std::size_t index=0;index<2;++index) {
+        const auto physical=index==0?Hand::Left:Hand::Right;
+        input::RawWandButtonStateV1 raw;
+        const auto status=api_.input->v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,physical,7,&raw);
+        const bool available=status==Status::Ok&&raw.available&&raw.availabilityReason==input::InputAvailabilityReasonV1::Available&&raw.sampleAgeMilliseconds<=100;
+        const auto signature=(available?1u:0u)|(raw.held?2u:0u)|(static_cast<std::uint32_t>(raw.availabilityReason)<<2)|(static_cast<std::uint32_t>(status)<<8);
+        if(!inputSeen_||signature!=lastRawInput_[index]) {
+            spdlog::info("Reload input: hand={} rawAvailable={} held={} reason={} status={} ageMs={} captureHand={} captureHeld={} pressSeq={} rightGate={}",
+                index==0?"left-X":"right-A",available,raw.held,static_cast<unsigned>(raw.availabilityReason),static_cast<unsigned>(status),raw.sampleAgeMilliseconds,
+                static_cast<unsigned>(button.hand),button.held,button.pressSequence,rightGate_);
+            lastRawInput_[index]=signature;
+        }
+        if(index==0) {
+            if(!available)xArmed_=false;
+            else if(!raw.held)xArmed_=true;
+            else if(xArmed_){pressed=true;xArmed_=false;}
+        }
+    }
+    if(!inputSeen_)spdlog::info("Reload ownership active: frame={} PAPER flags={:08X} X owner={} hand={}",frame.frameIndex,paperState.statusFlags,button.owner,static_cast<unsigned>(button.hand));
+    inputSeen_=true;
     std::uint32_t count{};
     if(!native_.count(binding_.weaponForm,count))return fail("native equipped ammunition unavailable",slide);
+    if(count!=lastCount_)spdlog::info("Reload native count: {} -> {} magazinePhase={} chamber={} locked={}",lastCount_,count,static_cast<unsigned>(magazine_.phase()),chambered_,slide.locked());
     if(count<lastCount_)chambered_=count>0;
     lastCount_=count;
     if(magazine_.phase()==MagazinePhase::Seated&&count==0&&!emptyLatched_) {

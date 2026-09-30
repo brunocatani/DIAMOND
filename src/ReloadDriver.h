@@ -23,15 +23,15 @@ namespace diamond {
         bool clearHand() noexcept;
         bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);
         bool gate(const rock::api::core::SnapshotV1&,rock::api::Hand,std::uint32_t) noexcept;
-        SlideUpdate fail(const char*,SlideDriver&) noexcept;
+        SlideUpdate fail(const char*,SlideDriver&,std::uint32_t status=0) noexcept;
         ReloadServices api_;
         NativeReload native_;
         MagazineMotion magazine_;
         const MagazineProfile* profile_{};
         SlideBinding binding_;
-        std::uint64_t pressSequence_{};
         std::uint32_t lastCount_{};
+        std::array<std::uint32_t,2> lastRawInput_{};
         bool inputLease_{},paperLease_{},leftGate_{},rightGate_{},handLease_{},reservation_{};
-        bool inputSeen_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{};
+        bool inputSeen_{},xArmed_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{};
     };
 }
