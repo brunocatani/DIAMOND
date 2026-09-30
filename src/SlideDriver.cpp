@@ -52,7 +52,7 @@ SlideUpdate SlideDriver::clear() noexcept {
         if(targetStatus==Status::Ok||targetStatus==Status::OwnerNotRegistered||targetStatus==Status::OwnerRevoked)targets_=false;
         else if(!status)status=0x40000u|static_cast<std::uint32_t>(targetStatus);
     }
-    profile_=nullptr;motion_.reset();hand_=Hand::None;gripSequence_=0;
+    profile_=nullptr;motion_.reset();hand_=Hand::None;gripSequence_=0;locked_=rackLatched_=rackPending_=false;
     if(!inputGate_)firing_=Hand::None;
     cleanupPending_=status!=0;clearTargetsPending_=cleanupPending_;
     if(status){result.event=SlideEvent::Failed;result.reason="cleanup incomplete; will retry on owner thread";result.status=status;}
@@ -61,7 +61,7 @@ SlideUpdate SlideDriver::clear() noexcept {
 SlideUpdate SlideDriver::fail(const char* reason,std::uint32_t status) noexcept {
     auto result=SlideUpdate{SlideEvent::Failed,reason,status,motion_.progress(),motion_.peak()};
     if(gripSequence_){blockedSequence_=gripSequence_;blockedHand_=hand_;}
-    const auto cleanup=releaseControl();motion_.reset();hand_=Hand::None;gripSequence_=0;
+    const auto cleanup=releaseControl();motion_.reset();hand_=Hand::None;gripSequence_=0;locked_=rackLatched_=rackPending_=false;
     if(!inputGate_)firing_=Hand::None;
     cleanupPending_=cleanup!=0;clearTargetsPending_=false;
     if(cleanup){result.reason="cleanup incomplete after slide failure";result.status=cleanup;}
@@ -90,7 +90,8 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         paperState.rockProviderGeneration!=frame.providerGeneration||paperState.frameIndex>frame.frameIndex||frame.frameIndex-paperState.frameIndex>1)return clear();
 
     Hand firing{};if(api_.weapon->getPrimaryHandV1(api_.owner,&firing)!=Status::Ok||(firing!=Hand::Left&&firing!=Hand::Right))return clear();
-    if(control_&&firing!=firing_)return clear();
+    if((control_||inputGate_)&&firing!=firing_)return clear();
+    firing_=firing;
     parts::WeaponPartGripStateV1 grip;
     Hand holding=Hand::None;
     for(auto hand:{Hand::Left,Hand::Right}) {
@@ -116,6 +117,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         if(!readHand(frame,holding,hand))return fail("tracked hand unavailable");
         hand_=holding;gripSequence_=grip.gripSequence;firing_=firing;closing_=false;
         motion_.begin(*profile_,transformPoint(inverse(anchor.world),position(hand.transform)));
+        if(locked_)rackLatched_=true;
         event={SlideEvent::Grabbed,"using full exported follower curves",0,motion_.progress(),motion_.peak()};
     }
     if(!std::isfinite(frame.deltaSeconds)||frame.deltaSeconds<0)return fail("invalid frame timing");
@@ -123,18 +125,25 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         hands::HandFrameV1 hand;
         if(!readHand(frame,hand_,hand))return fail("tracked hand lost while pulling");
         motion_.pull(transformPoint(inverse(anchor.world),position(hand.transform)));
-    }else motion_.tick(frame.deltaSeconds);
+        if(locked_&&motion_.overpulled())locked_=false;
+        if(locked_)motion_.holdOpen();
+        if(!rackLatched_&&motion_.progress()>=.98f){rackPending_=true;rackLatched_=true;}
+        if(motion_.progress()<.5f)rackLatched_=false;
+    }else if(locked_)motion_.holdOpen();
+    else motion_.tick(frame.deltaSeconds);
 
-    // Acquire/renew only while this gesture is operating the mechanism. Normal
-    // native firing/reload behavior resumes after the closed pose is applied.
-    paper::physical_reload::Request request;
-    request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
-    request.observedFrame=paperState.frameIndex;request.worldGeneration=frame.worldGeneration;
-    request.skeletonGeneration=frame.skeletonGeneration;request.rockProviderGeneration=frame.providerGeneration;
-    request.paperProviderGeneration=paperState.paperProviderGeneration;
-    const auto paperResult=api_.paper->acquire(api_.paperOwner,&request);
-    if(paperResult!=paper::api::PaperResultV1::Ok)return fail("PAPER declined slide control",static_cast<std::uint32_t>(paperResult));
-    control_=true;
+    // The slide-only path leases PAPER for its gesture. A full reload session
+    // owns that lease externally and keeps it after the slide returns.
+    if(!api_.externalControl) {
+        paper::physical_reload::Request request;
+        request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
+        request.observedFrame=paperState.frameIndex;request.worldGeneration=frame.worldGeneration;
+        request.skeletonGeneration=frame.skeletonGeneration;request.rockProviderGeneration=frame.providerGeneration;
+        request.paperProviderGeneration=paperState.paperProviderGeneration;
+        const auto paperResult=api_.paper->acquire(api_.paperOwner,&request);
+        if(paperResult!=paper::api::PaperResultV1::Ok)return fail("PAPER declined slide control",static_cast<std::uint32_t>(paperResult));
+        control_=true;
+    }
     input::HandInputSuppressionRequestV1 suppress;
     suppress.hand=firing_;suppress.leaseFrames=2;
     suppress.flags=static_cast<std::uint32_t>(input::HandInputSuppressionFlagV1::SuppressOpenVrGameInput);
@@ -155,7 +164,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         if(matches==profile_->slideTracks.size()) {
             if(closing_) {
                 const auto peak=motion_.peak();const auto cleanup=releaseControl();if(cleanup)return fail("closed-pose cleanup incomplete",cleanup);
-                motion_.reset();gripSequence_=0;hand_=firing_=Hand::None;
+                motion_.reset();rackLatched_=false;gripSequence_=0;hand_=firing_=Hand::None;
                 return {SlideEvent::Returned,"all followers reached closed pose",0,0,peak};
             }
             if(!applied_&&event.event==SlideEvent::None)event={SlideEvent::DrivesApplied,"all followers applied",0,motion_.progress(),motion_.peak()};

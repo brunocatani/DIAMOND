@@ -163,5 +163,24 @@ int main(int argc,char** argv) {
     failClearOnce=true;assert(driver.clear().event==diamond::SlideEvent::Failed&&paperLease&&inputGate&&submittedCount);
     assert(step(driver).event==diamond::SlideEvent::Cancelled&&!paperLease&&!inputGate&&!submittedCount&&!targets);
     driver.clear();assert(driveClears>=5&&targetClears>=2);
+    // Session-level PAPER ownership survives closing; catch hold drives the
+    // same complete follower group without a physical hand gesture.
+    held=false;driver.externalControl(true);paperLease=true;bind();driver.lockOpen();
+    for(int i=0;i<30;++i){step(driver);assert(driver.locked()&&driver.progress()==1);checkFollowers(1);assert(!driver.takeRack());}
+    ++gripSequence;held=true;pullTo(1);step(driver);assert(driver.locked()&&!driver.takeRack());
+    pullTo(.8f);step(driver);assert(driver.locked()&&driver.progress()==1); // cannot push through catch
+    pullTo(1);
+    const auto closed=diamond::transformPoint(diamond::transform(diamond::sampleSlide(profile,profile.slideTrack,0)),contact);
+    const auto open=handPoint;for(int i=0;i<3;++i)handPoint[i]+=(open[i]-closed[i])*.1f;
+    step(driver);assert(!driver.locked()&&!driver.takeRack());
+    held=false;returned=false;for(int i=0;i<30;++i)returned|=step(driver).event==diamond::SlideEvent::Returned;
+    assert(returned&&paperLease&&!inputGate); // only Runtime may clear session lease
+    // A loaded manual rack emits one event; lingering or regrabbing at the
+    // rear endpoint cannot emit another until the slide travels forward.
+    ++gripSequence;held=true;pullTo(0);step(driver);pullTo(1);step(driver);assert(driver.takeRack());
+    for(int i=0;i<5;++i){step(driver);assert(!driver.takeRack());}
+    held=false;frame.deltaSeconds=0;step(driver);++gripSequence;held=true;pullTo(1);step(driver);assert(!driver.takeRack());
+    pullTo(.4f);step(driver);pullTo(1);step(driver);assert(driver.takeRack());
+    held=false;frame.deltaSeconds=1.f/90;driver.clear();paperLease=false;
     std::cout<<"PASS: full Glock stroke and independent barrel rotation/translation, moving weapon coordinates, spring return, provider/priority/tracking failures and cleanup\n";
 }

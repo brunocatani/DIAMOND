@@ -1,0 +1,27 @@
+#pragma once
+#include "Magazine.h"
+#include <ROCK/WeaponParts.h>
+#include <memory>
+
+namespace diamond {
+    // All calls are on ROCK's owner thread. No hooks and no retained native
+    // equipped-item pointers: reacquire and match the item for each operation.
+    class NativeReload {
+    public:
+        NativeReload();
+        ~NativeReload();
+        bool initialize() noexcept;
+        bool count(std::uint32_t weapon,std::uint32_t& output) const noexcept;
+        bool fill(std::uint32_t weapon,std::uint32_t count) const noexcept;
+        bool ejectShell(std::uint32_t weapon) const noexcept;
+        bool bindMagazine(const MagazineProfile&,rock::api::OwnerToken,
+            const rock::api::weaponparts::ApiV1&,std::uint32_t weapon,std::uint64_t generation,
+            std::span<const rock::api::weaponparts::SourceV1>);
+        bool present(const rock::api::Transform& world,bool magazineAbsent,bool carried) noexcept;
+        void clear() noexcept;
+    private:
+        bool ready_{};
+        struct Scene;
+        std::unique_ptr<Scene> scene_;
+    };
+}

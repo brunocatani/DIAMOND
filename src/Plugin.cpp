@@ -57,7 +57,7 @@ extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadIn
         runtime().load(std::filesystem::path(executable.data()).parent_path()/"Data/F4SE/Plugins/DIAMOND/Glock.json");
         const auto* messaging=F4SE::GetMessagingInterface();
         if(!messaging||!messaging->RegisterListener(&onMessage))return false;
-        spdlog::info("DIAMOND Load complete; Glock slide pull/return test, native magazine and ammo handling retained");return true;
+        spdlog::info("DIAMOND Load complete; Glock lock/eject/left-hand insertion test; magazine physics deferred");return true;
     }catch(const std::exception& error){try{spdlog::error("DIAMOND Load failed: {}",error.what());}catch(...){}return false;}
     catch(...){OutputDebugStringA("DIAMOND Load failed\n");return false;}
 }

@@ -1,14 +1,15 @@
 #pragma once
 #include "Admission.h"
 #include "SlideDriver.h"
+#include "ReloadDriver.h"
 #include <ROCK/Client.h>
 #include <ROCK/InputV1_2.h>
 #include <PAPERPhysicalReloadApi.h>
 #include <optional>
 
 namespace diamond {
-    // Glock slide test: configuration admission, normal ROCK part grab, sampled
-    // follower motion and owner-thread cleanup. Ammunition remains native.
+    // Glock reload admission and owner-thread lifecycle. Reload Maker owns
+    // the authored motion/poses; the equipped game weapon owns ammunition.
     class Runtime {
     public:
         void load(const std::filesystem::path& profilePath);
@@ -20,6 +21,7 @@ namespace diamond {
         void frame(const rock::api::core::SnapshotV1&);
         void report(int state,const char* message);
         void reportSlide(const SlideUpdate& update);
+        void clearMechanisms();
         std::optional<SlidePack> pack_;
         const Profile* profile_{};
         ResolvedSlidePack forms_;
@@ -28,6 +30,8 @@ namespace diamond {
         const rock::api::weaponparts::ApiV1* parts_{};
         const rock::api::hands::ApiV1* hands_{};
         const rock::api::input::v1_2::Api* input_{};
+        const rock::api::animation::ApiV1* animation_{};
+        const rock::api::grab::ApiV1* grab_{};
         const paper::physical_reload::ApiV1* physical_{};
         const paper::api::PaperProviderApiV1* paper_{};
         std::uint64_t callback_{},paperOwner_{};
@@ -39,6 +43,9 @@ namespace diamond {
         bool faulted_{};
         bool resetPending_{};
         SlideDriver slide_;
+        ReloadDriver reload_;
+        std::vector<MagazineProfile> magazines_;
+        bool nativeReady_{},cleanupPending_{};
         const char* lastSlideFailure_{};
         std::uint32_t lastSlideFailureStatus_{};
     };

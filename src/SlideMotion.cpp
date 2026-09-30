@@ -37,7 +37,7 @@ bool validTransform(const rock::api::Transform& t) noexcept {
     return true;
 }
 void SlideMotion::begin(const Profile& profile,const Point& hand) {
-    handStart_=hand;held_=true;
+    handStart_=hand;held_=true;overpulled_=false;
     const auto current=transform(sampleSlide(profile,profile.slideTrack,progress_));
     const auto contact=transformPoint(inverse(current),hand);
     // Just as in Reload Maker, project the physical grab point onto the source
@@ -49,6 +49,14 @@ void SlideMotion::begin(const Profile& profile,const Point& hand) {
 void SlideMotion::pull(const Point& hand) noexcept {
     if(!held_)return;
     Point desired{};for(int i=0;i<3;++i){if(!std::isfinite(hand[i]))return;desired[i]=curveStart_[i]+hand[i]-handStart_[i];}
+    if(keyCount_>1) {
+        const auto& end=curve_[keyCount_-1].point;const auto& start=curve_[0].point;
+        float beyond=0,length=0;
+        for(int i=0;i<3;++i){const auto axis=end[i]-start[i];beyond+=(desired[i]-end[i])*axis;length+=axis*axis;}
+        // A catch-held slide is already at the last sampled pose. A deliberate
+        // extra pull releases it without inventing another barrel/slide pose.
+        overpulled_=overpulled_||(length>1e-8f&&beyond>=length*.05f);
+    }
     float best=std::numeric_limits<float>::max(),progress=progress_;
     for(std::size_t i=1;i<keyCount_;++i){
         const auto& a=curve_[i-1];const auto& b=curve_[i];

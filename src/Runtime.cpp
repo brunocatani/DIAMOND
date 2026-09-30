@@ -11,6 +11,8 @@ void Runtime::load(const std::filesystem::path& path) {
     }
     try {
         pack_=loadSlidePack(path);
+        magazines_=loadMagazines(path.parent_path()/"GlockMagazines.json");
+        validateMagazineCoverage(*pack_,magazines_);
         spdlog::info("Imported Glock native slide pack: variants={} slots={}",pack_->variants.size(),pack_->slots.size());
     }catch(const std::exception& error){pack_.reset();spdlog::error("Glock slide pack rejected: {}",error.what());}
 }
@@ -29,7 +31,8 @@ bool Runtime::connect() {
     if(rock_.connect(query,"DIAMOND")!=Status::Ok)return false;
     const core::ApiV1* core{};
     if(rock_.acquire(5,core)!=Status::Ok||rock_.acquire(1,weapon_)!=Status::Ok||
-        rock_.acquire(3,parts_)!=Status::Ok||rock_.acquire(3,input_)!=Status::Ok||rock_.acquire(1,hands_)!=Status::Ok){rock_.close();return false;}
+        rock_.acquire(3,parts_)!=Status::Ok||rock_.acquire(3,input_)!=Status::Ok||rock_.acquire(1,hands_)!=Status::Ok||
+        rock_.acquire(3,animation_)!=Status::Ok||rock_.acquire(3,grab_)!=Status::Ok){rock_.close();return false;}
     paper_=paper::api::PaperApi::inst;
     paper::api::PaperConsumerRegistrationV1 registration;
     std::memcpy(registration.modName,"DIAMOND",8);
@@ -42,7 +45,8 @@ bool Runtime::connect() {
         paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;rock_.close();return false;
     }
     slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_});
-    spdlog::info("Bound regular ROCK/PAPER; Glock slide pull-and-return test active, native ammunition unchanged");
+    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,&input_->v1_1.v1,physical_},input_,animation_,grab_});
+    spdlog::info("Bound regular ROCK/PAPER; Glock reload test, magazine physics deferred; nativeReady={}",nativeReady_);
     return true;
 }
 void Runtime::resolveForms() {
@@ -63,6 +67,10 @@ void Runtime::report(int state,const char* message) {
     if(reported_==state)return;
     reported_=state;spdlog::info("Preflight: {}",message);
 }
+void Runtime::clearMechanisms() {
+    reportSlide(slide_.clear());cleanupPending_=!reload_.clear();slide_.externalControl(false);
+    if(cleanupPending_)report(14,"reload cleanup pending on provider owner thread");
+}
 void Runtime::reportSlide(const SlideUpdate& update) {
     if(update.event==SlideEvent::None)return;
     if(update.event==SlideEvent::Failed){
@@ -75,27 +83,27 @@ void Runtime::reportSlide(const SlideUpdate& update) {
 void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void* context) noexcept {
     if(!snapshot||!context)return;
     auto& runtime=*static_cast<Runtime*>(context);
-    if(runtime.faulted_){runtime.slide_.clear();return;}
-    try{runtime.frame(*snapshot);}catch(...){runtime.slide_.clear();runtime.faulted_=true;OutputDebugStringA("DIAMOND slide control stopped after callback failure\n");}
+    if(runtime.faulted_){runtime.slide_.clear();runtime.reload_.clear();return;}
+    try{runtime.frame(*snapshot);}catch(...){runtime.slide_.clear();runtime.reload_.clear();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
 }
 void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     using namespace rock::api;
-    if(resetPending_){reportSlide(slide_.clear());resetPending_=false;}
+    if(resetPending_||cleanupPending_){clearMechanisms();resetPending_=false;if(cleanupPending_)return;}
     if(!pack_){report(0,"waiting for Glock slide pack; no interaction authority acquired");return;}
     const auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     if(!snapshot.providerReady||!snapshot.frikSkeletonReady||snapshot.menuBlocking||snapshot.configBlocking||(snapshot.lifecycleFlags&writes)!=writes){
-        reportSlide(slide_.clear());
+        clearMechanisms();
         checkedWeapon_=checkedComposition_=0;report(1,"suspended by lifecycle/menu");return;
     }
     if(world_!=snapshot.worldGeneration||skeleton_!=snapshot.skeletonGeneration||provider_!=snapshot.providerGeneration){
-        reportSlide(slide_.clear());
+        clearMechanisms();
         checkedWeapon_=checkedComposition_=0;world_=snapshot.worldGeneration;skeleton_=snapshot.skeletonGeneration;provider_=snapshot.providerGeneration;
     }
     weapon::EquippedWeaponStateV1 equipped;
     const auto drawn=static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::Valid)|static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::WeaponDrawn);
     if(weapon_->getEquippedWeaponStateV1(rock_.owner(),&equipped)!=Status::Ok||
         equipped.weaponFormId!=forms_.weapon||!forms_.weapon||(equipped.flags&drawn)!=drawn){
-        reportSlide(slide_.clear());
+        clearMechanisms();
         checkedWeapon_=checkedComposition_=0;report(2,"supported Glock is not equipped");return;
     }
     paper::api::PaperRuntimeStateV1 paperState;
@@ -103,20 +111,22 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
         paperState.weaponGenerationKey!=equipped.weaponGenerationKey||paperState.worldGeneration!=snapshot.worldGeneration||
         paperState.skeletonGeneration!=snapshot.skeletonGeneration||paperState.rockProviderGeneration!=snapshot.providerGeneration||
         paperState.frameIndex>snapshot.frameIndex||snapshot.frameIndex-paperState.frameIndex>1){
-        reportSlide(slide_.clear());
+        clearMechanisms();
         checkedWeapon_=checkedComposition_=0;report(3,"waiting for matching PAPER snapshot");return;
     }
     weapon::WeaponCompositionStateV1 composition;
     if(weapon_->getWeaponCompositionStateV1(rock_.owner(),&composition)!=Status::Ok||
-        composition.weaponGenerationKey!=equipped.weaponGenerationKey||!composition.compositionSignature){reportSlide(slide_.clear());checkedWeapon_=0;report(4,"waiting for weapon composition");return;}
+        composition.weaponGenerationKey!=equipped.weaponGenerationKey||!composition.compositionSignature){clearMechanisms();checkedWeapon_=0;report(4,"waiting for weapon composition");return;}
     SampleV1 partsSample;
-    if(parts_->getSample(rock_.owner(),&partsSample)!=Status::Ok){reportSlide(slide_.clear());checkedWeapon_=0;report(4,"waiting for weapon-part publication");return;}
+    if(parts_->getSample(rock_.owner(),&partsSample)!=Status::Ok){clearMechanisms();checkedWeapon_=0;report(4,"waiting for weapon-part publication");return;}
     if(checkedWeapon_==composition.weaponGenerationKey&&checkedComposition_==composition.compositionSignature&&checkedCollision_==partsSample.collisionGeneration){
-        const bool wasBound=slide_.bound();const auto update=slide_.update(snapshot,paperState);reportSlide(update);
+        const bool fullReload=reload_.bound(),wasBound=slide_.bound();const auto update=fullReload?reload_.update(snapshot,paperState,slide_):slide_.update(snapshot,paperState);reportSlide(update);
+        if(fullReload&&update.event==SlideEvent::Failed){clearMechanisms();report(15,"reload stopped; redraw/reconfigure after resolving the logged failure");return;}
         if((wasBound||update.event==SlideEvent::Cancelled)&&!slide_.bound())checkedWeapon_=0;
         return;
     }
-    reportSlide(slide_.clear());
+    clearMechanisms();
+    if(cleanupPending_)return;
     std::array<weapon::WeaponCompositionEntryV1,weapon::kMaxCompositionEntries> entries;
     std::uint32_t count{};
     if(weapon_->copyWeaponCompositionEntriesV1(rock_.owner(),entries.data(),static_cast<std::uint32_t>(entries.size()),&count)!=Status::Ok||count>entries.size())return;
@@ -157,9 +167,19 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
             target.sourceKey,target.bodyId,static_cast<unsigned>(result),resolution.matched,resolution.winningOwnerToken,resolution.groupId,static_cast<unsigned>(resolution.grabMode),won);
         accepted=accepted&&won;
     }
-    if(!accepted){reportSlide(slide_.clear());report(12,"ROCK did not grant every slide grab target");return;}
+    if(!accepted){clearMechanisms();report(12,"ROCK did not grant every slide grab target");return;}
+    const auto& magazineRecord=pack_->variants[static_cast<std::size_t>(selected)].magazine;
+    const auto magazine=std::find_if(magazines_.begin(),magazines_.end(),[&](const auto& value){return value.record==magazineRecord;});
+    if(magazine!=magazines_.end()) {
+        if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied))) {
+            clearMechanisms();report(13,"reload scene/native binding failed; no physical reload authority acquired");return;
+        }
+        slide_.externalControl(true);
+    }else spdlog::info("No authored left-hand magazine grip; retaining slide-only behavior for {:06X}",magazineRecord.localId);
     spdlog::info("Glock slide ready: colliders={} followers={} authoringFrame={}; grab the slide with the free hand",targetCount,profile_->slideTracks.size(),binding.anchorKey);
     report(8,"slide grab and full follower motion ready");
-    reportSlide(slide_.update(snapshot,paperState));
+    const bool fullReload=reload_.bound();
+    const auto update=fullReload?reload_.update(snapshot,paperState,slide_):slide_.update(snapshot,paperState);reportSlide(update);
+    if(fullReload&&update.event==SlideEvent::Failed){clearMechanisms();report(15,"reload stopped; redraw/reconfigure after resolving the logged failure");}
 }
 }

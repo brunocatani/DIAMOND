@@ -19,6 +19,8 @@ namespace diamond {
         void release() noexcept { held_=false; }
         void tick(float seconds) noexcept;
         void reset() noexcept {progress_=peak_=0;held_=false;}
+        void holdOpen() noexcept {progress_=1;peak_=1;}
+        bool overpulled() const noexcept {return overpulled_;}
         float progress() const noexcept {return progress_;}
         float peak() const noexcept {return peak_;}
         bool held() const noexcept {return held_;}
@@ -29,6 +31,6 @@ namespace diamond {
         std::size_t keyCount_{};
         Point handStart_{},curveStart_{};
         float progress_{},peak_{};
-        bool held_{};
+        bool held_{},overpulled_{};
     };
 }

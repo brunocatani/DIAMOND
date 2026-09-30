@@ -1,0 +1,37 @@
+#pragma once
+#include "NativeReload.h"
+#include "SlideDriver.h"
+#include <ROCK/InputV1_2.h>
+#include <ROCK/Animation.h>
+#include <ROCK/Grab.h>
+
+namespace diamond {
+    struct ReloadServices {
+        SlideServices slide;
+        const rock::api::input::v1_2::Api* input{};
+        const rock::api::animation::ApiV1* animation{};
+        const rock::api::grab::ApiV1* grab{};
+    };
+    class ReloadDriver {
+    public:
+        bool connect(ReloadServices services) noexcept {api_=services;return native_.initialize();}
+        bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>);
+        SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&);
+        bool clear() noexcept;
+        bool bound() const noexcept {return profile_!=nullptr;}
+    private:
+        bool clearHand() noexcept;
+        bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);
+        bool gate(const rock::api::core::SnapshotV1&,rock::api::Hand,std::uint32_t) noexcept;
+        SlideUpdate fail(const char*,SlideDriver&) noexcept;
+        ReloadServices api_;
+        NativeReload native_;
+        MagazineMotion magazine_;
+        const MagazineProfile* profile_{};
+        SlideBinding binding_;
+        std::uint64_t pressSequence_{};
+        std::uint32_t lastCount_{};
+        bool inputLease_{},paperLease_{},leftGate_{},rightGate_{},handLease_{},reservation_{};
+        bool inputSeen_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{};
+    };
+}

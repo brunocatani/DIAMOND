@@ -6,6 +6,7 @@
 #include <ROCK/Weapon.h>
 #include <ROCK/WeaponParts.h>
 #include <PAPERPhysicalReloadApi.h>
+#include <utility>
 
 namespace diamond {
     struct SlideServices {
@@ -16,6 +17,7 @@ namespace diamond {
         const rock::api::weapon::ApiV1* weapon{};
         const rock::api::input::ApiV1* input{};
         const paper::physical_reload::ApiV1* paper{};
+        bool externalControl{};
     };
     struct SlideBinding {
         std::uint64_t generation{},anchorKey{};
@@ -40,6 +42,13 @@ namespace diamond {
         SlideUpdate clear() noexcept;
         bool bound() const noexcept {return profile_!=nullptr;}
         float progress() const noexcept {return motion_.progress();}
+        void externalControl(bool value) noexcept {api_.externalControl=value;}
+        void lockOpen() noexcept {locked_=true;motion_.holdOpen();}
+        void releaseLock() noexcept {locked_=false;}
+        bool locked() const noexcept {return locked_;}
+        bool held() const noexcept {return motion_.held();}
+        bool active() const noexcept {return motion_.active()||drive_;}
+        bool takeRack() noexcept {return std::exchange(rackPending_,false);}
     private:
         SlideUpdate fail(const char* reason,std::uint32_t status=0) noexcept;
         std::uint32_t releaseControl() noexcept;
@@ -52,5 +61,6 @@ namespace diamond {
         std::uint64_t gripSequence_{},blockedSequence_{},firstDriveFrame_{},lastDriveFrame_{};
         rock::api::Hand blockedHand_{rock::api::Hand::None};
         bool targets_{},control_{},inputGate_{},drive_{},applied_{},closing_{},cleanupPending_{},clearTargetsPending_{};
+        bool locked_{},rackLatched_{},rackPending_{};
     };
 }

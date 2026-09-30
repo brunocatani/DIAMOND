@@ -20,12 +20,12 @@ add_subdirectory("${COMMON_LIB_F4VR_PATH}/CommonLibF4" "CommonLibF4" EXCLUDE_FRO
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
-add_library(DiamondProfile STATIC src/Profile.cpp src/Admission.cpp src/SlideMotion.cpp)
+add_library(DiamondProfile STATIC src/Profile.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp)
 target_compile_features(DiamondProfile PUBLIC cxx_std_23)
 target_include_directories(DiamondProfile PUBLIC src "${RPS_SDK_ROOT}/SDK/ROCK/include")
 target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json)
 
-add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/exports.def)
+add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/exports.def)
 target_compile_features(DIAMOND PRIVATE cxx_std_23)
 target_compile_definitions(DIAMOND PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 target_include_directories(DIAMOND PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
@@ -70,11 +70,24 @@ target_link_libraries(DiamondVariantTests PRIVATE DiamondProfile nlohmann_json::
 target_compile_options(DiamondVariantTests PRIVATE /UNDEBUG)
 add_test(NAME DiamondVariantTests COMMAND DiamondVariantTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/glock-native-sources.json")
 
+add_executable(DiamondMagazineTests tests/MagazineTests.cpp)
+target_link_libraries(DiamondMagazineTests PRIVATE DiamondProfile)
+target_compile_options(DiamondMagazineTests PRIVATE /UNDEBUG)
+add_test(NAME DiamondMagazineTests COMMAND DiamondMagazineTests "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json")
+
+add_executable(DiamondReloadTests tests/ReloadTests.cpp src/ReloadDriver.cpp src/SlideDriver.cpp)
+target_link_libraries(DiamondReloadTests PRIVATE DiamondProfile spdlog::spdlog)
+target_include_directories(DiamondReloadTests PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
+target_compile_definitions(DiamondReloadTests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_options(DiamondReloadTests PRIVATE /UNDEBUG)
+add_test(NAME DiamondReloadTests COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json")
+
 if(POST_BUILD_COPY_PLUGIN)
   add_custom_target(DiamondTestProfile
     COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/Glock.json"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/GlockMagazines.json"
     DEPENDS DIAMOND DiamondProfileCheck
     COMMENT "Validating and deploying the authored Glock slide variant pack")
 endif()
