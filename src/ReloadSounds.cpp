@@ -17,7 +17,7 @@ FormKey form(const std::string& s){
     require(error==std::errc{}&&end==s.data()+s.size()&&result.localId,"Invalid sound form ID");return result;
 }
 SoundTrigger trigger(const std::string& value){
-    constexpr std::array<std::string_view,8> names{"opening","closing","extraction","insertion","magazine_release","magazine_seated","magazine_grab","dry_fire"};
+    constexpr std::array<std::string_view,9> names{"opening","closing","extraction","insertion","magazine_release","magazine_seated","magazine_grab","dry_fire","bolt_release"};
     for(std::size_t i=0;i<names.size();++i)if(value==names[i])return static_cast<SoundTrigger>(i);
     throw std::runtime_error("Unsupported physical sound trigger");
 }
@@ -30,7 +30,7 @@ std::vector<SoundProfile> loadSounds(const std::filesystem::path& path){
     for(const auto& value:profiles){
         require(value.at("format")=="reload-maker-sound-profile"&&value.at("version")==1&&value.at("collisionPolicy")=="native-material-impacts","Unsupported sound profile");
         SoundProfile p;p.weapon=form(value.at("weapon").get<std::string>());p.magazine=form(value.at("magazine").get<std::string>());p.animation=value.at("animation").get<std::string>();
-        require(p.weapon.plugin=="glock19x.esp"&&p.weapon.localId==0xf9b,"Sound profile is not the supported Glock");
+        require(!p.animation.empty()&&p.animation.size()<=1024,"Invalid sound animation source");
         require(magazines.emplace(p.magazine.plugin,p.magazine.localId).second,"Duplicate magazine sound profile");
         const auto& cues=value.at("cues");require(cues.is_array()&&cues.size()<=64,"Too many sound cues");std::set<std::string> ids;
         for(const auto& v:cues){SoundCue c;c.id=v.at("id").get<std::string>();c.trigger=trigger(v.at("trigger").get<std::string>());c.enabled=v.at("enabled").get<bool>();
@@ -42,6 +42,14 @@ std::vector<SoundProfile> loadSounds(const std::filesystem::path& path){
         result.push_back(std::move(p));
     }
     return result;
+}
+void validateSoundCoverage(const SlidePack& pack,std::span<const SoundProfile> profiles) {
+    for(const auto& p:profiles){
+        require(p.weapon==pack.weapon,"Sound profile belongs to a different weapon");
+        require(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine==p.magazine;}),"Sound profile magazine is unsupported");
+        require(std::count_if(profiles.begin(),profiles.end(),[&](const auto& v){return v.magazine==p.magazine;})==1,"Duplicate magazine sound profile");
+    }
+    for(const auto& v:pack.variants)require(std::any_of(profiles.begin(),profiles.end(),[&](const auto& p){return p.magazine==v.magazine;}),"Missing magazine sound profile");
 }
 bool SoundCueGate::cross(std::size_t i,const SoundCue& c,float before,float after) noexcept {
     if(i>=fired_.size()||!c.enabled||!std::isfinite(before)||!std::isfinite(after))return false;

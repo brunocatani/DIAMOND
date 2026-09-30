@@ -3,11 +3,20 @@
 #include <iostream>
 using namespace diamond;
 int main(int argc,char** argv){try{
-    assert(argc==2);const auto profiles=loadSounds(argv[1]);assert(profiles.size()==7);
-    for(const auto& p:profiles){assert(p.weapon.localId==0xf9b&&!p.cues.empty());bool dry=false;for(const auto& c:p.cues)if(c.enabled&&c.trigger==SoundTrigger::DryFire)dry=c.descriptor.plugin=="fallout4.esm"&&c.descriptor.localId==0x1dacd;assert(dry);}
+    assert(argc==2);const std::filesystem::path root=argv[1];std::size_t total=0;
+    for(const auto& [name,count]:std::array<std::pair<const char*,std::size_t>,4>{{{"Glock",7},{"RU556",8},{"M1A",4},{"Timberwolf",2}}}) {
+        const auto pack=loadSlidePack(root/(std::string(name)+".json"));
+        const auto profiles=loadSounds(root/(std::string(name)+"Sounds.json"));assert(profiles.size()==count);
+        validateSoundCoverage(pack,profiles);total+=profiles.size();
+        for(const auto& p:profiles){assert(p.weapon==pack.weapon&&!p.cues.empty());bool dry=false;for(const auto& c:p.cues)if(c.enabled&&c.trigger==SoundTrigger::DryFire)dry=c.descriptor.plugin=="fallout4.esm"&&c.descriptor.localId==0x1dacd;assert(dry);}
+        const auto rejected=[&](const auto& invalid){try{validateSoundCoverage(pack,invalid);return false;}catch(const std::exception&){return true;}};
+        auto bad=profiles;bad.pop_back();assert(rejected(bad));bad=profiles;bad[0].weapon.localId^=1;assert(rejected(bad));
+        bad=profiles;bad[0].magazine.localId=0xffffff;assert(rejected(bad));bad=profiles;bad.push_back(bad.front());assert(rejected(bad));
+    }
     SoundCue c;c.enabled=true;c.trigger=SoundTrigger::Opening;c.progress=.5f;SoundCueGate g;
     assert(!g.cross(0,c,0,.4f));assert(g.cross(0,c,.4f,.51f));assert(!g.cross(0,c,.51f,.51f));assert(!g.cross(0,c,.51f,.49f));assert(!g.cross(0,c,.49f,.51f));
     assert(!g.cross(0,c,.51f,.3f));assert(g.cross(0,c,.3f,.6f));g.reset();assert(g.cross(0,c,0,1));
     c.trigger=SoundTrigger::Closing;c.progress=0;assert(g.cross(1,c,1,0));assert(!g.cross(1,c,0,0));
-    std::cout<<"PASS: seven exported sound profiles, source dry-fire identity, direction/hold/jitter/rearm/skipped-frame cues\n";return 0;
+    c.trigger=SoundTrigger::Opening;c.progress=0;assert(g.cross(2,c,0,.1f));assert(!g.cross(2,c,.1f,.1f));assert(!g.cross(2,c,.1f,0));assert(g.cross(2,c,0,.1f));
+    std::cout<<"PASS: "<<total<<" exported magazine sound profiles, exact weapon coverage, dry-fire identity, direction/hold/jitter/rearm/skipped-frame cues\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

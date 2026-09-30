@@ -4,7 +4,7 @@
 #include <span>
 
 namespace diamond {
-enum class SoundTrigger {Opening,Closing,Extraction,Insertion,MagazineRelease,MagazineSeated,MagazineGrab,DryFire};
+enum class SoundTrigger {Opening,Closing,Extraction,Insertion,MagazineRelease,MagazineSeated,MagazineGrab,DryFire,BoltRelease};
 struct SoundCue {
     std::string id;
     FormKey descriptor;
@@ -14,6 +14,7 @@ struct SoundCue {
 };
 struct SoundProfile {FormKey weapon,magazine;std::string animation;std::vector<SoundCue> cues;};
 std::vector<SoundProfile> loadSounds(const std::filesystem::path&);
+void validateSoundCoverage(const SlidePack&,std::span<const SoundProfile>);
 class SoundCueGate {
 public:
     void reset() noexcept {fired_.fill(false);}

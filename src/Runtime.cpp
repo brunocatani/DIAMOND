@@ -19,11 +19,6 @@ bool Runtime::reloadSettings(bool createIfMissing) noexcept {
 }
 void Runtime::load(const std::filesystem::path& path) {
     sounds_.clear();
-    try {
-        sounds_=loadSounds(path.parent_path()/"GlockSounds.json");
-        spdlog::info("Imported physical Glock sound profiles={}",sounds_.size());
-    }catch(const std::exception& error){spdlog::warn("Physical reload sounds unavailable: {}",error.what());}
-
     catalog_.clear();magazines_.clear();pack_=nullptr;forms_=nullptr;
     for(const auto* name:{"Glock","RU556","M1A","Timberwolf"}) {
         const auto profilePath=path.parent_path()/(std::string(name)+".json");
@@ -32,6 +27,12 @@ void Runtime::load(const std::filesystem::path& path) {
             auto magazines=loadMagazines(path.parent_path()/(std::string(name)+"Magazines.json"));
             validateMagazineCoverage(pack,magazines);
             spdlog::info("Imported {}: variants={} magazines={}",name,pack.variants.size(),magazines.size());
+            try {
+                auto sounds=loadSounds(path.parent_path()/(std::string(name)+"Sounds.json"));
+                validateSoundCoverage(pack,sounds);
+                spdlog::info("Imported {} physical sound profiles={}",name,sounds.size());
+                for(auto& sound:sounds)sounds_.push_back(std::move(sound));
+            }catch(const std::exception& error){spdlog::warn("{} physical sounds unavailable: {}",name,error.what());}
             catalog_.push_back({std::move(pack),{}});
             for(auto& magazine:magazines)magazines_.push_back(std::move(magazine));
         }catch(const std::exception& error){spdlog::error("{} disabled: {}",name,error.what());}
@@ -308,7 +309,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     const auto& magazineRecord=pack_->variants[static_cast<std::size_t>(selected)].magazine;
     const auto magazine=std::find_if(magazines_.begin(),magazines_.end(),[&](const auto& value){return value.record==magazineRecord;});
     if(magazine!=magazines_.end()) {
-        const auto sound=std::find_if(sounds_.begin(),sounds_.end(),[&](const auto& value){return value.magazine==magazineRecord;});
+        const auto sound=std::find_if(sounds_.begin(),sounds_.end(),[&](const auto& value){return value.weapon==pack_->weapon&&value.magazine==magazineRecord;});
         if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds_.end()?nullptr:&*sound)) {
             clearMechanisms();report(13,"reload scene/native binding failed; no physical reload authority acquired");return;
         }

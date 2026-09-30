@@ -1,0 +1,1638 @@
+{
+  "format": "diamond-sound-pack",
+  "version": 1,
+  "profiles": [
+    {
+      "animation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+      "collisionPolicy": "native-material-impacts",
+      "cues": [
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "unlock",
+          "label": "Bolt unlock",
+          "progress": 0.009999999776482582,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltopen",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleback.wav"
+          ],
+          "gain": 1,
+          "id": "pull",
+          "label": "Slide / handle pull",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:004c99",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": 3.3000001907348633,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "rear",
+          "label": "Rear stop",
+          "progress": 1,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltclose",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "forward",
+          "label": "Forward return",
+          "progress": 0.9750000238418579,
+          "record": "RU556.esp:004c9a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": 3.731041669845581,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "lock",
+          "label": "Bolt lock",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-release",
+          "label": "Magazine release",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_release"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magout",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magout.wav"
+          ],
+          "gain": 1,
+          "id": "mag-out",
+          "label": "Magazine withdrawal",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:006374",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": 0.7666667103767395,
+          "trigger": "extraction"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-grab",
+          "label": "Magazine grabbed",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_grab"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-entry",
+          "label": "Magazine entering",
+          "progress": 0.019999999552965164,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-insert",
+          "label": "Magazine insertion",
+          "progress": 0.6499999761581421,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magin",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magin.wav"
+          ],
+          "gain": 1,
+          "id": "mag-seat",
+          "label": "Magazine seated",
+          "progress": 1,
+          "record": "RU556.esp:006376",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": 2.2666666507720947,
+          "trigger": "magazine_seated"
+        },
+        {
+          "attenuationDb": 14.100000381469727,
+          "editorId": "WPNRifleFireDry",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/wpn_pistol10mm_firedry.wav"
+          ],
+          "gain": 1,
+          "id": "dry",
+          "label": "Dry fire",
+          "progress": 0,
+          "record": "Fallout4.esm:01dacd",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "dry_fire"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556BoltRelease",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "bolt-release",
+          "label": "Bolt catch release",
+          "progress": 0,
+          "record": "RU556.esp:00637a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag50/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "bolt_release"
+        }
+      ],
+      "format": "reload-maker-sound-profile",
+      "magazine": "RU556.esp:004cb9",
+      "version": 1,
+      "weapon": "RU556.esp:000f99"
+    },
+    {
+      "animation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+      "collisionPolicy": "native-material-impacts",
+      "cues": [
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "unlock",
+          "label": "Bolt unlock",
+          "progress": 0.009999999776482582,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltopen",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleback.wav"
+          ],
+          "gain": 1,
+          "id": "pull",
+          "label": "Slide / handle pull",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:004c99",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": 3.3000001907348633,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "rear",
+          "label": "Rear stop",
+          "progress": 1,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltclose",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "forward",
+          "label": "Forward return",
+          "progress": 0.9750000238418579,
+          "record": "RU556.esp:004c9a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": 3.731041669845581,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "lock",
+          "label": "Bolt lock",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-release",
+          "label": "Magazine release",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_release"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magout",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magout.wav"
+          ],
+          "gain": 1,
+          "id": "mag-out",
+          "label": "Magazine withdrawal",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:006374",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": 0.7666667103767395,
+          "trigger": "extraction"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-grab",
+          "label": "Magazine grabbed",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_grab"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-entry",
+          "label": "Magazine entering",
+          "progress": 0.019999999552965164,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-insert",
+          "label": "Magazine insertion",
+          "progress": 0.6499999761581421,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magin",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magin.wav"
+          ],
+          "gain": 1,
+          "id": "mag-seat",
+          "label": "Magazine seated",
+          "progress": 1,
+          "record": "RU556.esp:006376",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": 2.2666666507720947,
+          "trigger": "magazine_seated"
+        },
+        {
+          "attenuationDb": 14.100000381469727,
+          "editorId": "WPNRifleFireDry",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/wpn_pistol10mm_firedry.wav"
+          ],
+          "gain": 1,
+          "id": "dry",
+          "label": "Dry fire",
+          "progress": 0,
+          "record": "Fallout4.esm:01dacd",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "dry_fire"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556BoltRelease",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "bolt-release",
+          "label": "Bolt catch release",
+          "progress": 0,
+          "record": "RU556.esp:00637a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag60/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "bolt_release"
+        }
+      ],
+      "format": "reload-maker-sound-profile",
+      "magazine": "RU556.esp:0089ee",
+      "version": 1,
+      "weapon": "RU556.esp:000f99"
+    },
+    {
+      "animation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+      "collisionPolicy": "native-material-impacts",
+      "cues": [
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "unlock",
+          "label": "Bolt unlock",
+          "progress": 0.009999999776482582,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltopen",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleback.wav"
+          ],
+          "gain": 1,
+          "id": "pull",
+          "label": "Slide / handle pull",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:004c99",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": 3.3000001907348633,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "rear",
+          "label": "Rear stop",
+          "progress": 1,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltclose",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "forward",
+          "label": "Forward return",
+          "progress": 0.9750000238418579,
+          "record": "RU556.esp:004c9a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": 3.731041669845581,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "lock",
+          "label": "Bolt lock",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-release",
+          "label": "Magazine release",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_release"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magout",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magout.wav"
+          ],
+          "gain": 1,
+          "id": "mag-out",
+          "label": "Magazine withdrawal",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:006374",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": 0.7666667103767395,
+          "trigger": "extraction"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-grab",
+          "label": "Magazine grabbed",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_grab"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-entry",
+          "label": "Magazine entering",
+          "progress": 0.019999999552965164,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-insert",
+          "label": "Magazine insertion",
+          "progress": 0.6499999761581421,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magin",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magin.wav"
+          ],
+          "gain": 1,
+          "id": "mag-seat",
+          "label": "Magazine seated",
+          "progress": 1,
+          "record": "RU556.esp:006376",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": 2.2666666507720947,
+          "trigger": "magazine_seated"
+        },
+        {
+          "attenuationDb": 14.100000381469727,
+          "editorId": "WPNRifleFireDry",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/wpn_pistol10mm_firedry.wav"
+          ],
+          "gain": 1,
+          "id": "dry",
+          "label": "Dry fire",
+          "progress": 0,
+          "record": "Fallout4.esm:01dacd",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "dry_fire"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556BoltRelease",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "bolt-release",
+          "label": "Bolt catch release",
+          "progress": 0,
+          "record": "RU556.esp:00637a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "bolt_release"
+        }
+      ],
+      "format": "reload-maker-sound-profile",
+      "magazine": "RU556.esp:001ed3",
+      "version": 1,
+      "weapon": "RU556.esp:000f99"
+    },
+    {
+      "animation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+      "collisionPolicy": "native-material-impacts",
+      "cues": [
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "unlock",
+          "label": "Bolt unlock",
+          "progress": 0.009999999776482582,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltopen",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleback.wav"
+          ],
+          "gain": 1,
+          "id": "pull",
+          "label": "Slide / handle pull",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:004c99",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 3.3000001907348633,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "rear",
+          "label": "Rear stop",
+          "progress": 1,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltclose",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "forward",
+          "label": "Forward return",
+          "progress": 0.9750000238418579,
+          "record": "RU556.esp:004c9a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 3.731041669845581,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "lock",
+          "label": "Bolt lock",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-release",
+          "label": "Magazine release",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_release"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magout",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magout.wav"
+          ],
+          "gain": 1,
+          "id": "mag-out",
+          "label": "Magazine withdrawal",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:006374",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 0.7666667103767395,
+          "trigger": "extraction"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-grab",
+          "label": "Magazine grabbed",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_grab"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-entry",
+          "label": "Magazine entering",
+          "progress": 0.019999999552965164,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-insert",
+          "label": "Magazine insertion",
+          "progress": 0.6499999761581421,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magin",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magin.wav"
+          ],
+          "gain": 1,
+          "id": "mag-seat",
+          "label": "Magazine seated",
+          "progress": 1,
+          "record": "RU556.esp:006376",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 2.2666666507720947,
+          "trigger": "magazine_seated"
+        },
+        {
+          "attenuationDb": 14.100000381469727,
+          "editorId": "WPNRifleFireDry",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/wpn_pistol10mm_firedry.wav"
+          ],
+          "gain": 1,
+          "id": "dry",
+          "label": "Dry fire",
+          "progress": 0,
+          "record": "Fallout4.esm:01dacd",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "dry_fire"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556BoltRelease",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "bolt-release",
+          "label": "Bolt catch release",
+          "progress": 0,
+          "record": "RU556.esp:00637a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "bolt_release"
+        }
+      ],
+      "format": "reload-maker-sound-profile",
+      "magazine": "RU556.esp:0089eb",
+      "version": 1,
+      "weapon": "RU556.esp:000f99"
+    },
+    {
+      "animation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+      "collisionPolicy": "native-material-impacts",
+      "cues": [
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "unlock",
+          "label": "Bolt unlock",
+          "progress": 0.009999999776482582,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltopen",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleback.wav"
+          ],
+          "gain": 1,
+          "id": "pull",
+          "label": "Slide / handle pull",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:004c99",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 3.3000001907348633,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "rear",
+          "label": "Rear stop",
+          "progress": 1,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltclose",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "forward",
+          "label": "Forward return",
+          "progress": 0.9750000238418579,
+          "record": "RU556.esp:004c9a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 3.731041669845581,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "lock",
+          "label": "Bolt lock",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-release",
+          "label": "Magazine release",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_release"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magout",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magout.wav"
+          ],
+          "gain": 1,
+          "id": "mag-out",
+          "label": "Magazine withdrawal",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:006374",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 0.7666667103767395,
+          "trigger": "extraction"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-grab",
+          "label": "Magazine grabbed",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_grab"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-entry",
+          "label": "Magazine entering",
+          "progress": 0.019999999552965164,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-insert",
+          "label": "Magazine insertion",
+          "progress": 0.6499999761581421,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magin",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magin.wav"
+          ],
+          "gain": 1,
+          "id": "mag-seat",
+          "label": "Magazine seated",
+          "progress": 1,
+          "record": "RU556.esp:006376",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 2.2666666507720947,
+          "trigger": "magazine_seated"
+        },
+        {
+          "attenuationDb": 14.100000381469727,
+          "editorId": "WPNRifleFireDry",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/wpn_pistol10mm_firedry.wav"
+          ],
+          "gain": 1,
+          "id": "dry",
+          "label": "Dry fire",
+          "progress": 0,
+          "record": "Fallout4.esm:01dacd",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "dry_fire"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556BoltRelease",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "bolt-release",
+          "label": "Bolt catch release",
+          "progress": 0,
+          "record": "RU556.esp:00637a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "bolt_release"
+        }
+      ],
+      "format": "reload-maker-sound-profile",
+      "magazine": "RU556.esp:00267e",
+      "version": 1,
+      "weapon": "RU556.esp:000f99"
+    },
+    {
+      "animation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+      "collisionPolicy": "native-material-impacts",
+      "cues": [
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "unlock",
+          "label": "Bolt unlock",
+          "progress": 0.009999999776482582,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltopen",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleback.wav"
+          ],
+          "gain": 1,
+          "id": "pull",
+          "label": "Slide / handle pull",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:004c99",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": 3.3000001907348633,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "rear",
+          "label": "Rear stop",
+          "progress": 1,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltclose",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "forward",
+          "label": "Forward return",
+          "progress": 0.9750000238418579,
+          "record": "RU556.esp:004c9a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": 3.731041669845581,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "lock",
+          "label": "Bolt lock",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-release",
+          "label": "Magazine release",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_release"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magout",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magout.wav"
+          ],
+          "gain": 1,
+          "id": "mag-out",
+          "label": "Magazine withdrawal",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:006374",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": 0.7666667103767395,
+          "trigger": "extraction"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-grab",
+          "label": "Magazine grabbed",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_grab"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-entry",
+          "label": "Magazine entering",
+          "progress": 0.019999999552965164,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-insert",
+          "label": "Magazine insertion",
+          "progress": 0.6499999761581421,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magin",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magin.wav"
+          ],
+          "gain": 1,
+          "id": "mag-seat",
+          "label": "Magazine seated",
+          "progress": 1,
+          "record": "RU556.esp:006376",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": 2.2666666507720947,
+          "trigger": "magazine_seated"
+        },
+        {
+          "attenuationDb": 14.100000381469727,
+          "editorId": "WPNRifleFireDry",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/wpn_pistol10mm_firedry.wav"
+          ],
+          "gain": 1,
+          "id": "dry",
+          "label": "Dry fire",
+          "progress": 0,
+          "record": "Fallout4.esm:01dacd",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "dry_fire"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556BoltRelease",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "bolt-release",
+          "label": "Bolt catch release",
+          "progress": 0,
+          "record": "RU556.esp:00637a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag40/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "bolt_release"
+        }
+      ],
+      "format": "reload-maker-sound-profile",
+      "magazine": "RU556.esp:0089e8",
+      "version": 1,
+      "weapon": "RU556.esp:000f99"
+    },
+    {
+      "animation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+      "collisionPolicy": "native-material-impacts",
+      "cues": [
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "unlock",
+          "label": "Bolt unlock",
+          "progress": 0.009999999776482582,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltopen",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleback.wav"
+          ],
+          "gain": 1,
+          "id": "pull",
+          "label": "Slide / handle pull",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:004c99",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 3.3000001907348633,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "rear",
+          "label": "Rear stop",
+          "progress": 1,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltclose",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "forward",
+          "label": "Forward return",
+          "progress": 0.9750000238418579,
+          "record": "RU556.esp:004c9a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 3.731041669845581,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "lock",
+          "label": "Bolt lock",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-release",
+          "label": "Magazine release",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_release"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magout",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magout.wav"
+          ],
+          "gain": 1,
+          "id": "mag-out",
+          "label": "Magazine withdrawal",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:006374",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 0.7666667103767395,
+          "trigger": "extraction"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-grab",
+          "label": "Magazine grabbed",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_grab"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-entry",
+          "label": "Magazine entering",
+          "progress": 0.019999999552965164,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-insert",
+          "label": "Magazine insertion",
+          "progress": 0.6499999761581421,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magin",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magin.wav"
+          ],
+          "gain": 1,
+          "id": "mag-seat",
+          "label": "Magazine seated",
+          "progress": 1,
+          "record": "RU556.esp:006376",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": 2.2666666507720947,
+          "trigger": "magazine_seated"
+        },
+        {
+          "attenuationDb": 14.100000381469727,
+          "editorId": "WPNRifleFireDry",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/wpn_pistol10mm_firedry.wav"
+          ],
+          "gain": 1,
+          "id": "dry",
+          "label": "Dry fire",
+          "progress": 0,
+          "record": "Fallout4.esm:01dacd",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "dry_fire"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556BoltRelease",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "bolt-release",
+          "label": "Bolt catch release",
+          "progress": 0,
+          "record": "RU556.esp:00637a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag30/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "bolt_release"
+        }
+      ],
+      "format": "reload-maker-sound-profile",
+      "magazine": "RU556.esp:002684",
+      "version": 1,
+      "weapon": "RU556.esp:000f99"
+    },
+    {
+      "animation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+      "collisionPolicy": "native-material-impacts",
+      "cues": [
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "unlock",
+          "label": "Bolt unlock",
+          "progress": 0.009999999776482582,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltopen",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleback.wav"
+          ],
+          "gain": 1,
+          "id": "pull",
+          "label": "Slide / handle pull",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:004c99",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": 3.3000001907348633,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "rear",
+          "label": "Rear stop",
+          "progress": 1,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "opening"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Boltclose",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "forward",
+          "label": "Forward return",
+          "progress": 0.9750000238418579,
+          "record": "RU556.esp:004c9a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": 3.731041669845581,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "lock",
+          "label": "Bolt lock",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "closing"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-release",
+          "label": "Magazine release",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_release"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magout",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magout.wav"
+          ],
+          "gain": 1,
+          "id": "mag-out",
+          "label": "Magazine withdrawal",
+          "progress": 0.03500000014901161,
+          "record": "RU556.esp:006374",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": 0.7666667103767395,
+          "trigger": "extraction"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-grab",
+          "label": "Magazine grabbed",
+          "progress": 0,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "magazine_grab"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-entry",
+          "label": "Magazine entering",
+          "progress": 0.019999999552965164,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 0,
+          "editorId": "",
+          "enabled": false,
+          "files": [],
+          "gain": 1,
+          "id": "mag-insert",
+          "label": "Magazine insertion",
+          "progress": 0.6499999761581421,
+          "record": "",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "insertion"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556Magin",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_magin.wav"
+          ],
+          "gain": 1,
+          "id": "mag-seat",
+          "label": "Magazine seated",
+          "progress": 1,
+          "record": "RU556.esp:006376",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": 2.2666666507720947,
+          "trigger": "magazine_seated"
+        },
+        {
+          "attenuationDb": 14.100000381469727,
+          "editorId": "WPNRifleFireDry",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/wpn_pistol10mm_firedry.wav"
+          ],
+          "gain": 1,
+          "id": "dry",
+          "label": "Dry fire",
+          "progress": 0,
+          "record": "Fallout4.esm:01dacd",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "dry_fire"
+        },
+        {
+          "attenuationDb": 1.5,
+          "editorId": "WPNRU556BoltRelease",
+          "enabled": true,
+          "files": [
+            "sound/fx/wpn/ru556/foley/wpn_rifleru556_handleforward.wav"
+          ],
+          "gain": 1,
+          "id": "bolt-release",
+          "label": "Bolt catch release",
+          "progress": 0,
+          "record": "RU556.esp:00637a",
+          "sourceAnimation": "meshes/actors/character/_1stperson/animations/ru556anims/verticalgrip/_mag20/wpnreload.hkx",
+          "sourceSeconds": -1,
+          "trigger": "bolt_release"
+        }
+      ],
+      "format": "reload-maker-sound-profile",
+      "magazine": "RU556.esp:0089e3",
+      "version": 1,
+      "weapon": "RU556.esp:000f99"
+    }
+  ]
+}

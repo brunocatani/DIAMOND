@@ -277,6 +277,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     if(pressed&&!slide.held()) {
         if(slide.locked()&&(inserted_||manualLock_||magazine_.phase()!=MagazinePhase::Seated)) {
             slide.releaseLock();manualLock_=false;emptyLatched_=true;
+            if(slide.mechanism()==Mechanism::ChargingHandle&&slide.progress()<=.001f)soundEvent(SoundTrigger::BoltRelease);
             feedOnClose_=magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;
             spdlog::info("Reload: captured button slide release; feed={}",feedOnClose_);
         }else if(magazine_.phase()==MagazinePhase::Seated) {
@@ -350,7 +351,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         const bool available=status==Status::Ok&&trigger.available&&trigger.availabilityReason==input::InputAvailabilityReasonV1::Available&&trigger.sampleAgeMilliseconds<=100;
         if(!available)dryArmed_=false;
         else if(!trigger.held)dryArmed_=true;
-        else if(dryArmed_){dryArmed_=false;if(!wasChambered&&!chambered_&&!slide.held()&&slide.progress()<=.001f)soundEvent(SoundTrigger::DryFire);}
+        else if(dryArmed_){dryArmed_=false;if(!wasChambered&&!chambered_&&!slide.held()&&slide.progress()<=.001f&&slide.boltProgress()<=.001f)soundEvent(SoundTrigger::DryFire);}
     }
     if(!chambered_||slide.active()) {
         if(!gate(frame,firing,static_cast<std::uint32_t>(input::HandInputSuppressionFlagV1::SuppressOpenVrGameInput)))return fail("physical reload firing gate rejected",slide);

@@ -154,6 +154,11 @@ int main(int argc,char** argv) {
     const auto soundPack=argc==5?loadSounds(argv[4]):std::vector<SoundProfile>{};
     const SoundProfile* soundProfile=nullptr;for(const auto& s:soundPack)if(s.magazine==mag.record)soundProfile=&s;
     if(argc==5)assert(soundProfile);
+    const auto played=[&](const std::string& id){
+        if(!soundProfile)return std::ptrdiff_t(0);
+        const auto cue=std::find_if(soundProfile->cues.begin(),soundProfile->cues.end(),[&](const auto& c){return c.id==id;});
+        return cue==soundProfile->cues.end()?std::ptrdiff_t(0):std::count(playedSounds.begin(),playedSounds.end(),cue->descriptor.localId);
+    };
     weaponparts::v1_2::Api partCollision{};auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
     parts.getSample=&sample;partCollision.setCollisionSuppression=&suppressInstalledCollision;partCollision.clearCollisionSuppression=&clearInstalledCollision;
     parts.setWeaponPartDriveTargetsV1=&drive;parts.clearWeaponPartDriveTargetsV1=&clearDrive;parts.copyWeaponPartDriveApplicationResultsV1=&results;
@@ -197,8 +202,14 @@ int main(int argc,char** argv) {
             if(manual){hand=transform(Pose{});for(int i=0;i<3;++i)hand.translate[i]=profile.inputAxis[i]*profile.inputTravel*u;}
             else hand=transform(sampleSlide(profile,profile.slideTrack,u));
         };
+        if(!manual)rounds=3; // one fired, one manually ejected, one chambered
         bind();step();assert(reload.ammo().chambered&&!rightGate);
-        --rounds;step();repeat(30);
+        const auto beforeShot=playedSounds.size();--rounds;step();repeat(30);
+        assert(playedSounds.size()==beforeShot); // native fire owns its own audio
+        if(!manual) {
+            grip=true;pull(0);step();pull(1);step();const auto pause=playedSounds.size();repeat(10);assert(playedSounds.size()==pause);
+            grip=false;repeat(30);if(soundProfile)assert(played("pull")>0&&played("forward")>0);
+        }
         if(manual) {
             assert(!reload.ammo().chambered&&rightGate&&!slide.locked()&&shells==0);
             // A short extraction ejects the spent case but cannot arm feeding.
@@ -213,21 +224,45 @@ int main(int argc,char** argv) {
         }else assert(reload.ammo().chambered&&!rightGate);
         // Last round: manual bolts stay closed/spent; self-loading bolts catch.
         rounds=0;step();repeat(30);assert(slide.locked()==!manual&&rightGate);
+        if(!manual) {
+            const auto dry=played("dry");triggerHeld=true;step();repeat(8);assert(played("dry")==dry);triggerHeld=false;step();
+            if(profile.mechanism==Mechanism::ChargingHandle) {
+                const auto release=played("bolt-release"),forward=played("forward");
+                grip=true;pull(0);step();pull(.4f);step();grip=false;repeat(30);
+                assert(slide.progress()==0&&slide.boltProgress()==1&&slide.locked());
+                if(soundProfile)assert(played("forward")==forward&&played("bolt-release")==release); // short pull never crosses the authored rear-return cue
+                bind();step(); // isolate the button-eject case from manual empty-catch release
+            }
+        }
         reloadHeld=true;step();reloadHeld=false;repeat(5);assert(absent&&installedCollisionSuppressed);
         handAt(100);step(true);repeat(4);assert(carried&&poseLease);
         handAt(mag.travel);repeat(5);assert(contactLease&&carried);
         handAt(0);repeat(10);assert(!absent&&!carried&&consumed==1&&!installedCollisionSuppressed);
         assert(rounds==mag.capacity&&!reload.ammo().chambered);
+        const auto beforeCatch=played("bolt-release"),beforeReturn=played("forward");
         if(manual) {
             const auto previous=shells;grip=true;pull(0);step();pull(1);step();assert(shells==previous+1&&!slide.locked());
             grip=false;repeat(20);assert(slide.progress()==1&&rightGate);
             grip=true;step();pull(0);step();grip=false;repeat(4);
         }else {reloadHeld=true;step();reloadHeld=false;repeat(35);}
         assert(reload.ammo().chambered&&!rightGate&&reload.ammo().magazine==mag.capacity-1);
+        if(soundProfile) {
+            if(profile.mechanism==Mechanism::ChargingHandle)assert(played("bolt-release")==beforeCatch+1&&played("forward")==beforeReturn);
+            else assert(played("forward")>beforeReturn);
+            assert(played("mag-out")>0&&played("mag-seat")>0);
+            if(manual)assert(played("unlock")>0&&played("pull")>0&&played("lock")>0);
+        }
         // Tactical magazine changes retain a real chambered round.
         reloadHeld=true;step();reloadHeld=false;repeat(5);assert(absent&&rounds==1&&!rightGate);
         handAt(100);step(true);repeat(4);handAt(mag.travel);repeat(5);handAt(0);repeat(10);
         assert(rounds==mag.capacity+1&&reload.ammo().chambered&&!rightGate);
+        // The retained last live round must not also click; a later empty press does.
+        reloadHeld=true;step();reloadHeld=false;repeat(5);
+        const auto dryBefore=played("dry");triggerHeld=true;rounds=0;step();repeat(30);assert(played("dry")==dryBefore);triggerHeld=false;step();
+        if(manual){grip=true;pull(0);step();pull(1);step();pull(0);step();grip=false;repeat(4);}
+        assert(!reload.ammo().chambered&&slide.boltProgress()==0);
+        triggerHeld=true;step();repeat(20);if(soundProfile)assert(played("dry")==dryBefore+1);
+        triggerHeld=false;step();triggerHeld=true;step();if(soundProfile)assert(played("dry")==dryBefore+2);triggerHeld=false;step();
         slide.clear();assert(reload.clear()&&!paperLease&&!inputLease&&!contactLease);
         if(manual) {
             SlideMotion reused;Point input{};reused.begin(profile,input);

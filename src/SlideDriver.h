@@ -44,6 +44,7 @@ namespace diamond {
         SlideUpdate clear() noexcept;
         bool bound() const noexcept {return profile_!=nullptr;}
         float progress() const noexcept {return motion_.progress();}
+        float boltProgress() const noexcept {return mechanism()==Mechanism::ChargingHandle?boltPull_:motion_.progress();}
         void externalControl(bool value) noexcept {api_.externalControl=value;}
         void lockOpen() noexcept {if(mechanism()==Mechanism::ManualBolt)return;locked_=true;boltPull_=1;if(mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();}
         void releaseLock() noexcept {locked_=false;}

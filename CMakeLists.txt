@@ -97,7 +97,7 @@ add_test(NAME DiamondReloadSoundTests COMMAND DiamondReloadTests "${CMAKE_CURREN
 add_executable(DiamondSoundTests tests/SoundTests.cpp)
 target_link_libraries(DiamondSoundTests PRIVATE DiamondProfile)
 target_compile_options(DiamondSoundTests PRIVATE /UNDEBUG)
-add_test(NAME DiamondSoundTests COMMAND DiamondSoundTests "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockSounds.json")
+add_test(NAME DiamondSoundTests COMMAND DiamondSoundTests "${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_dependencies(DiamondReloadTests DiamondSoundTests)
 
 add_executable(DiamondPouchTests tests/PouchTests.cpp)
@@ -139,7 +139,8 @@ if(POST_BUILD_COPY_PLUGIN)
     add_custom_command(TARGET DiamondTestProfile POST_BUILD
       COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json"
       COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}.json"
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Magazines.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}Magazines.json")
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Magazines.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}Magazines.json"
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Sounds.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}Sounds.json")
   endforeach()
 endif()
 
@@ -148,11 +149,11 @@ foreach(weapon IN ITEMS RU556 M1A Timberwolf)
   add_test(NAME Diamond${weapon}Hands COMMAND DiamondMagazineHandsTests "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Magazines.json")
 endforeach()
 foreach(magazine IN ITEMS 0x4cb9 0x89ee 0x1ed3 0x89eb 0x267e 0x89e8 0x2684 0x89e3)
-  add_test(NAME DiamondRU556Reload_${magazine} COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/RU556.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/RU556Magazines.json" ${magazine})
+  add_test(NAME DiamondRU556Reload_${magazine} COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/RU556.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/RU556Magazines.json" ${magazine} "${CMAKE_CURRENT_SOURCE_DIR}/data/RU556Sounds.json")
 endforeach()
 foreach(magazine IN ITEMS 0x106f 0x1070 0x26b9 0x26ba)
-  add_test(NAME DiamondM1AReload_${magazine} COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/M1A.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/M1AMagazines.json" ${magazine})
+  add_test(NAME DiamondM1AReload_${magazine} COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/M1A.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/M1AMagazines.json" ${magazine} "${CMAKE_CURRENT_SOURCE_DIR}/data/M1ASounds.json")
 endforeach()
 foreach(magazine IN ITEMS 0x2071 0x2072)
-  add_test(NAME DiamondTimberwolfReload_${magazine} COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Timberwolf.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/TimberwolfMagazines.json" ${magazine})
+  add_test(NAME DiamondTimberwolfReload_${magazine} COMMAND DiamondReloadTests "${CMAKE_CURRENT_SOURCE_DIR}/data/Timberwolf.json" "${CMAKE_CURRENT_SOURCE_DIR}/data/TimberwolfMagazines.json" ${magazine} "${CMAKE_CURRENT_SOURCE_DIR}/data/TimberwolfSounds.json")
 endforeach()
