@@ -56,10 +56,15 @@ bool AmmoPouch::prepare(const PouchConfig& config) {
         }
     }
     node->name=RE::BSFixedString("DIAMOND_AmmoPouch");
+    using Cull=void(*)(RE::NiAVObject*,bool);reinterpret_cast<Cull>(REL::Module::get().base()+0x1C23380)(node,false);
+    scene_=std::move(next);configure(config);spdlog::info("Ammo pouch prepared: vanilla Military Ammo Bag, Chest attachment, no loose collision");return true;
+}
+void AmmoPouch::configure(const PouchConfig& config) noexcept {
+    config_=config;if(!scene_)return;
+    auto* node=scene_->pouch.get();
     for(int r=0;r<3;++r)for(int c=0;c<3;++c)node->local.rotate.entry[r][c]=config.chestLocal.rotate[r*3+c];
     node->local.translate={config.chestLocal.translate[0],config.chestLocal.translate[1],config.chestLocal.translate[2]};node->local.scale=config.chestLocal.scale;
-    using Cull=void(*)(RE::NiAVObject*,bool);reinterpret_cast<Cull>(REL::Module::get().base()+0x1C23380)(node,false);
-    scene_=std::move(next);spdlog::info("Ammo pouch prepared: vanilla Military Ammo Bag, Chest attachment, no loose collision");return true;
+    if(!config.enabled)detach();
 }
 void AmmoPouch::detach() noexcept {
     if(!scene_)return;auto& s=*scene_;
@@ -67,7 +72,7 @@ void AmmoPouch::detach() noexcept {
     s.chest.reset();s.root.reset();s.generation=0;s.searched=false;
 }
 bool AmmoPouch::update(std::uint32_t generation,rock::api::Transform& world) {
-    if(!scene_||!generation)return false;auto& s=*scene_;
+    if(!scene_||!generation||!config_.enabled)return false;auto& s=*scene_;
     auto* player=RE::PlayerCharacter::GetSingleton();auto* root=player&&player->loadedData?player->loadedData->data3D.get():nullptr;
     if(!root){detach();return false;}
     if(s.root.get()!=root||s.generation!=generation){detach();s.root.reset(root);s.generation=generation;}

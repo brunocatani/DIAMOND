@@ -5,6 +5,17 @@
 #include <cstring>
 
 namespace diamond {
+void pulsePouchHaptic(float intensity) noexcept;
+void Runtime::settings(const std::filesystem::path& path) {settingsPath_=path;reloadSettings(true);}
+bool Runtime::reloadSettings(bool createIfMissing) noexcept {
+    if(settingsThread_&&settingsThread_!=GetCurrentThreadId()){spdlog::error("DIAMOND settings reload rejected outside the game frame owner");return false;}
+    try {
+        auto next=loadPouchConfig(settingsPath_,createIfMissing);
+        pouchConfig_=next;pouchSettingsDirty_=true;
+        spdlog::info("DIAMOND settings loaded: {}; pouch update queued for next frame",settingsPath_.string());return true;
+    }catch(const std::exception& error){spdlog::error("DIAMOND settings rejected; previous settings retained: {}",error.what());return false;}
+    catch(...){return false;}
+}
 void Runtime::load(const std::filesystem::path& path) {
     if(!std::filesystem::exists(path)) {
         spdlog::info("No Glock slide pack at {}; waiting for a tested Reload Maker export",path.string());return;
@@ -15,8 +26,6 @@ void Runtime::load(const std::filesystem::path& path) {
         validateMagazineCoverage(*pack_,magazines_);
         spdlog::info("Imported Glock native slide pack: variants={} slots={}",pack_->variants.size(),pack_->slots.size());
     }catch(const std::exception& error){pack_.reset();spdlog::error("Glock slide pack rejected: {}",error.what());}
-    try{pouchConfig_=loadPouchConfig(path.parent_path()/"AmmoPouch.json");}
-    catch(const std::exception& error){pouchConfig_.reset();spdlog::error("Ammo pouch configuration rejected; pouch supply disabled: {}",error.what());}
 }
 bool Runtime::connect() {
     using namespace rock::api;
@@ -103,10 +112,14 @@ void Runtime::reportSlide(const SlideUpdate& update) {
 void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void* context) noexcept {
     if(!snapshot||!context)return;
     auto& runtime=*static_cast<Runtime*>(context);
+    if(!runtime.settingsThread_)runtime.settingsThread_=GetCurrentThreadId();
     if(runtime.faulted_){runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();return;}
     try {
         runtime.pouchGrab_=runtime.pouchInput(*snapshot);
         runtime.frame(*snapshot);
+        const auto& pouch=runtime.pouch_.config();
+        const bool feedback=runtime.pouchAvailable_&&runtime.reload_.canSupplyMagazine()&&pouch.haptics&&pouch.hapticIntensity>0;
+        if(runtime.pouchFeedback_.update(feedback,snapshot->deltaSeconds,pouch.hapticInterval))pulsePouchHaptic(pouch.hapticIntensity);
         const bool failed=!runtime.magazineHands_.update(*snapshot,runtime.reload_.ownsMagazineHand());
         if(failed&&!runtime.magazineGripFailed_)spdlog::warn("Saved world-magazine grip rejected; released its visual/drive leases");
         runtime.magazineGripFailed_=failed;
@@ -114,17 +127,23 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
 }
 bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     using namespace rock::api;
+    pouchAvailable_=false;
+    if(pouchSettingsDirty_&&pouchConfig_){pouch_.configure(*pouchConfig_);pouchSettingsDirty_=false;pouchFeedback_.reset();}
     const auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     if(resetPending_||!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||(frame.lifecycleFlags&writes)!=writes) {
         pouch_.detach();pouchPress_.reset();magazineHands_.clear();return false;
     }
-    Transform world;hands::HandFrameV1 hand;input::RawWandButtonStateV1 grab;
+    Transform world;hands::HandFrameV1 hand;input::RawWandButtonStateV1 grab;grab::HandInteractionStateV1 interaction;
     const bool available=pouch_.update(frame.skeletonGeneration,world)&&
         hands_->getHandFrameV1(rock_.owner(),Hand::Left,&hand)==Status::Ok&&(hand.flags&1)&&hand.frameIndex==frame.frameIndex&&
         hand.worldGeneration==frame.worldGeneration&&hand.skeletonGeneration==frame.skeletonGeneration&&hand.providerGeneration==frame.providerGeneration&&
         input_->v1_1.v1.getRawWandButtonStateV1(rock_.owner(),Hand::Left,2,&grab)==Status::Ok&&grab.available;
     const bool inside=available&&insidePouch(pouch_.config(),world,{hand.transform.translate[0],hand.transform.translate[1],hand.transform.translate[2]});
-    return pouchPress_.update(available,grab.held!=0,inside,reload_.bound());
+    const bool free=inside&&grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),Hand::Left,&interaction)==Status::Ok&&
+        interaction.worldGeneration==frame.worldGeneration&&interaction.skeletonGeneration==frame.skeletonGeneration&&interaction.providerGeneration==frame.providerGeneration&&
+        interaction.frameIndex<=frame.frameIndex&&frame.frameIndex-interaction.frameIndex<=1&&pouchHandFree(interaction);
+    pouchAvailable_=free&&reload_.canSupplyMagazine();
+    return pouchPress_.update(available,grab.held!=0,inside,pouchAvailable_);
 }
 void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     using namespace rock::api;

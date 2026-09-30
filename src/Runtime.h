@@ -15,6 +15,8 @@ namespace diamond {
     class Runtime {
     public:
         void load(const std::filesystem::path& profilePath);
+        void settings(const std::filesystem::path& path);
+        bool reloadSettings(bool createIfMissing=false) noexcept;
         bool connect();
         void resolveForms();
         void reset() noexcept;
@@ -54,6 +56,10 @@ namespace diamond {
         AmmoPouch pouch_;
         std::optional<PouchConfig> pouchConfig_;
         PouchPress pouchPress_;
+        PouchFeedback pouchFeedback_;
+        std::filesystem::path settingsPath_;
+        std::uint32_t settingsThread_{};
+        bool pouchSettingsDirty_{},pouchAvailable_{};
         MagazineHands magazineHands_;
         bool pouchGrab_{},magazineGripFailed_{};
         bool nativeReady_{},cleanupPending_{};

@@ -39,6 +39,9 @@ namespace {
         catch(...){OutputDebugStringA("DIAMOND lifecycle failed\n");}
     }
 }
+extern "C" __declspec(dllexport) bool DIAMONDAPI_ReloadSettingsV1() noexcept {
+    return runtime().reloadSettings();
+}
 extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* f4se,F4SE::PluginInfo* info) noexcept {
     try {
         if(!f4se||!info||!initializeLog())return false;
@@ -54,6 +57,10 @@ extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadIn
         std::array<wchar_t,32768> executable{};
         const auto length=GetModuleFileNameW(nullptr,executable.data(),static_cast<DWORD>(executable.size()));
         if(!length||length>=executable.size())return false;
+        PWSTR raw=nullptr;const auto result=SHGetKnownFolderPath(FOLDERID_Documents,KF_FLAG_DEFAULT,nullptr,&raw);
+        const std::unique_ptr<wchar_t,decltype(&CoTaskMemFree)> documents(raw,&CoTaskMemFree);
+        if(FAILED(result)||!documents)return false;
+        runtime().settings(std::filesystem::path(documents.get())/"My Games/Fallout4VR/Mods_Config/DIAMOND/DIAMOND.ini");
         runtime().load(std::filesystem::path(executable.data()).parent_path()/"Data/F4SE/Plugins/DIAMOND/Glock.json");
         const auto* messaging=F4SE::GetMessagingInterface();
         if(!messaging||!messaging->RegisterListener(&onMessage))return false;

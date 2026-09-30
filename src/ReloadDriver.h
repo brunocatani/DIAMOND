@@ -24,6 +24,7 @@ namespace diamond {
         // Until a queued supply is adopted, ordinary world-magazine posing can
         // handle its actual grab. Only the active insertion path owns the hand.
         bool ownsMagazineHand() const noexcept {return magazine_.carried();}
+        bool canSupplyMagazine() const noexcept {return profile_&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
         bool clear() noexcept;
         bool bound() const noexcept {return profile_!=nullptr;}
     private:

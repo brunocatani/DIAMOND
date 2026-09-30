@@ -1,5 +1,6 @@
 #include "ReloadDriver.h"
 #include "Admission.h"
+#include "AmmoPouch.h"
 #include <algorithm>
 #include <spdlog/spdlog.h>
 
@@ -101,8 +102,7 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         magazineReference_=0;magazine_.dropped();return clearHand();
     }
     if((magazine_.phase()==MagazinePhase::Waiting||magazine_.phase()==MagazinePhase::Seated)&&handValid) {
-        constexpr auto occupied=(1u<<3)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<7)|(1u<<13)|(1u<<14)|(1u<<22)|(1u<<23);
-        if(pouchGrab&&((held.flags&occupied)||held.heldBodyCount))spdlog::info("Ammo pouch draw ignored: left hand occupied flags={:08X} ref={:08X}",held.flags,held.targetFormId);
+        if(pouchGrab&&!pouchHandFree(held))spdlog::info("Ammo pouch draw ignored: left hand unavailable flags={:08X} ref={:08X}",held.flags,held.targetFormId);
         Transform recovered;
         if(magazine_.phase()==MagazinePhase::Waiting&&(held.flags&(1u<<3))&&native_.magazinePose(held.targetFormId,recovered)) {
             // Published interaction state may still describe a released grab.
@@ -113,7 +113,7 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             if(status!=Status::Ok||live.referenceFormId!=held.targetFormId||live.gripSequence!=held.gripSequence)return false;
             magazineReference_=held.targetFormId;magazine_.supply(*profile_,compose(inverse(weaponWorld),hand.transform));
             spdlog::info("Reload: recovered compatible magazine ref={:08X}",magazineReference_);
-        }else if(pouchGrab&&!(held.flags&occupied)&&!held.heldBodyCount&&(held.phase==grab::HandInteractionPhaseV1::Idle||held.phase==grab::HandInteractionPhaseV1::Touching)) {
+        }else if(pouchGrab&&pouchHandFree(held)) {
             const auto desired=compose(hand.transform,inverse(profile_->handInMagazine));
             magazineReference_=native_.spawnMagazine(desired);if(!magazineReference_)return false;
             grab::ForceGrabRequestV1 request;request.hand=Hand::Left;request.targetFormId=magazineReference_;request.maxDistanceGame=128;
