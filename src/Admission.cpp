@@ -6,29 +6,36 @@ namespace diamond {
 int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::WeaponCompositionStateV1& state,
     std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries) noexcept {
     if(!pack.weapon||state.weaponFormId!=pack.weapon||!state.weaponGenerationKey||state.entryCount!=entries.size()||
-        pack.slots.empty()||pack.slots.size()>64||entries.size()>64)return -1;
-    std::array<std::uint32_t,64> selected{};
+        entries.size()>64)return -1;
+    std::uint32_t magazine{},receiver{};bool ambiguousReceiver=false;
     constexpr auto active=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Active);
     constexpr auto disabled=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Disabled);
+    constexpr auto resolvedPoint=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::AttachPointResolved);
     for(const auto& entry:entries) {
         if(!(entry.flags&active)||(entry.flags&disabled))continue;
-        if(!entry.omodFormId)return -1;
-        std::size_t slot=0;
-        for(;slot<pack.slots.size();++slot)if(std::find(pack.slots[slot].begin(),pack.slots[slot].end(),entry.omodFormId)!=pack.slots[slot].end())break;
-        if(slot==pack.slots.size()||selected[slot])return -1;
-        selected[slot]=entry.omodFormId;
+        if(!entry.omodFormId)continue;
+        const bool knownMagazine=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine==entry.omodFormId;});
+        if((entry.flags&resolvedPoint)&&pack.magazineAttachPoint&&entry.attachPointFormId==pack.magazineAttachPoint&&!knownMagazine)return -1;
+        if(knownMagazine) {
+            if(magazine&&magazine!=entry.omodFormId)return -1;
+            magazine=entry.omodFormId;
+        }
+        if(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==entry.omodFormId;})) {
+            if(receiver&&receiver!=entry.omodFormId)ambiguousReceiver=true;
+            receiver=entry.omodFormId;
+        }
     }
-    // Optional slots (for example Agency slide materials) may be absent from
-    // the native composition. Unknown records and duplicate active slots fail.
-    int match=-1;
+    if(!magazine)return -1;
+    if(!receiver||ambiguousReceiver)receiver=pack.standardReceiver;
+    int fallback=-1;
     for(std::size_t i=0;i<pack.variants.size();++i) {
         const auto& v=pack.variants[i];
         if(!v.receiver||!v.magazine)continue;
-        if(std::find(selected.begin(),selected.end(),v.receiver)!=selected.end()&&std::find(selected.begin(),selected.end(),v.magazine)!=selected.end()) {
-            if(match>=0)return -1;match=static_cast<int>(i);
-        }
+        if(v.magazine!=magazine)continue;
+        if(v.receiver==receiver)return static_cast<int>(i);
+        if(v.receiver==pack.standardReceiver)fallback=static_cast<int>(i);
     }
-    return match;
+    return fallback;
 }
 std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
     std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {

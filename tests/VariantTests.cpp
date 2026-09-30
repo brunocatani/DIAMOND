@@ -12,8 +12,23 @@ int main(int argc,char** argv) {
     assert(argc==3);const auto pack=diamond::loadSlidePack(argv[1]);
     assert(pack.variants.size()==196);
     diamond::ResolvedSlidePack resolved;resolved.weapon=0x1c000f9b;
-    for(const auto& slot:pack.slots){std::vector<std::uint32_t> records;for(const auto& key:slot.records)records.push_back(0x1c000000|key.localId);resolved.slots.push_back(records);}
+    resolved.magazineAttachPoint=0x5d4d7;resolved.standardReceiver=0x1c000faf;
     for(const auto& v:pack.variants)resolved.variants.push_back({0x1c000000|v.receiver.localId,0x1c000000|v.magazine.localId});
+    // Actual failed 13:58 composition: Hair Trigger receiver + 22-round magazine
+    // and the verified Glock Pack ACRO sight. This previously rejected 081E.
+    std::vector<weapon::WeaponCompositionEntryV1> observed;
+    for(const auto form:{0x1c0026e8u,0x1c000fa8u,0x1c000f9eu,0x1c000f9fu,0x1c000fa5u,0xfe00d81eu,0x1c00bed0u,0x1c001f41u,0x1c003db2u,0x1c006b31u}) {
+        weapon::WeaponCompositionEntryV1 entry;entry.omodFormId=form;entry.flags=1;observed.push_back(entry);
+    }
+    weapon::WeaponCompositionStateV1 observedState;observedState.weaponFormId=resolved.weapon;observedState.weaponGenerationKey=123;observedState.entryCount=static_cast<std::uint32_t>(observed.size());
+    const auto observedVariant=diamond::selectSlideVariant(resolved,observedState,observed);assert(observedVariant>=0);
+    assert(resolved.variants[observedVariant].receiver==0x1c000fa8&&resolved.variants[observedVariant].magazine==0x1c000fa5);
+    observed[5].omodFormId=0xfe00dfffu;assert(diamond::selectSlideVariant(resolved,observedState,observed)==observedVariant);
+    observed[1].omodFormId=0xfe00dff0u;
+    const auto standard=diamond::selectSlideVariant(resolved,observedState,observed);assert(standard>=0);
+    assert(resolved.variants[standard].receiver==resolved.standardReceiver&&resolved.variants[standard].magazine==0x1c000fa5);
+    observed[4].omodFormId=0xfe00dff1u;observed[4].attachPointFormId=resolved.magazineAttachPoint;observed[4].flags|=4;
+    assert(diamond::selectSlideVariant(resolved,observedState,observed)==-1);
     std::ifstream evidence(argv[2]);nlohmann::json captured;evidence>>captured;
     assert(captured["snapshots"].size()==2);
     for(const auto& snapshot:captured["snapshots"]) {
@@ -54,7 +69,10 @@ int main(int argc,char** argv) {
             assert(bind(rejected).status==diamond::SourceBindingStatus::MissingPart);
             rejected=sources;std::strcpy(rejected[mount].name,"UnexpectedMount");
             assert(bind(rejected).status==diamond::SourceBindingStatus::MissingPart);
-            entries[0].omodFormId=0x1cffffff;assert(diamond::selectSlideVariant(resolved,state,entries)==-1);
+            weapon::WeaponCompositionEntryV1 extra;extra.omodFormId=0x1cffffff;extra.flags=1;entries.push_back(extra);++state.entryCount;
+            assert(diamond::selectSlideVariant(resolved,state,entries)==static_cast<int>(n));
+            entries.back().attachPointFormId=resolved.magazineAttachPoint;entries.back().flags|=4;assert(diamond::selectSlideVariant(resolved,state,entries)==-1);
+            entries.back().flags|=2;assert(diamond::selectSlideVariant(resolved,state,entries)==static_cast<int>(n));
             diamond::SlideMotion motion;const diamond::Point contact{1,.3f,.4f};
             const auto point=[&](float value){return diamond::transformPoint(diamond::transform(diamond::sampleSlide(p,p.slideTrack,value)),contact);};
             motion.begin(p,point(0));

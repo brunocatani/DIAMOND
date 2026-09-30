@@ -7,12 +7,12 @@
 namespace diamond {
     struct ResolvedSlidePack {
         std::uint32_t weapon{};
-        std::vector<std::vector<std::uint32_t>> slots;
+        std::uint32_t magazineAttachPoint{},standardReceiver{};
         struct Variant {std::uint32_t receiver{},magazine{};};
         std::vector<Variant> variants;
     };
-    // Returns a unique source-tested receiver/magazine profile. All remaining
-    // active OMODs must belong to the exported, checked slot catalog.
+    // Only magazine compatibility gates admission. Prefer a known receiver's
+    // complete curve; otherwise use the tested standard curve for that magazine.
     int selectSlideVariant(const ResolvedSlidePack&,const rock::api::weapon::WeaponCompositionStateV1&,
         std::span<const rock::api::weapon::WeaponCompositionEntryV1>) noexcept;
     enum class SourceBindingStatus {Ready,MissingFrame,MissingPart,NoColliders,TooManyColliders};

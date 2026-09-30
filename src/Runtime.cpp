@@ -64,7 +64,10 @@ void Runtime::resolveForms() {
     // CommonLib's lookup resolves regular/ESL load indexes from the active game.
     const auto resolve=[&](const FormKey& key){return handler->LookupFormID(key.localId,key.plugin);};
     forms_.weapon=resolve(pack_->weapon);
-    for(const auto& slot:pack_->slots){std::vector<std::uint32_t> records;for(const auto& record:slot.records)records.push_back(resolve(record));forms_.slots.push_back(std::move(records));}
+    // Verified Glock Magazine attach point and Standard receiver. Accessories
+    // never gate reload; an unexported receiver uses this complete tested curve.
+    forms_.magazineAttachPoint=handler->LookupFormID(0x5d4d7,"Fallout4.esm");
+    forms_.standardReceiver=handler->LookupFormID(0xfaf,"Glock19x.esp");
     for(const auto& v:pack_->variants)forms_.variants.push_back({resolve(v.receiver),resolve(v.magazine)});
     constexpr std::array<std::uint32_t,7> capacities{17,22,24,29,33,38,50};
     std::array<WorldMagazineGrip,14> grips{};std::size_t gripCount{};
@@ -172,11 +175,13 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     const int selected=selectSlideVariant(forms_,composition,std::span(entries).first(count));
     if(selected<0){
         profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
-        report(5,"equipped configuration is outside the exported Glock variant catalog");
-        for(const auto& entry:std::span(entries).first(count))spdlog::info("Equipped mod {:08X} flags={}",entry.omodFormId,entry.flags);
+        report(5,"equipped magazine is unsupported, missing or ambiguous");
+        for(const auto& entry:std::span(entries).first(count))spdlog::info("Equipped mod {:08X} attachPoint={:08X} flags={}",entry.omodFormId,entry.attachPointFormId,entry.flags);
         return;
     }
     profile_=&pack_->variants[static_cast<std::size_t>(selected)].profile;
+    if(std::none_of(entries.begin(),entries.begin()+count,[&](const auto& e){return (e.flags&1)&&!(e.flags&2)&&e.omodFormId==forms_.variants[selected].receiver;}))
+        spdlog::info("Receiver has no exported match; using complete standard Glock motion for the supported magazine");
     std::uint32_t copied{},total{};
     if(parts_->copySources(rock_.owner(),equipped.weaponGenerationKey,sources_.data(),static_cast<std::uint32_t>(sources_.size()),&copied,&total)!=Status::Ok||
         !copied||copied!=total||copied>sources_.size()){report(6,"waiting for complete native source catalog");return;}
