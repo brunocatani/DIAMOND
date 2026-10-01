@@ -34,7 +34,6 @@ int main(int argc,char** argv) {
         for(std::size_t i=0;i<pack.variants.size();++i) {
             const auto& v=pack.variants[i];const auto& p=v.profile;
             assert(p.mechanism==Mechanism::ChargingHandle&&p.tracks.size()==2&&p.grabPoints&&p.grabPoints->size()==2);
-            assert(p.operatingHands.size()==1&&p.operatingHands[0].hand==Hand::Left);
             assert(p.tracks[p.slideTrack].record==v.operatingPart);
             const auto closed=transform(sampleMechanism(p,p.slideTrack,0,false,false)),rear=transform(sampleMechanism(p,p.slideTrack,1,false,false));
             float length=0;for(int a=0;a<3;++a)length+=std::pow(rear.translate[a]-closed.translate[a],2.f);

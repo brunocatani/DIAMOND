@@ -5,7 +5,7 @@ NIF/Havok creation and ESP serialization remain separate approved tool steps.
 import argparse,copy,hashlib,json,math
 from pathlib import Path
 import numpy as np
-from ImportWeapons import ROOT,read,write,matrix,pose,saved_hand,geometry,save_glb,hulls
+from ImportWeapons import ROOT,read,write,matrix,pose,geometry,save_glb,hulls
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('maker',type=Path);parser.add_argument('work',type=Path);args=parser.parse_args()
@@ -54,9 +54,7 @@ def main():
     htrack=hs['sourceRecipe']['tracks'][hs['slideTrack']];old=matrix(tracks[sim['slideTrack']]['poses'][-1]);new=matrix(htrack['poses'][-1]);shift=new@np.linalg.inv(old)
     variant={'magazine':c['record'],'operatingPart':handle['record'],'recipeId':recipe['id'],'animation':recipe['source']['animation'],'animationSha256':recipe['source']['animationSha256'],
      'duration':recipe['duration']*(last-first)/(recipe['frames']-1),'slideTrack':indices.index(sim['slideTrack']),'boltTrack':indices.index(sim['boltTrack']),'tracks':[],
-     'hands':[saved_hand(g['grip']['pose']) for g in hs['authoredInteractions']['operatingGroups']],
      'fireCycle':[pose(matrix(p)) for p in bolt['poses']],'fireOpen':bolt['openSample'],'fireDuration':bolt['duration']}
-    assert len(variant['hands'])==1 and variant['hands'][0]['hand']=='left'
     for index in indices:
      source=tracks[index];poses=source['poses']
      if index==sim['slideTrack']:

@@ -42,11 +42,6 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
 }
 std::uint32_t SlideDriver::releaseControl() noexcept {
     const auto released=[](Status s){return s==Status::Ok||s==Status::OwnerNotRegistered||s==Status::OwnerRevoked;};
-    if(visualHand_!=Hand::None&&api_.animation) {
-        const auto status=api_.animation->clearHandVisualAuthorityV1(api_.owner,visualHand_);
-        if(!released(status))return 0x50000u|static_cast<std::uint32_t>(status);
-        visualHand_=Hand::None;
-    }
     if(drive_){
         const auto status=api_.parts->clearWeaponPartDriveTargetsV1(api_.owner);
         if(!released(status))return 0x10000u|static_cast<std::uint32_t>(status);
@@ -127,8 +122,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         if(profile_->grabPoints&&std::none_of(profile_->grabPoints->begin(),profile_->grabPoints->end(),[&](const auto& p){return (p.hands&mask)!=0;}))continue;
         parts::WeaponPartGripStateV1 candidate;
         if(api_.parts->getWeaponPartGripStateV1(api_.owner,hand,&candidate)==Status::Ok&&candidate.active&&candidate.attachOnly&&candidate.gripSequence&&
-            candidate.weaponGenerationKey==binding_.generation&&candidate.providerOwnerToken==api_.owner&&candidate.providerGroupId==group&&(profile_->mechanism==Mechanism::Pistol?hand!=firing:
-                profile_->grabPoints.has_value()||std::any_of(profile_->operatingHands.begin(),profile_->operatingHands.end(),[&](const auto& fit){return fit.hand==hand;}))){
+            candidate.weaponGenerationKey==binding_.generation&&candidate.providerOwnerToken==api_.owner&&candidate.providerGroupId==group&&(profile_->mechanism!=Mechanism::Pistol||hand!=firing)){
             holding=hand;grip=candidate;break;
         }
     }
@@ -138,10 +132,6 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         motion_.release();event={SlideEvent::Released,profile_->springReturn?"spring return":"manual bolt holds position",0,motion_.progress(),motion_.peak()};
     }
     const bool persistent=profile_->mechanism!=Mechanism::Pistol;
-    if(visualHand_!=Hand::None&&(!motion_.held()||visualHand_!=holding)&&api_.animation) {
-        const auto status=api_.animation->clearHandVisualAuthorityV1(api_.owner,visualHand_);
-        if(status!=Status::Ok)return fail("operating hand pose release failed",static_cast<unsigned>(status));visualHand_=Hand::None;
-    }
     if(!persistent&&holding==Hand::None&&!motion_.active()&&!drive_)return event;
 
     parts::SourcePoseV1 anchor;
@@ -249,17 +239,8 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     if(!drive_)firstDriveFrame_=frame.frameIndex;
     drive_=true;lastDriveFrame_=frame.frameIndex;
     closing_=motion_.progress()==0&&boltPull_==0&&!locked_&&fireSeconds_<0&&(!motion_.held()||mechanism()==Mechanism::ManualBolt);
-    if(motion_.held()&&api_.animation) {
-        const auto fit=std::find_if(profile_->operatingHands.begin(),profile_->operatingHands.end(),[&](const auto& value){return value.hand==hand_;});
-        if(fit!=profile_->operatingHands.end()) {
-            animation::HandVisualAuthorityRequestV1 pose;pose.hand=hand_;pose.flags=3;pose.priority=100;pose.leaseFrames=2;
-            pose.worldGeneration=frame.worldGeneration;pose.skeletonGeneration=frame.skeletonGeneration;pose.providerGeneration=frame.providerGeneration;
-            pose.worldTransform=compose(compose(anchor.world,transform(sampleMechanism(*profile_,profile_->slideTrack,motion_.progress(),motion_.closingPath(),fired_))),fit->placement);
-            pose.fingerLocalTransformMask=32767;std::copy(fit->fingers.begin(),fit->fingers.end(),pose.fingerLocalTransforms);
-            const auto status=api_.animation->setHandVisualAuthorityV1(api_.owner,&pose);
-            if(status!=Status::Ok)return fail("saved operating-hand pose rejected",static_cast<unsigned>(status));visualHand_=hand_;
-        }
-    }
+    // ROCK retains dynamic contact and finger authority at the acquired
+    // surface. Driving the mechanism must not replace the user's hand angle.
     return event;
 }
 }

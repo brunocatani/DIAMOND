@@ -28,7 +28,6 @@ int main(int argc,char** argv) {
         for(const auto& v:pack.variants)resolved.variants.push_back({form(v.receiver),form(v.magazine),0});
         for(std::size_t i=0;i<pack.variants.size();++i) {
             const auto& v=pack.variants[i];const auto& p=v.profile;
-            assert(p.operatingHands.size()==1&&p.operatingHands[0].hand==Hand::Left);
             assert(p.grabPoints&&p.grabPoints->size()==2);
             assert(p.tracks.size()==(p.mechanism==Mechanism::ChargingHandle?3:2));
             assert(p.manualBoltFromReload==(p.mechanism==Mechanism::ChargingHandle));

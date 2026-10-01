@@ -52,11 +52,6 @@ def dist(a, b):
     return np.linalg.norm(a[:3, 3] - b[:3, 3]) + 3 * Rotation.from_matrix(a[:3, :3].T @ b[:3, :3]).magnitude()
 
 
-def saved_hand(h):
-    return {'hand': h['hand'], 'placement': pose(matrix(h['placement']['handInAnchor'])),
-            'fingers': [pose(matrix(f)) for f in h['fingerLocalTransforms']]}
-
-
 def glb(path):
     b = path.read_bytes(); n = struct.unpack_from('<I', b, 12)[0]
     return json.loads(b[20:20+n]), b[28+n:]
@@ -281,7 +276,7 @@ def main():
             first,last=sim['openFrame'],sim['closedFrame']
             variant={'magazine':record,'recipeId':recipe['id'],'animation':src['animation'],'animationSha256':src['animationSha256'],
                      'duration':recipe['duration']*(last-first)/(recipe['frames']-1),'slideTrack':indices.index(sim['slideTrack']),
-                     'boltTrack':indices.index(sim.get('boltTrack',sim['slideTrack'])),'tracks':[],'hands':[]}
+                     'boltTrack':indices.index(sim.get('boltTrack',sim['slideTrack'])),'tracks':[]}
             for i in indices:
                 t=tracks[i];track={'name':t['anchor']['name'],'model':t['anchor']['model'],'poses':t['poses'][first:last+1]}
                 if family=='M1A' and i in indices[2:]:
@@ -297,19 +292,6 @@ def main():
                 for k in ('openingProgress','inputAxis','inputTravel','ejectProgress'):variant[k]=bolt[k]
                 variant['closingProgress']=[1-p for p in reversed(bolt['closingProgress'])]
             else:variant.update(fireCycle=[pose(matrix(p)) for p in bolt['poses']],fireOpen=bolt['openSample'],fireDuration=bolt['duration'])
-            # A project only records its currently selected interaction hand.
-            # Keep the separately authored opposite hand from this weapon's
-            # bundles; never mirror it or lose it when the editor switches sides.
-            operating={}
-            for source_bundle in bundles:
-                if source_bundle['weaponRecord']!=weapon:continue
-                for group in source_bundle.get('authoredInteractions',{}).get('operatingGroups',[]):
-                    h=group['grip']['pose'];previous=operating.get(h['hand'])
-                    if previous is None or h.get('createdUtc','')>previous.get('createdUtc',''):operating[h['hand']]=h
-            for id in set(project['operatingGrips'].values()):
-                h=read(SOURCE/'workspace/part-grips'/f'{id}.json')['pose'];previous=operating.get(h['hand'])
-                if previous is None or h.get('createdUtc','')>=previous.get('createdUtc',''):operating[h['hand']]=h
-            variant['hands']=[saved_hand(h) for side,h in sorted(operating.items())]
             pack['profiles'].append(variant)
             print(f'{family}: {record} {capacity} rounds; {last-first+1} mechanism samples; {len(rail.get("motionSamples", []))} magazine samples',flush=True)
         write(ROOT/'data'/f'{family}.json',pack);write(ROOT/'data'/f'{family}Magazines.json',magazine_pack)

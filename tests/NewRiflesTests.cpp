@@ -52,7 +52,6 @@ int main(int argc,char** argv) {
         for(std::size_t i=0;i<mags.size();++i) {
             const auto& profile=pack.variants[i].profile;verify(mags[i],saved["magazines"][i]);
             assert(profile.grabPoints->size()==1&&profile.grabPoints->front().hands==3);
-            assert(profile.operatingHands.size()==1&&profile.operatingHands[0].hand==rock::api::Hand::Right);
             if(std::string_view(name)=="L118A2") {
                 assert(profile.mechanism==Mechanism::ManualBolt&&profile.slideTracks.size()==3);
                 assert(mags[i].isPayload("MagHelperNode")&&mags[i].isPayload("WeaponMagazineChild1"));

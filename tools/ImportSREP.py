@@ -8,7 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import numpy as np
-from ImportWeapons import ROOT, METRES, read, write, matrix, pose, saved_hand, geometry, save_glb, hulls
+from ImportWeapons import ROOT, METRES, read, write, matrix, pose, geometry, save_glb, hulls
 from ImportNewRifles import live_matrix
 
 
@@ -97,9 +97,8 @@ def main():
                      'animation':recipe['source']['animation'],'animationSha256':recipe['source']['animationSha256'],
                      'duration':recipe['duration']*(last-first)/(recipe['frames']-1),
                      'slideTrack':indices.index(sim['slideTrack']),'boltTrack':indices.index(sim['boltTrack']),
-                     'tracks':[],'hands':[saved_hand(g['grip']['pose']) for g in sim['authoredInteractions']['operatingGroups']],
+                     'tracks':[],
                      'fireCycle':[pose(matrix(p)) for p in bolt['poses']],'fireOpen':bolt['openSample'],'fireDuration':bolt['duration']}
-            assert len(profile['hands'])==1 and profile['hands'][0]['hand']=='left'
             for index in indices:
                 source=tracks[index];a=source['anchor'];poses=source['poses']
                 if index==sim['slideTrack'] and 'derivedHandleMotion' in sim:poses=[pose(matrix(p)) for p in sim['derivedHandleMotion']['poses']]

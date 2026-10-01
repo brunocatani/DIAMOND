@@ -113,14 +113,8 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             p.openingProgress=progress(v.at("openingProgress"));p.closingProgress=progress(v.at("closingProgress"));
             for(const auto& t:p.tracks)require(t.opening.size()==p.openingProgress.size()&&t.closing.size()==p.closingProgress.size(),"Incomplete manual bolt curve");
         }
-        for(const auto& h:v.at("hands")) {
-            SavedHand hand;const std::string side=h.at("hand");require(side=="left"||side=="right","Invalid operating hand");
-            hand.hand=side=="left"?rock::api::Hand::Left:rock::api::Hand::Right;hand.placement=transform(pose(h.at("placement")));
-            const auto& fingers=h.at("fingers");require(fingers.size()==15,"Incomplete operating fingers");
-            for(std::size_t i=0;i<15;++i)hand.fingers[i]=transform(pose(fingers[i]));
-            require(std::none_of(p.operatingHands.begin(),p.operatingHands.end(),[&](const auto& x){return x.hand==hand.hand;}),"Duplicate operating hand");p.operatingHands.push_back(hand);
-        }
-        require(!p.operatingHands.empty()&&p.operatingHands.size()<=2,"Missing authored operating hand");
+        // Legacy packs may contain "hands" snapshots. Operating poses are
+        // always dynamic; they are neither required nor installed as leases.
         pack.variants.push_back(std::move(variant));
     }
     for(const auto& record:pack.embeddedMagazineReceivers)require(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==record&&v.magazine==record;}),"Embedded magazine has no receiver profile");

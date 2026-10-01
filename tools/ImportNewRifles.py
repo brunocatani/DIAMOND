@@ -8,7 +8,7 @@ import argparse
 import hashlib
 from pathlib import Path
 import numpy as np
-from ImportWeapons import ROOT, METRES, read, write, matrix, pose, saved_hand, geometry, save_glb, hulls
+from ImportWeapons import ROOT, METRES, read, write, matrix, pose, geometry, save_glb, hulls
 
 
 def live_matrix(value):
@@ -94,8 +94,7 @@ def main():
             variant = {'magazine': record, 'recipeId': recipe['id'], 'animation': src['animation'],
                        'animationSha256': src['animationSha256'], 'duration': recipe['duration'] * (last-first)/(recipe['frames']-1),
                        'slideTrack': indices.index(sim['slideTrack']), 'boltTrack': indices.index(sim.get('boltTrack', sim['slideTrack'])),
-                       'tracks': [], 'hands': [saved_hand(g['grip']['pose']) for g in sim['authoredInteractions']['operatingGroups']]}
-            assert [h['hand'] for h in variant['hands']] == ['right']
+                       'tracks': []}
             for index in indices:
                 source = tracks[index]
                 track = {'name': source['anchor']['name'], 'model': source['anchor']['model'], 'poses': source['poses'][first:last+1]}

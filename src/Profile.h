@@ -60,7 +60,6 @@ namespace diamond {
         std::uint32_t fireOpen{};
         std::array<float,3> inputAxis{};
         std::vector<float> openingProgress,closingProgress;
-        std::vector<SavedHand> operatingHands;
         // Absent retains legacy acquisition; present but empty disables grabs.
         std::optional<std::vector<GrabPoint>> grabPoints;
     };

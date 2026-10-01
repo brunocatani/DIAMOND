@@ -229,7 +229,27 @@ int main(int argc,char** argv) {
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
     if(profile.mechanism!=Mechanism::Pistol) {
-        rifleMechanism=true;gripHand=profile.operatingHands.front().hand;
+        // ROCK has already accepted the contacted surface. Either allowed
+        // hand can approach over/under/sideways without a DIAMOND pose lease.
+        for(const auto side:{Hand::Left,Hand::Right})for(const auto rotation:{
+            std::array<float,4>{0,0,0,1},std::array<float,4>{1,0,0,0},std::array<float,4>{0,.70710678f,0,.70710678f}}) {
+            const unsigned mask=side==Hand::Left?1:2;
+            if(profile.grabPoints&&std::none_of(profile.grabPoints->begin(),profile.grabPoints->end(),[&](const auto& p){return p.hands&mask;}))continue;
+            SlideDriver probe;probe.connect(services);probe.externalControl(false);
+            assert(probe.bind(profile,binding,std::span(&target,1))==Status::Ok);
+            gripHand=side;grip=true;++gripSequence;
+            const auto place=[&](float u) {
+                hand=transform(Pose{{0,0,0},rotation,1});
+                if(profile.mechanism==Mechanism::ManualBolt)for(int a=0;a<3;++a)hand.translate[a]=profile.inputAxis[a]*profile.inputTravel*u;
+                else {const auto source=sampleSlide(profile,profile.slideTrack,u);std::copy(source.position.begin(),source.position.end(),hand.translate);}
+            };
+            const auto advance=[&]{++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;const auto e=probe.update(frame,test::paper);assert(e.event!=SlideEvent::Failed);assert(!poseLease);return e;};
+            place(0);assert(advance().event==SlideEvent::Grabbed&&probe.operatingHand()==side);
+            place(.65f);for(int i=0;i<45;++i)advance();assert(probe.progress()>.2f);
+            grip=false;advance();assert(!probe.held());assert(probe.clear().event!=SlideEvent::Failed);
+            assert(!poseLease&&!paperLease&&!inputLease);
+        }
+        rifleMechanism=true;gripHand=Hand::Left;
         const bool manual=profile.mechanism==Mechanism::ManualBolt;
         const auto repeat=[&](int n){for(int i=0;i<n;++i)step();};
         const auto pull=[&](float u){
