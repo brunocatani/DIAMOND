@@ -11,12 +11,21 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
     constexpr auto active=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Active);
     constexpr auto disabled=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Disabled);
     constexpr auto resolvedPoint=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::AttachPointResolved);
+    std::uint32_t embedded{};
+    for(const auto& entry:entries)if((entry.flags&active)&&!(entry.flags&disabled)&&entry.omodFormId) {
+        if(std::find(pack.blockedMods.begin(),pack.blockedMods.end(),entry.omodFormId)!=pack.blockedMods.end())return -1;
+        if(std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),entry.omodFormId)!=pack.embeddedMagazineReceivers.end()) {
+            if(embedded&&embedded!=entry.omodFormId)return -1;
+            embedded=entry.omodFormId;
+        }
+    }
+    magazine=embedded;
     for(const auto& entry:entries) {
         if(!(entry.flags&active)||(entry.flags&disabled))continue;
         if(!entry.omodFormId)continue;
         const bool knownMagazine=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine==entry.omodFormId;});
-        if((entry.flags&resolvedPoint)&&pack.magazineAttachPoint&&entry.attachPointFormId==pack.magazineAttachPoint&&!knownMagazine)return -1;
-        if(knownMagazine) {
+        if(!embedded&&(entry.flags&resolvedPoint)&&pack.magazineAttachPoint&&entry.attachPointFormId==pack.magazineAttachPoint&&!knownMagazine)return -1;
+        if(knownMagazine&&!embedded) {
             if(magazine&&magazine!=entry.omodFormId)return -1;
             magazine=entry.omodFormId;
         }
@@ -31,6 +40,7 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
         }
     }
     if(!magazine||(pack.operatingAttachPoint&&!operatingPart))return -1;
+    if(pack.strictReceiver&&(!receiver||ambiguousReceiver))return -1;
     if(!receiver||ambiguousReceiver)receiver=pack.standardReceiver;
     int fallback=-1;
     for(std::size_t i=0;i<pack.variants.size();++i) {
@@ -41,7 +51,7 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
         if(v.receiver==receiver)return static_cast<int>(i);
         if(v.receiver==pack.standardReceiver)fallback=static_cast<int>(i);
     }
-    return fallback;
+    return pack.strictReceiver?-1:fallback;
 }
 std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
     std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {

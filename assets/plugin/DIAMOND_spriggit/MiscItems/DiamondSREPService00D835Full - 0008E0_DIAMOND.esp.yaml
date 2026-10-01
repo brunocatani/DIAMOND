@@ -1,0 +1,13 @@
+FormKey: 0008E0:DIAMOND.esp
+EditorID: DiamondSREPService00D835Full
+ObjectBounds:
+  First: -2, -4, -15
+  Second: 1, 4, 4
+Name:
+  TargetLanguage: English
+  Value: SREPService 40-round magazine (full)
+Model:
+  File: DIAMOND\SREPService00D835Full.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.68

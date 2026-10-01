@@ -7,7 +7,7 @@ ModHeader:
   Stats:
     Version: 0.95
   Author: Bruno Catani
-  Description: Physical Glock, RU556, M14/M1A and Timberwolf magazines for DIAMOND reloads.
+  Description: Physical reload magazines for DIAMOND.
   MasterReferences:
   - Master: Fallout4.esm
     FileSize: 0

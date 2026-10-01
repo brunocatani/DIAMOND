@@ -51,6 +51,12 @@ SlidePack parseWeaponPack(std::string_view bytes) {
     if(j.contains("magazineAttachPoint"))pack.magazineAttachPoint=key(j.at("magazineAttachPoint"));
     if(j.contains("operatingAttachPoint"))pack.operatingAttachPoint=key(j.at("operatingAttachPoint"));
     if(j.contains("sourceOverride")){pack.overrideMarker=key(j.at("sourceOverride").at("marker"));pack.requiresOverride=j.at("sourceOverride").at("present").get<bool>();}
+    pack.strictReceiver=j.value("strictReceiver",false);
+    for(const auto* field:{"embeddedMagazineReceivers","blockedMods"})if(j.contains(field)) {
+        const auto& list=j.at(field);require(list.is_array()&&list.size()<=32,"Invalid conversion selectors");
+        auto& out=std::string_view(field)=="blockedMods"?pack.blockedMods:pack.embeddedMagazineReceivers;
+        for(const auto& item:list){const auto value=key(item);require(std::find(out.begin(),out.end(),value)==out.end(),"Duplicate conversion selector");out.push_back(value);}
+    }
     for(const auto& s:j.at("slots")) {
         ConfigurationSlot slot;slot.name=s.at("name");
         require(slot.name=="Receiver"||slot.name=="Magazine"||slot.name=="OperatingPart","Unexpected mechanism selector");
@@ -62,10 +68,11 @@ SlidePack parseWeaponPack(std::string_view bytes) {
     const auto& entries=j.at("profiles");require(entries.is_array()&&!entries.empty()&&entries.size()<=512,"Invalid weapon variants");
     for(const auto& v:entries) {
         SlideVariant variant;variant.receiver=pack.standardReceiver;variant.magazine=key(v.at("magazine"));auto& p=variant.profile;
+        if(v.contains("receiver"))variant.receiver=key(v.at("receiver"));
         if(pack.operatingAttachPoint.localId)variant.operatingPart=key(v.at("operatingPart"));
         for(const auto& s:pack.slots){const auto& selected=s.name=="Receiver"?variant.receiver:s.name=="Magazine"?variant.magazine:variant.operatingPart;
             require(std::find(s.records.begin(),s.records.end(),selected)!=s.records.end(),"Variant is outside its selector catalog");}
-        require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& x){return x.magazine==variant.magazine&&x.operatingPart==variant.operatingPart;}),"Duplicate weapon magazine/operating variant");
+        require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& x){return x.receiver==variant.receiver&&x.magazine==variant.magazine&&x.operatingPart==variant.operatingPart;}),"Duplicate weapon receiver/magazine/operating variant");
         p.weapon=pack.weapon;p.mods={variant.receiver,variant.magazine};p.recipeId=v.at("recipeId");p.animation=v.at("animation");p.animationHash=v.at("animationSha256");
         require(p.animationHash.size()==64&&p.animationHash.find_first_not_of("0123456789abcdefABCDEF")==std::string::npos,"Invalid animation digest");
         const std::string type=j.at("mechanism");
@@ -74,6 +81,8 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         else if(type=="reciprocating-bolt")p.mechanism=Mechanism::ReciprocatingBolt;
         else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
         p.springReturn=p.mechanism!=Mechanism::ManualBolt;p.framePath="Weapon";
+        p.manualBoltFromReload=j.value("manualBoltFromReload",false);
+        require(!p.manualBoltFromReload||p.mechanism==Mechanism::ChargingHandle,"Reload bolt path needs an independent charging handle");
         for(const auto& t:v.at("tracks")) {
             Track track;track.name=t.at("name");track.path=track.runtimePath="Weapon/"+track.name;track.record=variant.receiver;track.model=t.at("model");
             if(t.contains("sourcePath")){track.path=t.at("sourcePath");require(!track.path.empty()&&track.path.size()<=1024,"Invalid source part path");}
@@ -81,6 +90,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             require(!track.name.empty()&&track.name.size()<64&&track.name.find('/')==std::string::npos,"Invalid operating part name");
             track.poses=poses(t.at("poses"));
             track.payload=t.value("payload",false);
+            track.boltFollower=t.value("boltFollower",false);
             if(track.payload){track.runtimePath="Weapon/WeaponMagazine/"+track.name;track.loadedRest=pose(t.at("loadedRest"));track.emptyRest=pose(t.at("emptyRest"));}
             if(!p.springReturn){track.opening=poses(t.at("opening"));track.closing=poses(t.at("closing"));track.firedRest=pose(t.at("firedRest"));}
             p.slideTracks.push_back(static_cast<unsigned>(p.tracks.size()));p.tracks.push_back(std::move(track));
@@ -90,6 +100,8 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         for(const auto& t:p.tracks)require(t.poses.size()==p.frames,"Mechanism track length mismatch");
         p.slideTrack=v.at("slideTrack");p.boltTrack=v.at("boltTrack");
         require(p.slideTrack<p.tracks.size()&&p.boltTrack<p.tracks.size()&&p.tracks[p.boltTrack].name=="WeaponBolt","Invalid operating tracks");
+        for(std::size_t i=0;i<p.tracks.size();++i)if(p.tracks[i].boltFollower)
+            require(p.mechanism==Mechanism::ChargingHandle&&i!=p.slideTrack&&i!=p.boltTrack&&!p.tracks[i].payload,"Invalid independent bolt follower");
         if(p.springReturn) {
             p.fireCycle=poses(v.at("fireCycle"));p.fireDuration=v.at("fireDuration");p.fireOpen=v.at("fireOpen");
             require(std::isfinite(p.fireDuration)&&p.fireDuration>0&&p.fireDuration<=2&&p.fireOpen>0&&p.fireOpen<p.fireCycle.size(),"Invalid native firing cycle");
@@ -111,6 +123,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         require(!p.operatingHands.empty()&&p.operatingHands.size()<=2,"Missing authored operating hand");
         pack.variants.push_back(std::move(variant));
     }
+    for(const auto& record:pack.embeddedMagazineReceivers)require(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==record&&v.magazine==record;}),"Embedded magazine has no receiver profile");
     return pack;
 }
 Pose sampleMechanism(const Profile& p,std::uint32_t track,float pull,bool closing,bool fired,float fireSeconds) {
@@ -128,7 +141,7 @@ Pose sampleMechanism(const Profile& p,std::uint32_t track,float pull,bool closin
         for(int i=0;i<3;++i){distance+=std::pow(bolt.position[i]-p.fireCycle.front().position[i],2);travel+=std::pow(p.fireCycle[p.fireOpen].position[i]-p.fireCycle.front().position[i],2);}
         return sampleSlide(p,track,travel>1e-8f?std::clamp(std::sqrt(distance/travel),0.f,1.f):0.f);
     }
-    if(p.mechanism==Mechanism::ChargingHandle&&track==p.boltTrack)return sample(p.fireCycle,float(p.fireCycle.size()-1)+pull*(float(p.fireOpen)-float(p.fireCycle.size()-1)));
+    if(p.mechanism==Mechanism::ChargingHandle&&track==p.boltTrack&&!p.manualBoltFromReload)return sample(p.fireCycle,float(p.fireCycle.size()-1)+pull*(float(p.fireOpen)-float(p.fireCycle.size()-1)));
     return sampleSlide(p,track,pull);
 }
 }

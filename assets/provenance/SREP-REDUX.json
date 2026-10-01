@@ -1,0 +1,4528 @@
+{
+  "inputsSha256": {
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7aa-simulation.json": "e6099de968390bcb522f58ff73bfcadfad32086655950438147ba0894bdbb894",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7aa-reload_bundle.json": "7e1b2ba201b3077732720364a9c7ffdd9381bcd46d82c2480575a40ce319fdb7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7aa-native-seat.json": "c0a722b23840285923c602fb9825d46314b702ae979f9abe2d962625c53c4efb",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_ServiceRifle_serviceRifle_mag20.glb": "bf8527fbb00005b1c158023ff6fad94626c7bc13fe2ae174f13a7f9d7b989e92",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a6-simulation.json": "8d74aebae12398c53e7f8c834f1ab542b14318a261c845d0c67b3214e490b2b2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a6-reload_bundle.json": "a7b4cad8193cc2cfd381b1774d65879aed84fa87a4cb0b4181bbd49d2b18d089",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a6-native-seat.json": "8801e3e1e40bb2f78e9bfd7508da37bde01c1eff7be224127b461ac2cb4ba031",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30.glb": "5177b391853c30e3f92b52aadad8154ac8ecfa4889e5d553b3c9645b1bad9f0d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a7-simulation.json": "bbf53fab6ad4d64c981eb065d1a4fae6b4dc29318ad899b58ba8e8dfb1117ec0",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a7-reload_bundle.json": "c401d3a374475680a69ef2f31f3a8eb4610f13036ed0513699834b92eeb80bfd",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a7-native-seat.json": "0ad57befaed98dc7d1f92ad63d62e5f54f8128d1dbfef32803e5d7975e251921",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_coupled.glb": "0c557163f71ee94070b494cc93abb2285ff67ca0900d25c14edee727234c055d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a8-simulation.json": "da84860dd30a98af547a93f711f1bffbf8cbbb995fa1907550224558ee695424",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a8-reload_bundle.json": "95ed4ca41a9609f598b1cc1451d61095e4155665522b302e3c53bf3b5837ae33",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a8-native-seat.json": "9cc9602b90883102ae63ebed9b967a0b5083f94ea691af51bc58431ff17a6651",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_taped.glb": "ead3621139cf1aa591818d8cf4cb4e101f06538645b2cf13ca223053ed4f28fa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a9-simulation.json": "fa2026db58fb5d29d6c7d266ddf919361efe730684742119dc538e7fccb54b66",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a9-reload_bundle.json": "5f6d2a9f5541777391c5b2b2c5d9d2bdfe29941305a0af0f8113c05219187c13",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7a9-native-seat.json": "fcc5174db7a025efec7f45765abe51e70dff03e75342ffd1b9c482fc7a29adfd",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_cutaway.glb": "27e2f0f03a953687f4dac983af5c37449a9c6042ac67834e13298ca036d3314f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7ab-simulation.json": "ff5bb53c9431c1e6a951973d2610c097da155dc373d9bdb2c0f87d6e2e5c8188",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7ab-reload_bundle.json": "eff9864558f1d57b2832a341ef15facd84bf6ef8e950fd1d2388ba7867364419",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7ab-native-seat.json": "2de890e19d019aeb71de457a8fc912194cf7c07ea0c48d2193fc980b33b9455c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d5-simulation.json": "6c085bb0ba8d0f804d8da60f81bc32098c47ca6befc25afca7f7942be460c08e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d5-reload_bundle.json": "320f85647870d8295f8e2563121d71d75ed51ed78d3eadb1ff93226f277c082c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d5-native-seat.json": "14e493b98e40dc3c53f3cbd781499408645913b5c8230abe4c3ebcacff2f49d6",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_fullCurve.glb": "ac12cd35c978393514c439d0c7e81af33f35eb692d9a5c8e59ad50752a0399aa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d6-simulation.json": "e241617b13f1e89bac8450b58c42ca8f747f55031ec2476e72ec29198ee43c9a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d6-reload_bundle.json": "6e32be640db7a0970348098fcbf10f68c138a99638620d0e7fc2bec06e981fb3",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d6-native-seat.json": "75d90ccff87e2e40bcc3529588cdd29296bb53032b6351ded4d1a408b200c653",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul.glb": "9a60ce35b0cae8d70666dddd700f8c159cd4f12c8715bd76466032ec62423377",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d7-simulation.json": "4f9e56b892227f4f7745764622d0735835c8c34bebabf82628434ac73cdb397f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d7-reload_bundle.json": "43e0cde7571df7c783a23f55f1af5f0a8cd78140a746584a247ed49219d8a9a8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d7-native-seat.json": "df1d84e614209bbb6ae70c9b6edbc7c9ee5fa27793f5195d04ba873566972af8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul_sleeve.glb": "edcd06aaaa5de464feac01ae65b3ec97d7a56bd32d6ecdb20a3157f3bdb665e4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d8-simulation.json": "3040de7a058fde6af28a2e597cf9fb3ef6b955e9c824ff03f6707d0030190819",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d8-reload_bundle.json": "05d23a4eaae8a91adfd72ef95f654cb18247a88f7f2cde6ad1ce3e7abc978d7b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7d8-native-seat.json": "cff45bd169df475587d5dcc17f4140f6104449bcfa0f61ef484907ba8ffdc8fa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_X15.glb": "41183cd4d7843fc5f2d93bc89eb84b68602a1b2d2caa28458589a67dd0472c53",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c832-simulation.json": "1cdb30aae965cf920ef036320ad5241de0236fa82c270668cf861647b284682d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c832-reload_bundle.json": "1e21c0ce4e7bd5597c6af486a6baa38d38d967a5aa3f412f2aa078eb4645ca2e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c832-native-seat.json": "399695bbecf46598c1701bbb5e966694e3ac63f734aa590ee91f8f9862983e9c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag20notape.glb": "0a83fc7bf32bac8f903c2b48b2b7ba1e39289d7ef34ead517b8328a8b375382f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00d82e-simulation.json": "c8e4e45edd0e2925e90e25bcb4a3d0f61ae37645090c092e5e057eb19c3cad1a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00d82e-reload_bundle.json": "ff124f7aeb29a97cd8c0ea14af0d74d533cbb278c3e18f32f7ec06412e7b0ff5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00d82e-native-seat.json": "72c8fd8939438accbe0988bf3125fef5f8194423b853c21312f77f10757b6907",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag30.glb": "f57fefb9c1a80ff71489efc27e2ab86bcb3f17859ffd50a63888ad4db171a37f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00d82f-simulation.json": "88d85c81a0f788b73c38080d4024ccc3d70522a4b09d410c22891d0944c0f446",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00d82f-reload_bundle.json": "eb5bf6031132707f6af18d8ebd3a3a141182f94a557b176a33a36c9db8c03f39",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00d82f-native-seat.json": "3b8b2e361cb8557918126a70df2780182beee4cc28bef1289a4b31271189397c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag20.glb": "e9dd0eddab1db39c0734f51c211296c20044f3e03fb6091a028fd78e05c05fa5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00d835-simulation.json": "4deabd1bb8d0c55880b071708b32a1efbb85e87c30af8218da5a77f7b6144f55",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00d835-reload_bundle.json": "9f6009d2e1f9095bbed006ae2f96357dc60444becb3b467d12d6a25f0259ad2e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00d835-native-seat.json": "00e72b66c0ab793604781799bd64783dc6948c42fd3f9bc645d3473de62fc498",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag40_magpul.glb": "10d2f2f46fa8f9b3f40a70b18a303aabc8be0031e706ea4eb568d03924074ad7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7ba-simulation.json": "2342c92f5ece9ad60e1eacfc69e4d0cb14e94bec3e38475fee25823ab860765a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7ba-reload_bundle.json": "e420c01829c31d7a175a2b3ebff2790cd6e6c4bd4ba048a09c90f27fc53a1423",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7ba-native-seat.json": "47f0ff6cae29781aa8450260961284c7cd04256698be802341ab3646de42210d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_receiver_smg_auto_SREP.glb": "7c9f3dbbc56dfc12e2d5cc453614d204753d582d74b7ea9bd0f0b1bb54d2c60b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7bd-simulation.json": "481b3ef9004f9a86bf33f9ebb7853ebb23a09b6c6870296fad63152a64646ab4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7bd-reload_bundle.json": "8fbcce23a74befda7c9c725084536dbf84807e278d29d0a1c3dc2200e71ebff1",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c7bd-native-seat.json": "2fd51118f57c4df56061365716450f32280d5d6a325ca0cb5738f4c9da431234",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c80c-simulation.json": "2718b229e83e13c607a9de22361415eb9b2f87cb2b151561b6050ef543d5d64e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c80c-reload_bundle.json": "2bd7b9d01db977b5e6ca44fcaf2b49358a6a7e6cfdce1abef1971005d982c9d5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-1CAS_ServiceRifle.esp-00c80c-native-seat.json": "7efda47017c1f6d73dae00cc09160a47ab0708eac4fa4f505cca3f5f0aad2d2d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_receiver_smg_commando.glb": "b18ea4d290beeed908b0a38bbf67e129cff2afdaa0f8e5273a4c8bb5112c9cc9",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7aa-simulation.json": "e6099de968390bcb522f58ff73bfcadfad32086655950438147ba0894bdbb894",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7a6-simulation.json": "8d74aebae12398c53e7f8c834f1ab542b14318a261c845d0c67b3214e490b2b2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7a7-simulation.json": "bbf53fab6ad4d64c981eb065d1a4fae6b4dc29318ad899b58ba8e8dfb1117ec0",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7a8-simulation.json": "da84860dd30a98af547a93f711f1bffbf8cbbb995fa1907550224558ee695424",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7a9-simulation.json": "fa2026db58fb5d29d6c7d266ddf919361efe730684742119dc538e7fccb54b66",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7ab-simulation.json": "ff5bb53c9431c1e6a951973d2610c097da155dc373d9bdb2c0f87d6e2e5c8188",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7d5-simulation.json": "6c085bb0ba8d0f804d8da60f81bc32098c47ca6befc25afca7f7942be460c08e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7d6-simulation.json": "e241617b13f1e89bac8450b58c42ca8f747f55031ec2476e72ec29198ee43c9a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7d7-simulation.json": "4f9e56b892227f4f7745764622d0735835c8c34bebabf82628434ac73cdb397f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c7d8-simulation.json": "3040de7a058fde6af28a2e597cf9fb3ef6b955e9c824ff03f6707d0030190819",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00c832-simulation.json": "1cdb30aae965cf920ef036320ad5241de0236fa82c270668cf861647b284682d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00d82e-simulation.json": "c8e4e45edd0e2925e90e25bcb4a3d0f61ae37645090c092e5e057eb19c3cad1a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00d82f-simulation.json": "88d85c81a0f788b73c38080d4024ccc3d70522a4b09d410c22891d0944c0f446",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ac-00d835-simulation.json": "4deabd1bb8d0c55880b071708b32a1efbb85e87c30af8218da5a77f7b6144f55",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7aa-simulation.json": "a1f1e7cf717aa94f388dc80d18ed6fbb34a0c225fcfce1627f688dba6586ad13",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7a6-simulation.json": "0cfbf8b6e682d1d7a5818f86efee23ea3ece53ec1db96c543367b1922e6a8b01",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7a7-simulation.json": "cb39daf567d4d49f0c5684fd2347d733d08cc344484a80b0447f5852a62e3711",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7a8-simulation.json": "5ed8889b698a79a49bcad8fb2ffbc5b8a0becf06c3b67e42f8d7b258a3eaa11d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7a9-simulation.json": "05e233a72962f3190e9ffd8df5744ed8d1aa7ff107026f39ed81232757f8b260",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7ab-simulation.json": "f71fd8684edd53558e44ab0081f2c8a9e6728919cd3a78e9c3d3f9c403745397",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7d5-simulation.json": "331fef513eab56c9ebdc96fbc4a8031bc10064a752aad5e98da26240c4284d29",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7d6-simulation.json": "ca92aa55d9d03e1379e44983bd657724956d510a806b2d4c112c34a16fbf6729",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7d7-simulation.json": "dd182fc4b76f3916208284d8887d476388b00d66c4c8384a686274772a02f4d2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c7d8-simulation.json": "90afbc72bba90f20e3d5f25d694a51ff6570a39bd55808aca26621207fa8dfda",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00c832-simulation.json": "2f00a8404c9a325056ca212ff56e2dfb7d90501c3713818b1f5e258a5a625be8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00d82e-simulation.json": "74af62e18cdb538aa4549725d2c7969354086e2d92fc3b4dab4667ab1be12a78",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00d82f-simulation.json": "2fb6725996ad6b2004a4b849a4b274e1f23ba97d9e6cc22e3059a0cb56eb4361",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ad-00d835-simulation.json": "f2fdedce27efefa577c8e81f59708e887bf9c7b11ba7e0edf37f06be26f57e30",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7aa-simulation.json": "3e5fb72d88e5b45eaeb9fab6073ee8b80e9030b1d580baaf72501b4230dda134",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7a6-simulation.json": "a3154748118d616e95051970a610e89cd6f82b95838e61ceef0bbbe00a474c91",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7a7-simulation.json": "b7db0ae9479732bd21f53c6a680145fa79e068e5187d86a12dc2119ec0bc976d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7a8-simulation.json": "de1eb9528f34f6ad4d57fa57a7fba51b920655b0652f9b8296e6d677b204b3b1",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7a9-simulation.json": "b1f68575c03c5d8f8a5ee6fb7dc16df3f49c97879770c210c836bc5909d27c3e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7ab-simulation.json": "cc3bf9ecd3ee4cb48180e58fe69f4f2544c645590561134e9004f06b5092de31",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7d5-simulation.json": "86f5159933ad30a3a67fa4cea78945f0f9d3e5997b5ad785f3bd6c6d30df00a1",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7d6-simulation.json": "a61fa7fcee34377f59b72a1a2841505897145af95ddd244a9670632235ff87df",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7d7-simulation.json": "475e69baf13a4188b0f9c0363c43647117eed9a84d26ac7ae0d147391432e415",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c7d8-simulation.json": "0f960bbed2a5da619bb864a088d1a3b9cd4bd4d1fab25e4e15c056f1e6f40369",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00c832-simulation.json": "07a22b00f267fa45944bf28c111ba289698bb14186b4472ccddaa430e00b0c52",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00d82e-simulation.json": "f816a39f23cfc416f56048c911edc9e673fd4fc7ac8fe26b01f45513be5feef6",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00d82f-simulation.json": "20fc9459b897961066d0bda760d864c77a6d86398383f9b2dbc9639a9f32f9c7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ae-00d835-simulation.json": "1eb4f99031714d3e7856d77496edda996578c34f0a6a0cdd8877f4da9ad256c6",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7aa-simulation.json": "6804eea9e9d3f79e8baa39c223776b1cc636b5f353fe37bfb1121149a2589d72",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7a6-simulation.json": "767bf4638a55019e2e7afc9a49eeb788e237caacf4c3f45aec5e6792f2c72d5c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7a7-simulation.json": "e841bae3d0d88d5cda0d947d10765d2d42b97b09f66d6ce021e7bed9bb80f602",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7a8-simulation.json": "991be0af5beec3590f835a895f746ddd3a62b77bed8ddf2168bb2c693b4df1e4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7a9-simulation.json": "7d37ff566adcb1e5c83ea09ab88c20cb760a411f01b722020c6939fc9d347826",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7ab-simulation.json": "e0300daa10fda9ffd0ee063f8e1e537dab4808c6e936d3b0b2f1785bca5ca9cf",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7d5-simulation.json": "26ca8ecde956a82526fbeb47926eece54adb2cea4c77b94e3c6984e4ce1c9636",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7d6-simulation.json": "cf1134914ee8d4f2071e5319f49317e2703be4a51d12d747efe77a465d60c0b1",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7d7-simulation.json": "42df41c9529cd924ea9c73f4fa24353cc04ae6bc9c63ea04433ee8d5d932b1b8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c7d8-simulation.json": "5bcd861bf38a7314b3010d293d20315ac30a839257af262487f6c746d4e9d1ee",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00c832-simulation.json": "a0acd598ba7e9cfcf942a293dfa1212f227c02e729843de0afc10eb26d9ffee4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00d82e-simulation.json": "d6f9f7bc4e1e30f0def6dc4994139b285a7c026ffb4dec77fc93b1bc69650dd8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00d82f-simulation.json": "83cb90bfd5edf2d31413542d40a9dbc771dd68905d256be5c77cca41ab9d286a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7af-00d835-simulation.json": "f8385b0a8dd5d7e3600b02cb110b8843e774ff3e515e542649aac845c8e45b16",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7aa-simulation.json": "ad27b54567e8737d40f78f2e2e95e3d3587e7174f1fc5330f4afcf042df8a3e3",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7a6-simulation.json": "179691e4eec073f180d2b73dc0ded0a78c5fb8d6e5ca8775a02e9e8bcdddb167",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7a7-simulation.json": "f71dcd8f600768f6795d6116bbfad1e892d8f380e60d99222cd4136703c5549a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7a8-simulation.json": "b02912df81609526b11904dbc66c9cadee27f932a01efc91a29e24e062f6add3",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7a9-simulation.json": "420ad9eab92b167c389f14dea1047070669c5013dd2ed24c99c349c1c18acc0c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7ab-simulation.json": "872446c816fdc8a5fae63152a71b3b538e5e1d2a36f460a823139549186091bb",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7d5-simulation.json": "fb7258b5c2b0236a60ee249762432222e6b56da2cc40acb83750f7bb4dfbe285",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7d6-simulation.json": "841e7fc96cafe7944c410e0ed930f633067ffc7c5cd1abd98ad651708dc34798",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7d7-simulation.json": "37691f61278390d8ab048ecb954b474f98803addbf2879d6f3436edd7354b054",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c7d8-simulation.json": "14e9295c6ad59e08bcccf3f251c614e70fc0484959ac9ad8745d483a82774773",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00c832-simulation.json": "e125f96d80568c2cdd0f034ebbeb6086b7c3c0ffe7690693775fdae10a761fc5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00d82e-simulation.json": "fb3f97941dd7229e0a9cf9077f3ace87f0ca99ad13b8c4f918d395d24f060e81",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00d82f-simulation.json": "1878addb8b31df736fa076a41d30485fdf8a8c6a2f0496d42ddd7bc07329bf0d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b0-00d835-simulation.json": "e422db878f9fa1797b8306865dfaab520baaa8302b848855dbb0680ea404dc35",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7aa-simulation.json": "faa102305899f8f5d3e537a8d15764edf14ccb20d1271e474c6621b610757a8e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7a6-simulation.json": "10afb8101e0fa0c0f02e1d23ad67970844c68c69ad274f402354a5a789de0aff",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7a7-simulation.json": "98b9a5ddae4345d51e4d3665dc047665100224283fcabac0f44dd18f870c8083",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7a8-simulation.json": "824ae6dc1967176fa82750dfed0e914f66445ce654210b5180c65f3fd29e4b79",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7a9-simulation.json": "36762e05c1b37f10f7505e13331030e989159e0a0c2854c9019d8c13689e1246",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7ab-simulation.json": "e876887cfeca363e04bb08a0541209461ea816c64613e88a354e7b5516f7ee3f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7d5-simulation.json": "56bda16ef02d427c930e90151bb54f22c6142d85acee66bec13b5883981d615b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7d6-simulation.json": "f179ac7ccbb5269179341e572816bef68ecf9cac1f4d696470d01196cf23e3fe",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7d7-simulation.json": "06e8b130e356f74558a247cb501f2944af3b2b1a7323fbc5ffdb58cede8635fb",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c7d8-simulation.json": "c3f75446324130c64cab6e6ddfbb95b51d6bc65e1f3177b9c6025dbfe0a8a349",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00c832-simulation.json": "c37c9be6c1739c4aa6c146937f9427b8cf2981836e83e502896a3a1d17a2847c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00d82e-simulation.json": "db5d8d9d2748cdf647c93fb6aaec9a3a323029bc18fded274d6734d4b1c2ca38",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00d82f-simulation.json": "9889edb7bfbd63d8b5c6978f1855f235dfbc2a4109ba18bfa00b24d3d32bb131",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b1-00d835-simulation.json": "baf9636e5e39a8f81485b56cd330fac254b70725e08b3358bdb8b52db4c978f4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7aa-simulation.json": "7f27e59081a2ba487d9b985609d58b098e06a927d9cc17a7f04d642a9dbaafcf",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7a6-simulation.json": "0c2d8999ec6449c630d90e3590ab3ef33de9d05793896c689608221a84fd7074",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7a7-simulation.json": "0667de4334fbe7d52b99d6d980dbd66234caa26a8280135ec6110f8e99f21df8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7a8-simulation.json": "c40762829a627a30c363f31302a121e428362f70a626113e91875c748e312e96",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7a9-simulation.json": "82876996e6863ea1eecfcac0351246a55d13fa463e2addeba18ea3b42c87bcfe",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7ab-simulation.json": "d4be0043cbc9ca90edcb5f746b80a8a40edf65bbb88f45e1a8a7fe2e2634dbfb",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7d5-simulation.json": "2c0a7773a82339479e1c90d9499440ac9fe741436dd8f426277d75aed6bdfd1e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7d6-simulation.json": "02414b237636103e45b3d63c2d8e0ad87eb8610960049583b7d355b170a6924d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7d7-simulation.json": "cbbd788d14d532e385a81996cf42ded9efbd4d243dd92fe3c1847488b5236008",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c7d8-simulation.json": "05874d45aa0835d589be4998d7fe53dd3c24b2c0c5f36619f6258e09f4e26b0b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00c832-simulation.json": "2a010e0cc7d4cc21c56c843dbc7a401b3045ef16747ed84374fd6a89caa7cc73",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00d82e-simulation.json": "14feabdfba89c121d3393ea2ab4b6882b68ba7f1ea80cc61be4c36d06cd0a186",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00d82f-simulation.json": "a6bf16d214f85b70e184a69c4c0e18d3f963178cfe720437530456d9b74a07d5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b2-00d835-simulation.json": "19fa4a33354cb227de82381a906575ec056c9c9bf85985de62f4733958e3125f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7aa-simulation.json": "ea35a3d78bc7d87b4b3b18706501f444ec0123e2b7211745d95b3d2d1dd6fcd9",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7a6-simulation.json": "4468bbb2296b826476b41afb84496011c57258af7250ebe445b52923f5ab5147",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7a7-simulation.json": "bd23f8b8f29d1271d01a215f1f53b210d3c13d1f3e6fd9e6da55d1154cd4d18a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7a8-simulation.json": "1ecda86ed1981fc46cd6a383eb67faeb04517b5b875096d86c36d543cbf9d489",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7a9-simulation.json": "224cbb22799a9ee205d700d63bd9e3e473633aea92324b33576884a89f940d4d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7ab-simulation.json": "cb157edddfd50de90e42d7865983847a1135c03b2fe041dd33b5704d3db75cbf",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7d5-simulation.json": "e17e1199cbdab58982a7a9923c025e958808e5d344b4b07a2db86aff3c31954c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7d6-simulation.json": "bb8d0adbd69fa8b3ca604b4f53db0044778935bbd0978441180caa9a57ed7146",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7d7-simulation.json": "51db311e020c6e962d2584e2bf5553e0a4f3aaa52700a2a0eb1584ab014b03fb",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c7d8-simulation.json": "bfc0260b993d9b4a5fd9fc77b9195be04dbc9fad3e171b7965a615453c932968",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00c832-simulation.json": "70c3b5359f551bae85314002c74000e24afdfddf8b20ae4177084b6d7c5bf0a1",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00d82e-simulation.json": "07248311514ccaf0fa332921ffba896029dca643b951da1e9dc0e1912b54b7d8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00d82f-simulation.json": "4c6797b5630fa8d70ab3735aac06aa2155ef1f81af371d12d60dbc5f49f9a0a4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b3-00d835-simulation.json": "21ddfd6abe55c691b43eb8788db7d4422eb4307dc15af55bc563c26d9f396fa3",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7aa-simulation.json": "1c1d3edbb9e4ad906836284b864305bb650fc312a9f01eb813fc6cf8a7d68fbb",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7a6-simulation.json": "0ddd760ac12a7723cb8f5769036e5e4e76483825adb7901dff9600bac5389537",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7a7-simulation.json": "99457d7c477ef35cc8c12382d69b9aefacdddf6e8441d030877f377bc76ea9aa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7a8-simulation.json": "50820fa870b2cb9672c80e5dd20d491dc5b17f09b7327973b5c582f9ad2ef2f4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7a9-simulation.json": "2b9c4db52feaa1f73407c91130b4f0a53bff5c58b24769114872d54a3eb94232",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7ab-simulation.json": "1580698652a8b641389e84a5148aafaea2e5c38e18aa724b5bb1e49cdd07fc72",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7d5-simulation.json": "7761225a42fd20ddc0c4628c7835b6924dd19237e2a938631f560e17aaacb503",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7d6-simulation.json": "c3db711e322f3432531c32516179c59a71a9286d68fdb21bcee609b4b09a9d6a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7d7-simulation.json": "0d45bf4d2a726adb1765cddfd02b275eac697300e54e3da3ad174eb1d0135729",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c7d8-simulation.json": "0519eac87882f78c7d4b691819248e0b3c67da894f7b210737d380d9d83746ed",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00c832-simulation.json": "5d03521807d7c28a04e08850a288b397ac7254c6e1abaf2c496ad69ff06e33ae",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00d82e-simulation.json": "0405a63a9f40d4b05cd1330017d2e58e085c3e9652d4069741e82a774ceca5d8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00d82f-simulation.json": "fe3a571931f1cdfb76caa0847ce6bb421aa2e8ba58fb6b82fa0ac9c7d4d68256",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b4-00d835-simulation.json": "c9fc322b0e2b8480327e14b3fe6ed147690a7cd5c234a056c881c4b31918cc21",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7aa-simulation.json": "2cf87ac9a7ba797ba8e53bb43c147f9b42b9b995f79e731b605e5afb3266a45e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7a6-simulation.json": "5a77e6163b3594200ed321f4a47309c1164ff59972159f071b21ff1d9822cbd5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7a7-simulation.json": "63042ae508397c5c15ae8e60acaed0781a533a7b41aa56344ad88d1797353d8e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7a8-simulation.json": "c02749ad0b6f652f90a7272c56e63b1e4407a5fbf0471b36140c469efff86bf4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7a9-simulation.json": "b6c48272cf479d22c7598efbcb3a7c2dcdce27a5475b0aa9ab1699cc0b6e767c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7ab-simulation.json": "4c2a4492421b0e6a4850c405b7b9db9290ece598ffb2533763bd018cb7ec05b8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7d5-simulation.json": "554954b4363ae4573c13e5749b3fd50a1a3e49bc084236814369a48528ca59d2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7d6-simulation.json": "ce2e83dd8d3958c7499b26ea7ab50e5399983c2048b1a5a6e6085c03e4c3df2b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7d7-simulation.json": "d4877ea5f7b63071c621309ad0da960894fe05272f9f828b25f843a6093b740b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c7d8-simulation.json": "7c9e73967c81535e8534490260423a1130c76f864a5e94f7c08ce452ce8a1f09",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00c832-simulation.json": "f5bca358100a7f785e798cdd12595c50071e0e6676ed031a8ba884b84d1644c4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00d82e-simulation.json": "60cce97253d94124563d7e0ae3fb3f59661efda203ca32ed5f888de840e1885e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00d82f-simulation.json": "e3126beeb10c7e143bd7c30b389c18748379e231dbee349cc26f8209b0e25a27",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b5-00d835-simulation.json": "9e8528651e9d3ea656f1fd0458cb7a3859cc3743cc632bcc7bc7f1c19203c8d5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7aa-simulation.json": "f40db99913fa7924b8c323d2a15dddb207078d87cc498ee5223ede287c6c9bb6",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7a6-simulation.json": "d2213c0061dd11aecd409781915c30661c56dddf70c186e2e1a4ab82a118b2b5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7a7-simulation.json": "d0d417b2cf90facd038be2daae0b275cace858c956b24ac4bf87159f7aa19671",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7a8-simulation.json": "cf5c9b499bace944240d6d3a73e1605d750810598d87a8469e6105e10c916b7f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7a9-simulation.json": "8a510a03edf1dda3b0f2aded59e2094dc3623da5002f14af0f65b0ab6a06927c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7ab-simulation.json": "927998c02a48e96c2e1b3febbf0444b17a912ead12d1107c7ed4c740958cd400",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7d5-simulation.json": "4a36fa72a00f4e809413ece1ffae7dba905e65a0f25a00a3e2bf3e79dd265f85",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7d6-simulation.json": "2fdbc4dd72c41ba768ad01af4415e3955122b995c038206276d5be99783ef74a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7d7-simulation.json": "0b9f59e325ff424713ff519f1e45f4557c829ebb43be0d68416dc5c5129d32d4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c7d8-simulation.json": "53c159a7195560f26d994b648e3afacfa752e4772a776fc2a794a550bb81e313",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00c832-simulation.json": "be79c8093c13d351d48001010899f6fd6361c839eee3e85430f64fa8b631c673",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00d82e-simulation.json": "5f870763b2ace7e94d0ca43e081c85ebaf75bc95f9dff15b433b9c514121d660",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00d82f-simulation.json": "e41041bef41d05818c980d844354e10d34c9628086288d0a9b110e0e5deaf2ba",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b6-00d835-simulation.json": "1cb807fdbd518c079ba619b7df604890bbb41dc252da35511746301f1c1a32ac",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7aa-simulation.json": "4a2c3f8e45b8d2dffa55690062e61a2ea073dc92e169d5bb00c1267785da91ed",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7a6-simulation.json": "2a3b689c78b8c509697da2798153e9aafcc7ca0bbf35652fecba1b35a52055ad",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7a7-simulation.json": "aff538c54d445b8a1bae723276a2a0dc7ae676d57cb978131107e5154b5ba45b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7a8-simulation.json": "5b14fa5b5a933de3d5dfc111fec4cff824bb59680a429508c0dbf25c9d27d2aa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7a9-simulation.json": "bacc1176c6fc6fc09560a93cabbd94f4a0218485a5ede5a30dcba2b54a0058ce",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7ab-simulation.json": "478b8ad59d3bfcd3290030acc2240d49884e8febfa0f889a06ca8eb5bac46a40",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7d5-simulation.json": "b4214f6c2dc2de8070a18200f15ef6e815645e808a75e7e2e95da30d9dd3de61",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7d6-simulation.json": "a05d3dcde69b78e55c0892c465f7bf00b7669343d373f38ecf539185c5c91819",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7d7-simulation.json": "850a0bd32191a27cf1c1d4d84fddf8a17a23e312303db0b6266d3d25fdc9e300",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c7d8-simulation.json": "edf45c29098c762e56f5aa2f3fb88259d7172464c766d5cf705a90484c608325",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00c832-simulation.json": "5b9f93c482c436366f875e4df16e1c12ec1d2bdfef7b3a937f848d0a2c1fc2aa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00d82e-simulation.json": "2d4b3734894f9120f0c16e1357cd632d6549153a00e92f38f18070b1cb8fcaa8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00d82f-simulation.json": "d599ad09c8de388d37f10be5dde11c1a9cc580dcfc7ddac427f57c1ea514c836",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b7-00d835-simulation.json": "b46dada35880062ddde8d51ae37465e99f0e2700f46ea3254097f5c9042b8d29",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7aa-simulation.json": "17a91e979a8ac8b49b5cfd2bc5b0e570c102f05bd2beacf83c21ac2b2d02f711",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7a6-simulation.json": "37d31a5e75214b456dcb26f1febf7b4dc700a21d01d0c375a5522db505435323",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7a7-simulation.json": "7623d9984fc4beb80fd829fcfbcce25b60e1e8a2dadb8b4e77d3fbfeebce9822",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7a8-simulation.json": "09b129473f6666c16c50814cc6e55aa35c6bda786955ec77d20fff45d4c99388",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7a9-simulation.json": "b13cff28df4e2ceb528e0120648147de562268365153fb7ac9bd6c9210498459",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7ab-simulation.json": "802ba40847d9f2c57e625499409b2b8ec9021e81c8bee58b18f8ad88ba20d0ff",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7d5-simulation.json": "4838e2700700d502e89c508b8e6b1106bd7c08ed32a84c3c5ec8dd63b06b13e6",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7d6-simulation.json": "dc6099cdf61eb857aef1e3758d37c238ff2febd8aab34f99d54626d3fc51482f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7d7-simulation.json": "eae637d733469dd73040321865b8db9f21bceff213afff15c95699014c076aa2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c7d8-simulation.json": "61e6c98d33dcb1a8498b4c66c8b2031bf1f3b833f005b27c2df17f234b400d8e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00c832-simulation.json": "9739ef7723bdf0a209526d70943e3bcdba0d4b36ee1f41182fa4b332c5cc6467",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00d82e-simulation.json": "ae8de81b17470a88f7f0c1c91a431607dd536827786a01281fe8b916c568b4b7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00d82f-simulation.json": "62ad3a5f007df33d1198573143422f81e5c2d7c03bd2a3105f726b4268ed6ff8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b8-00d835-simulation.json": "42b83d2551f1cbb76883e06d7b5ba6116310aae2715cb2b0e66b2ae23b876651",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7aa-simulation.json": "19a80d72fb9358c0127761ded5a6cad12ec5f1cbb9318322277a9757fb018f50",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7a6-simulation.json": "bc6978f708e0c2f80ccbb30f804e1e9354da04113ca4d0c8b987ae527eeba46d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7a7-simulation.json": "de0da79cc00da83743676a05c42c2c58aadf4e2175172f9acc9e18a719d1501b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7a8-simulation.json": "44859fd756df9c744fea5408a7f8606bd2064d4a45e5978e4a7a84d5310ec16d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7a9-simulation.json": "4d0e2c463db844632267c3b0ce98db3ea29d40b1ba71acada57e4436c20e8610",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7ab-simulation.json": "e279ed86176061afe4ac48c813af381d81f73e567231ab42f0f921d6e05b1c91",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7d5-simulation.json": "4a758111836c1adc4ff37babcb8b72d4ed6b56422a8a4be15fca6e2d4761959a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7d6-simulation.json": "e1ba11b305e16b3d67a92b3bb22ce4a778074c6854db866a6dafda0591ba857b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7d7-simulation.json": "856cb76d22f5b85dbdb0594fd14dc0c9be3388d004832bd4285c9914a4cfa1ce",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c7d8-simulation.json": "97c0d4bce82e88646a3c4cb1fd227d633b6541da90917be68772a99fec1d5b78",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00c832-simulation.json": "262de7d86580e0f1a08ced42f8a9e3cda8405e99fda5cf5c57004384ba1a9871",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00d82e-simulation.json": "5a345c9636be59ee78e3578c1a8c8cc1cc7a5719013d1d7fd4e1f49d2413ccab",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00d82f-simulation.json": "cd0025bd92847e655c8c44092218533266e04126634e52866b4925d2a2ef8b4b",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7b9-00d835-simulation.json": "7d5b140cee015f613d485dbfdbefd267dc5e79243f1364ba13db76310c3c6efa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7ba-00c7ba-simulation.json": "2342c92f5ece9ad60e1eacfc69e4d0cb14e94bec3e38475fee25823ab860765a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7aa-simulation.json": "1b6a3ea44557e65fb99eda98eb59e70a4d95238137413f0b02db0b9c213cb9aa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7a6-simulation.json": "50df01231f2aba8f4455758ccffe65d2d3bdbdf4e55a3026c4afeb02f662af72",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7a7-simulation.json": "fc824a4668d79b7062e055b9b35b420fe7993c233646b0d7727ebe155fbef7bf",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7a8-simulation.json": "d5d0e52c7b8aca6c83629dd3742dc92586b36da6668078d7d18f49f08dc3b7b3",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7a9-simulation.json": "5de86c522d730854958335f0935a02adf2508b61ac6c6fe6c7f011995b987d1e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7ab-simulation.json": "6cbad7602240dfe6f0f81ba7e7db3a95dd4d11b86cdf82c11f1f55be72f6ca0a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7d5-simulation.json": "10f7d64db4b3ad32ccfe6ef4141133d62d59f99a444c2e580b2e71f221b9401d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7d6-simulation.json": "0b0ef47b47074956bc20f6607df2649320553d30784fa3d671cf0a0f1d6b58d9",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7d7-simulation.json": "608accb33eeccd0de0c22502ec3a0559897e9f046103a918309b5292a47d0dd5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c7d8-simulation.json": "6caf453d3a31c56865a18424e4d95f7e4ccb8b4fc0d87ed44129b802e9d9774a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00c832-simulation.json": "7cbb1e2f485628c4e5cced9d6455304938adf6ece655bb751429a337cb2d2192",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00d82e-simulation.json": "8410cc6d98f77378737db2e7310e590a4cfe1d27a070ea49302dff1f598b68b8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00d82f-simulation.json": "aebd46ecf8aba2a7977e0dfaeb61f98e4fbafb3699595b5a5610cf2f74671813",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bb-00d835-simulation.json": "e24a95597749285a99c8d4c461bbe9e10a9c5660df4e67a094ee594ff0c72224",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7aa-simulation.json": "de7dd70323d402ce2960241b308b441283aeb3d2b8e17786f3b04cd7680fbf73",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7a6-simulation.json": "64a069bcfbcb55bf3edcd6bd934bc14216770a3c90d2319076dde18fefe9e35c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7a7-simulation.json": "f0c05de3fab3b96820ca92c1e9c215cbf41637d541a2d672ed922aecfeda6af6",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7a8-simulation.json": "f900fbfe44eef3916c2928c44585a3a9add21e2e2a67655299fc7f5ccb3204ef",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7a9-simulation.json": "ee91009296a3b2c0f8c6b0d2fa58e2c3a42784a5257d066527ad74e47a8031b2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7ab-simulation.json": "f6e72b3b90fdbf574b8611520db6053c0e5aa87144003f4d8271a7df6f46d9c5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7d5-simulation.json": "1ad54f4e01f2c5e3b45514e1aee26b141bb6f94e33f28b1ecc48e3cd88c5d29c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7d6-simulation.json": "90bcec9724de380c8544dc1e2825c7831d108f142b97dd836459291a4db09c29",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7d7-simulation.json": "c6b49d7cd7eaefe1be97fe52df5f4c91c381533a2b1c8c872de466919e111eb9",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c7d8-simulation.json": "9709b425232162a091539a23626994ca4f23abf0891af31907dc6b8217e23df6",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00c832-simulation.json": "2b8a1a1f1d3442ed5cbc04875a686f79d3900d22ed3fed957e28f03f160986e7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00d82e-simulation.json": "5057b201723a1caec9c4a419701637a0a2df737006cd9faf28967aa0283d6a8c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00d82f-simulation.json": "755c837a331dc1726f35b9a8a41269a30e17fa12342c58f9b81fc48a199f74fa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bc-00d835-simulation.json": "704bcc3d786aff1932f21ee59a3e0b411263f5071ac1740ff83e9fe9d3e61e9f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c7bd-00c7bd-simulation.json": "481b3ef9004f9a86bf33f9ebb7853ebb23a09b6c6870296fad63152a64646ab4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\service-00c80c-00c80c-simulation.json": "2718b229e83e13c607a9de22361415eb9b2f87cb2b151561b6050ef543d5d64e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7aa-simulation.json": "7b8cf23ee71f01bc4939b81947c46f711e2b08984b40331e13558ce8a2695fbc",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7aa-reload_bundle.json": "048c689164d6edbd8899905b61f234e22c5f3aa8dd6ac1ae1bafa083805a5919",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7aa-native-seat.json": "de4861fbe99c024e0f5364f998f9f596382dbe801121ad58c2630cca8370f279",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a6-simulation.json": "7b2ed8b59da0a99cce4787c91df178d9d509c4a0ccae5a0b24e3cfd09230e5c3",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a6-reload_bundle.json": "bb330dc7e8b8bb270ebb73ba33c8c718dbe3d3eb40c6661018e54c3740bcb5fd",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a6-native-seat.json": "eb8a9629ac83998b69743f24ad808dd0f6d21f43c612201d674c360ea5afd989",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a7-simulation.json": "36df665598bfbdf0b626c8391fb673d9efbee0f09e83e1bc5555da9321459f94",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a7-reload_bundle.json": "f55b866f7a6ea98ed7d4a4a8451c300395320e1e50c4daa08838663091b2b7e2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a7-native-seat.json": "25876c24490521325a118719d2953ecf895f19a9e35d48262e2878d33bdecb6a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a8-simulation.json": "fafa7ac6f57fdafea8b755d1d315c791b10ed3e1e278120d82247c1efa578d31",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a8-reload_bundle.json": "f509812592455452b73afcfcea4f3a18cbc7cd7196a7ad7902a804969d8a9238",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a8-native-seat.json": "9f7bcc820c1be9614f0952f7959c9f78e73ed446e8340f09e0ddabb40f25169f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a9-simulation.json": "4d482bb07ade868baa7878345ac035a9c0cbd9f79bd59cfad1765da8a35468a7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a9-reload_bundle.json": "6dcb10b61268ee6d8d458fdf07139f98b99e709b9618e3b1169134aed0097b7d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7a9-native-seat.json": "ee3a34cf1b789fecffbefba98772e218b8eb39bdd9dd514f097323a457f5aa21",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7ab-simulation.json": "6ad5cce04d8b38285c3e13eccb4fcab36a306722f7c0cf6ba75e57155e8cc626",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7ab-reload_bundle.json": "c316678a96b84de382331e5281d3c81428d9b5190f01d4a1c6813720977887fb",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7ab-native-seat.json": "f27a4244c31bf24d2659506dcf7e5db0980df1205c1e3b623e27149f97c8d886",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d5-simulation.json": "7643ddcca568eadf6773eed5602c44270483f23e268c8e1d1c5f984c975a3511",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d5-reload_bundle.json": "a94828a8f60a0911d347e044b1c3884821d833180e7909ee8e42ae878ba49f34",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d5-native-seat.json": "7ae1b1be52e1072ddb949db56d6a61040f3208702b5fbab5e4593ded54a4c89c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d6-simulation.json": "530b21a345ce69bc57f7409527ae03dda0ffacb1849b58fb1415d6bbf8eef9b7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d6-reload_bundle.json": "c3f24f51e8f3477c37b35f027d3a8c28ad8252440f6702120562d23cdcd38ccd",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d6-native-seat.json": "79f6d15278fd46f11371d857da5cdf51343189e0286722ef257de60d3a7d613f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d7-simulation.json": "d376d774cc05b40a15034489e1445446c79d9974fe2c725ba450df9497a0adbb",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d7-reload_bundle.json": "a13c3a698955bb492c659d485644c52a4b5f3a06219fd3335b0c134178382526",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d7-native-seat.json": "2776cd9804f3aadb7f7dedb0c1301cbcd4c39ec316423fa1555ef89a0f2610fc",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d8-simulation.json": "b8183f764dcf9a4023a3c5dc73d2a7623f2f68ba936523c888dac8d30056def4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d8-reload_bundle.json": "dca25f9088402e1e5cbf0a0f8b8feb1ca2e93b1d9cd1e15239e3d383011fa015",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c7d8-native-seat.json": "0b3ef69785595cb227f7206af59b8a1f3396f4f7e464e3279f0ce4af4f874477",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c832-simulation.json": "47238b6f1dddb68bfa894cccc2ca920887db6c81e1a48bd618649044ebdf6311",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c832-reload_bundle.json": "908974c9afa0e098a2d9d14ae2d651db568f6f00972b7290f9a3c319585361ea",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00c832-native-seat.json": "93626168d7dff32671fcf4f865f811e9d98b9a12816c1615e5ae57aa11e50505",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00d82e-simulation.json": "f815e236c63b3ebfc215a357b59c8c70a55845e65e367afbb539eb5689bcba39",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00d82e-reload_bundle.json": "262bb5528be427a86a182fb1d748c8d04f10a94e0c213e04b694fd4d90f43778",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00d82e-native-seat.json": "6498fb7236d8b5ec816c49517e8c7a4a7fa40729defa1839880925573a3a0ab4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00d82f-simulation.json": "6d1ecf3b3ce58bc9f067f83628236ab98a55a52b4e5b1455315dabac43078b92",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00d82f-reload_bundle.json": "0c759375344b279e181e05e5f76177202b5db13c26abdec403982b9b7f042a9e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00d82f-native-seat.json": "67cfb5d2cbdce5f91b81b57bd3d59bc682cc41151c599db18cdf427271c02a78",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00d835-simulation.json": "6d6ebae8ed8c303e54f327e77f33009387286d14ce138941ccf7c69993444bea",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00d835-reload_bundle.json": "b1d767b5a37433fdff1f3bedd89e31729b2322360d1782e8c2629552322552b8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-1CAS_ServiceRifle.esp-00d835-native-seat.json": "6251eddf3cfa954c17eb2ebc6f7b99ea04ae903097f0037117dd0e7cec7cce0c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7aa-simulation.json": "7b8cf23ee71f01bc4939b81947c46f711e2b08984b40331e13558ce8a2695fbc",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7a6-simulation.json": "7b2ed8b59da0a99cce4787c91df178d9d509c4a0ccae5a0b24e3cfd09230e5c3",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7a7-simulation.json": "36df665598bfbdf0b626c8391fb673d9efbee0f09e83e1bc5555da9321459f94",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7a8-simulation.json": "fafa7ac6f57fdafea8b755d1d315c791b10ed3e1e278120d82247c1efa578d31",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7a9-simulation.json": "4d482bb07ade868baa7878345ac035a9c0cbd9f79bd59cfad1765da8a35468a7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7ab-simulation.json": "6ad5cce04d8b38285c3e13eccb4fcab36a306722f7c0cf6ba75e57155e8cc626",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7d5-simulation.json": "7643ddcca568eadf6773eed5602c44270483f23e268c8e1d1c5f984c975a3511",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7d6-simulation.json": "530b21a345ce69bc57f7409527ae03dda0ffacb1849b58fb1415d6bbf8eef9b7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7d7-simulation.json": "d376d774cc05b40a15034489e1445446c79d9974fe2c725ba450df9497a0adbb",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c7d8-simulation.json": "b8183f764dcf9a4023a3c5dc73d2a7623f2f68ba936523c888dac8d30056def4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00c832-simulation.json": "47238b6f1dddb68bfa894cccc2ca920887db6c81e1a48bd618649044ebdf6311",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00d82e-simulation.json": "f815e236c63b3ebfc215a357b59c8c70a55845e65e367afbb539eb5689bcba39",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00d82f-simulation.json": "6d1ecf3b3ce58bc9f067f83628236ab98a55a52b4e5b1455315dabac43078b92",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\honeybadger-005bdd-00d835-simulation.json": "6d6ebae8ed8c303e54f327e77f33009387286d14ce138941ccf7c69993444bea",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-1CAS_ServiceRifle.esp-00d87f-simulation.json": "7446de85f4f754d7fe9235d6cfadc22a815aae27a41842aac337f63a74f543b8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-1CAS_ServiceRifle.esp-00d87f-reload_bundle.json": "b5cbf08ca2d05ec85575f84390976c59d941b5384df58d1cd49b41e6d9d64a70",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-1CAS_ServiceRifle.esp-00d87f-native-seat.json": "c4a29bd0e9a25b540ce6cea47ec7585ef3b6ef928f2a0218d433a184041a7f37",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_AR10_AR10_mag_10.glb": "733bedfb3a5e5fb343570c8a33477d155b126ffa4784709b61b865aeff178521",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-1CAS_ServiceRifle.esp-00d880-simulation.json": "c65de1639e7d5c178bca29a9213c15de5144dff19b162760a25a4a015b3d96e0",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-1CAS_ServiceRifle.esp-00d880-reload_bundle.json": "cab1f4238824d1c1884611f391c71a1551659c0458d6a57cb07c2f84344c1255",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-1CAS_ServiceRifle.esp-00d880-native-seat.json": "62ebc8d1b052be9d7f63002ed9f577c87cb3201304027918f9f2873461c4ade5",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_AR10_AR10_mag_20.glb": "2932cf20b5957ab1959d39b638df07714229e6ab55446c993d0b535eba9dbddd",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-1CAS_ServiceRifle.esp-00d881-simulation.json": "265c09dcd6db3114b09932a2f42d75418dd287d7992a8e74fe931749fca30025",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-1CAS_ServiceRifle.esp-00d881-reload_bundle.json": "7737159291e2c68c1ca0dfa19cbf9abe5aa2197f71a4b4e99d1f5ce2fd731efa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-1CAS_ServiceRifle.esp-00d881-native-seat.json": "b96ee311c5e55c941e2c4e0e83a2262a5dfed5076cfaa1749bc024a358575449",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_AR10_AR10_mag_30.glb": "5b722709f3253e9c53b40cbdedb8422ae97fbe6d6cb03bd77a827069982095be",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8bc-00d87f-simulation.json": "7446de85f4f754d7fe9235d6cfadc22a815aae27a41842aac337f63a74f543b8",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8bc-00d880-simulation.json": "c65de1639e7d5c178bca29a9213c15de5144dff19b162760a25a4a015b3d96e0",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8bc-00d881-simulation.json": "265c09dcd6db3114b09932a2f42d75418dd287d7992a8e74fe931749fca30025",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8bd-00d87f-simulation.json": "e5f3caf3960abba6e6948f4498cedc8ca18a5897c46ab745b1f69fd08a92256a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8bd-00d880-simulation.json": "853aca8e1a27a1872bfc134e6aea4c9c216c34641bc6c120fbdabe4576656340",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8bd-00d881-simulation.json": "058d105aa606f4b750c0bfcf93a86b08ad414ffe67225a3c5983d52063b91397",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8be-00d87f-simulation.json": "3c06d775d6214f0f7f9a47dd6968276b7edd3af50b1558b6201d7ae3359cb0d4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8be-00d880-simulation.json": "0e96b0537ffc7b0948bd17e3964eda667b389fb614e1307dd91a9cb52278be83",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8be-00d881-simulation.json": "f034ff36f823c18bf1d0824cfce0b1139ca2c3e1f080291f63ba3b2cddfda594",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8bf-00d87f-simulation.json": "71c42fc4b549c34e7176fd2bb7231b6ef98c42ddf75b6ec49f4a6d8d0e6533d2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8bf-00d880-simulation.json": "49bd99130bed4214ff6cf793b5a5a45e8bfaf6e53240bfeeab6adb5a71ded1b2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\ar10-00d8bf-00d881-simulation.json": "bb19e32c3fee037fbcccde483bbcd357b2a3a27c127bd3f8e9f013260ca5e619",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\xm16e1-1CAS_ServiceRifle.esp-00d89d-simulation.json": "43c385aa19dd8fd68c8e85f4128c96f1cf8bcb4f6662648fce49bcc2ba2d8b15",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\xm16e1-1CAS_ServiceRifle.esp-00d89d-reload_bundle.json": "f5c4542df587693699dc656a1272198df4a3a66f9f008e2ab2a9220bcb11e114",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\xm16e1-1CAS_ServiceRifle.esp-00d89d-native-seat.json": "d433add71e1bb0cd905407f4e670d8edc4c81d524e62e444e1d6f2cd1315f3e6",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\xm16e1-1CAS_ServiceRifle.esp-00d89c-simulation.json": "1fa0b4e790b948bd34aa1996be348182625f9da161be7773ffd59278a8246149",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\xm16e1-1CAS_ServiceRifle.esp-00d89c-reload_bundle.json": "31d0cb7cbff4e2010ceca4512a23d43b17f01d8725d600f5dd793b03e20c3d2d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\xm16e1-1CAS_ServiceRifle.esp-00d89c-native-seat.json": "843fe2551d97caea2dd1d01a17b3a9cb27e19ee1b27c18c07e8629471f5679d7",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\xm16e1-00d89b-00d89d-simulation.json": "43c385aa19dd8fd68c8e85f4128c96f1cf8bcb4f6662648fce49bcc2ba2d8b15",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\validated\\xm16e1-00d89b-00d89c-simulation.json": "1fa0b4e790b948bd34aa1996be348182625f9da161be7773ffd59278a8246149"
+  },
+  "jobs": [
+    {
+      "name": "SREPService00C7AAFull",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_ServiceRifle_serviceRifle_mag20.glb",
+      "model": "foc\\weapons\\ServiceRifle\\serviceRifle_mag20.nif",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "hidden": [],
+      "triangles": 1532,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_no_env.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7AAEmpty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_ServiceRifle_serviceRifle_mag20.glb",
+      "model": "foc\\weapons\\ServiceRifle\\serviceRifle_mag20.nif",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 876,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_no_env.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7A6Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1508,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7A6Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 852,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7A7Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_coupled.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_coupled.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 3240,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_noenv.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7A7Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_coupled.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_coupled.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "Casing",
+        "Bullet"
+      ],
+      "triangles": 1968,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_noenv.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7A8Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_taped.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_taped.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1616,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_noenv.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7A8Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_taped.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_taped.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 960,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_noenv.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7A9Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_cutaway.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag_cutaway.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 4212,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7A9Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_cutaway.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag_cutaway.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingA:0",
+        "BulletA:0"
+      ],
+      "triangles": 856,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7D5Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_fullCurve.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_fullCurve.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1508,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7D5Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_fullCurve.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_fullCurve.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 852,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7D6Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_magpul.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 2154,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag30.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7D6Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_magpul.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 1498,
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag30.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7D7Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul_sleeve.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_magpul_sleeve.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1848,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "materials\\foc\\WEAPONS\\ServiceRifle\\MagPulMagPull.bgsm"
+      ]
+    },
+    {
+      "name": "SREPService00C7D7Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul_sleeve.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_magpul_sleeve.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 1192,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "materials\\foc\\WEAPONS\\ServiceRifle\\MagPulMagPull.bgsm"
+      ]
+    },
+    {
+      "name": "SREPService00C7D8Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_X15.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag_X15.nif",
+      "capacity": 50,
+      "full": true,
+      "mass": 0.82,
+      "hidden": [],
+      "triangles": 2029,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_X15.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7D8Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_X15.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag_X15.nif",
+      "capacity": 50,
+      "full": false,
+      "mass": 0.22,
+      "hidden": [
+        "CasingA:0",
+        "BulletA:0"
+      ],
+      "triangles": 1701,
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_X15.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C832Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag20notape.glb",
+      "model": "foc\\weapons\\servicerifle\\serviceRifle_mag20notape.nif",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "hidden": [],
+      "triangles": 1464,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_no_env.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C832Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag20notape.glb",
+      "model": "foc\\weapons\\servicerifle\\serviceRifle_mag20notape.nif",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 808,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_no_env.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00D82EFull",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\HeffyM16\\XM16E1_Mag30.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1776,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\WEAPONS\\serviceRifle\\HeffyM16\\AR15_Mag30rd.bgsm"
+      ]
+    },
+    {
+      "name": "SREPService00D82EEmpty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\HeffyM16\\XM16E1_Mag30.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 1120,
+      "materials": [
+        "Materials\\foc\\WEAPONS\\serviceRifle\\HeffyM16\\AR15_Mag30rd.bgsm"
+      ]
+    },
+    {
+      "name": "SREPService00D82FFull",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag20.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\HeffyM16\\XM16E1_Mag20.nif",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "hidden": [],
+      "triangles": 1206,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\WEAPONS\\serviceRifle\\HeffyM16\\AR15_Mag20rd.bgsm"
+      ]
+    },
+    {
+      "name": "SREPService00D82FEmpty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag20.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\HeffyM16\\XM16E1_Mag20.nif",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 550,
+      "materials": [
+        "Materials\\foc\\WEAPONS\\serviceRifle\\HeffyM16\\AR15_Mag20rd.bgsm"
+      ]
+    },
+    {
+      "name": "SREPService00D835Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag40_magpul.glb",
+      "model": "foc\\weapons\\servicerifle\\serviceRifle_mag40_magpul.nif",
+      "capacity": 40,
+      "full": true,
+      "mass": 0.6799999999999999,
+      "hidden": [],
+      "triangles": 3098,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag40.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00D835Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag40_magpul.glb",
+      "model": "foc\\weapons\\servicerifle\\serviceRifle_mag40_magpul.nif",
+      "capacity": 40,
+      "full": false,
+      "mass": 0.2,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 2442,
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag40.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7BAFull",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_receiver_smg_auto_SREP.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_receiver_smg_auto_SREP.nif",
+      "capacity": 32,
+      "full": true,
+      "mass": 0.5680000000000001,
+      "hidden": [],
+      "triangles": 456,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemagsmg.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7BAEmpty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_receiver_smg_auto_SREP.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_receiver_smg_auto_SREP.nif",
+      "capacity": 32,
+      "full": false,
+      "mass": 0.184,
+      "hidden": [],
+      "triangles": 456,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemagsmg.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7BDFull",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_receiver_smg_auto_SREP.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_receiver_smg_auto_SREP.nif",
+      "capacity": 25,
+      "full": true,
+      "mass": 0.47,
+      "hidden": [],
+      "triangles": 456,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemagsmg.BGSM"
+      ]
+    },
+    {
+      "name": "SREPService00C7BDEmpty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_receiver_smg_auto_SREP.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_receiver_smg_auto_SREP.nif",
+      "capacity": 25,
+      "full": false,
+      "mass": 0.16999999999999998,
+      "hidden": [],
+      "triangles": 456,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemagsmg.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7AAFull",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_ServiceRifle_serviceRifle_mag20.glb",
+      "model": "foc\\weapons\\ServiceRifle\\serviceRifle_mag20.nif",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "hidden": [],
+      "triangles": 1532,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_no_env.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7AAEmpty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_ServiceRifle_serviceRifle_mag20.glb",
+      "model": "foc\\weapons\\ServiceRifle\\serviceRifle_mag20.nif",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 876,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_no_env.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A6Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1508,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A6Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 852,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A7Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_coupled.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_coupled.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 3240,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_noenv.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A7Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_coupled.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_coupled.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "Casing",
+        "Bullet"
+      ],
+      "triangles": 1968,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_noenv.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A8Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_taped.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_taped.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1616,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_noenv.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A8Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_taped.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_taped.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 960,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_noenv.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A9Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_cutaway.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag_cutaway.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 4212,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A9Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_cutaway.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag_cutaway.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingA:0",
+        "BulletA:0"
+      ],
+      "triangles": 856,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D5Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_fullCurve.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_fullCurve.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1508,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D5Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_fullCurve.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_fullCurve.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 852,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D6Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_magpul.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 2154,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag30.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D6Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_magpul.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 1498,
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag30.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D7Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul_sleeve.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_magpul_sleeve.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1848,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "materials\\foc\\WEAPONS\\ServiceRifle\\MagPulMagPull.bgsm"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D7Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag30_magpul_sleeve.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag30_magpul_sleeve.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 1192,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "materials\\foc\\WEAPONS\\ServiceRifle\\MagPulMagPull.bgsm"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D8Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_X15.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag_X15.nif",
+      "capacity": 50,
+      "full": true,
+      "mass": 0.82,
+      "hidden": [],
+      "triangles": 2029,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_X15.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D8Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_serviceRifle_mag_X15.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\serviceRifle_mag_X15.nif",
+      "capacity": 50,
+      "full": false,
+      "mass": 0.22,
+      "hidden": [
+        "CasingA:0",
+        "BulletA:0"
+      ],
+      "triangles": 1701,
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_X15.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C832Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag20notape.glb",
+      "model": "foc\\weapons\\servicerifle\\serviceRifle_mag20notape.nif",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "hidden": [],
+      "triangles": 1464,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_no_env.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C832Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag20notape.glb",
+      "model": "foc\\weapons\\servicerifle\\serviceRifle_mag20notape.nif",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 808,
+      "materials": [
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag.BGSM",
+        "Materials\\foc\\Weapons\\ServiceRifle\\serviceriflemag_no_env.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D82EFull",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\HeffyM16\\XM16E1_Mag30.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "hidden": [],
+      "triangles": 1776,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\WEAPONS\\serviceRifle\\HeffyM16\\AR15_Mag30rd.bgsm"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D82EEmpty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\HeffyM16\\XM16E1_Mag30.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 1120,
+      "materials": [
+        "Materials\\foc\\WEAPONS\\serviceRifle\\HeffyM16\\AR15_Mag30rd.bgsm"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D82FFull",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag20.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\HeffyM16\\XM16E1_Mag20.nif",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "hidden": [],
+      "triangles": 1206,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\foc\\WEAPONS\\serviceRifle\\HeffyM16\\AR15_Mag20rd.bgsm"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D82FEmpty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_HeffyM16_XM16E1_Mag20.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\HeffyM16\\XM16E1_Mag20.nif",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 550,
+      "materials": [
+        "Materials\\foc\\WEAPONS\\serviceRifle\\HeffyM16\\AR15_Mag20rd.bgsm"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D835Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag40_magpul.glb",
+      "model": "foc\\weapons\\servicerifle\\serviceRifle_mag40_magpul.nif",
+      "capacity": 40,
+      "full": true,
+      "mass": 0.6799999999999999,
+      "hidden": [],
+      "triangles": 3098,
+      "materials": [
+        "Materials\\Weapons\\HuntingRifle\\308Bullet.BGSM",
+        "Materials\\Weapons\\HuntingRifle\\308Casings.BGSM",
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag40.BGSM"
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D835Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_weapons_servicerifle_serviceRifle_mag40_magpul.glb",
+      "model": "foc\\weapons\\servicerifle\\serviceRifle_mag40_magpul.nif",
+      "capacity": 40,
+      "full": false,
+      "mass": 0.2,
+      "hidden": [
+        "CasingB:0",
+        "CasingA:0",
+        "BulletA:0",
+        "BulletB:0"
+      ],
+      "triangles": 2442,
+      "materials": [
+        "Materials\\Weapons\\RU556\\Attachments\\Mag_P-Mag40.BGSM"
+      ]
+    },
+    {
+      "name": "SREPAR1000D87FFull",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_AR10_AR10_mag_10.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\AR10\\AR10_mag_10.nif",
+      "capacity": 10,
+      "full": true,
+      "mass": 0.38,
+      "hidden": [],
+      "triangles": 776,
+      "materials": [
+        "materials\\foc\\weapons\\servicerifle\\ar10\\ar10_metal.bgsm"
+      ]
+    },
+    {
+      "name": "SREPAR1000D87FEmpty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_AR10_AR10_mag_10.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\AR10\\AR10_mag_10.nif",
+      "capacity": 10,
+      "full": false,
+      "mass": 0.13999999999999999,
+      "hidden": [],
+      "triangles": 776,
+      "materials": [
+        "materials\\foc\\weapons\\servicerifle\\ar10\\ar10_metal.bgsm"
+      ]
+    },
+    {
+      "name": "SREPAR1000D880Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_AR10_AR10_mag_20.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\AR10\\AR10_mag_20.nif",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.64,
+      "hidden": [],
+      "triangles": 1064,
+      "materials": [
+        "materials\\foc\\weapons\\servicerifle\\ar10\\ar10_metal.bgsm"
+      ]
+    },
+    {
+      "name": "SREPAR1000D880Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_AR10_AR10_mag_20.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\AR10\\AR10_mag_20.nif",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "hidden": [],
+      "triangles": 1064,
+      "materials": [
+        "materials\\foc\\weapons\\servicerifle\\ar10\\ar10_metal.bgsm"
+      ]
+    },
+    {
+      "name": "SREPAR1000D881Full",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_AR10_AR10_mag_30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\AR10\\AR10_mag_30.nif",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.8999999999999999,
+      "hidden": [],
+      "triangles": 1472,
+      "materials": [
+        "materials\\foc\\weapons\\servicerifle\\ar10\\ar10_metal.bgsm"
+      ]
+    },
+    {
+      "name": "SREPAR1000D881Empty",
+      "source": "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\srep\\foc_Weapons_ServiceRifle_AR10_AR10_mag_30.glb",
+      "model": "foc\\Weapons\\ServiceRifle\\AR10\\AR10_mag_30.nif",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "hidden": [],
+      "triangles": 1472,
+      "materials": [
+        "materials\\foc\\weapons\\servicerifle\\ar10\\ar10_metal.bgsm"
+      ]
+    }
+  ],
+  "forms": [
+    {
+      "name": "SREPService00C7AAFull",
+      "mesh": "SREPService00C7AAFull",
+      "form": 2246,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7aa",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -1.1651066337439477,
+        -3.685533311943405,
+        -6.240743279919756
+      ],
+      "maximum": [
+        0.8300106938115642,
+        1.029313589809325,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7AAEmpty",
+      "mesh": "SREPService00C7AAEmpty",
+      "form": 2247,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7aa",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.1651066337439477,
+        -3.685533311943405,
+        -6.240743279919756
+      ],
+      "maximum": [
+        0.8300106938115642,
+        1.029313589809325,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7A6Full",
+      "mesh": "SREPService00C7A6Full",
+      "form": 2248,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7a6",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.0059003912108564,
+        -3.6660011031996262,
+        -9.689962385357427
+      ],
+      "maximum": [
+        0.5663651910281561,
+        2.2168109854605333,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7A6Empty",
+      "mesh": "SREPService00C7A6Empty",
+      "form": 2249,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7a6",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.0059003912108564,
+        -3.6660011031996262,
+        -9.689962385357427
+      ],
+      "maximum": [
+        0.5663651910281561,
+        2.2168109854605333,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7A7Full",
+      "mesh": "SREPService00C7A7Full",
+      "form": 2250,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7a7",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -3.5166426046803343,
+        -4.291000911296658,
+        -10.861837677383685
+      ],
+      "maximum": [
+        0.7821855008164837,
+        2.3496234837918117,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7A7Empty",
+      "mesh": "SREPService00C7A7Empty",
+      "form": 2251,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7a7",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -3.5166426046803343,
+        -4.291000911296658,
+        -10.861837677383685
+      ],
+      "maximum": [
+        0.7821855008164837,
+        2.3496234837918117,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7A8Full",
+      "mesh": "SREPService00C7A8Full",
+      "form": 2252,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7a8",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.165080122723385,
+        -3.6660011031996262,
+        -9.689962385357427
+      ],
+      "maximum": [
+        0.8300370665496315,
+        2.2168109854605333,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7A8Empty",
+      "mesh": "SREPService00C7A8Empty",
+      "form": 2253,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7a8",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.165080122723385,
+        -3.6660011031996262,
+        -9.689962385357427
+      ],
+      "maximum": [
+        0.8300370665496315,
+        2.2168109854605333,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7A9Full",
+      "mesh": "SREPService00C7A9Full",
+      "form": 2254,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7a9",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.036662163255648,
+        -3.6777196996772514,
+        -9.689962385357427
+      ],
+      "maximum": [
+        0.5351151875864181,
+        0.9511869216132742,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7A9Empty",
+      "mesh": "SREPService00C7A9Empty",
+      "form": 2255,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7a9",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.036662163255648,
+        -3.6777196996772514,
+        -9.689962385357427
+      ],
+      "maximum": [
+        0.5351151875864181,
+        0.9511869216132742,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7ABFull",
+      "mesh": "SREPService00C7AAFull",
+      "form": 2256,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7ab",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -1.1651066337439477,
+        -3.685533311943405,
+        -6.240743279919756
+      ],
+      "maximum": [
+        0.8300106938115642,
+        1.029313589809325,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7ABEmpty",
+      "mesh": "SREPService00C7AAEmpty",
+      "form": 2257,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7ab",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.1651066337439477,
+        -3.685533311943405,
+        -6.240743279919756
+      ],
+      "maximum": [
+        0.8300106938115642,
+        1.029313589809325,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7D5Full",
+      "mesh": "SREPService00C7D5Full",
+      "form": 2258,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7d5",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.0059003912108564,
+        -3.6660011031996262,
+        -9.534440673809362
+      ],
+      "maximum": [
+        0.5663651910281561,
+        2.104497687357781,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7D5Empty",
+      "mesh": "SREPService00C7D5Empty",
+      "form": 2259,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7d5",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.0059003912108564,
+        -3.6660011031996262,
+        -9.534440673809362
+      ],
+      "maximum": [
+        0.5663651910281561,
+        2.104497687357781,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7D6Full",
+      "mesh": "SREPService00C7D6Full",
+      "form": 2260,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7d6",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.2353730914337528,
+        -4.008188865772947,
+        -11.330587729009753
+      ],
+      "maximum": [
+        0.7934355190034618,
+        2.601186634009131,
+        3.446756418145954
+      ]
+    },
+    {
+      "name": "SREPService00C7D6Empty",
+      "mesh": "SREPService00C7D6Empty",
+      "form": 2261,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7d6",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.2353730914337528,
+        -4.008188865772947,
+        -11.330587729009753
+      ],
+      "maximum": [
+        0.7934355190034618,
+        2.601186634009131,
+        3.446756418145954
+      ]
+    },
+    {
+      "name": "SREPService00C7D7Full",
+      "mesh": "SREPService00C7D7Full",
+      "form": 2262,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7d7",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.1763398626715602,
+        -3.6660011031996262,
+        -10.602149454485987
+      ],
+      "maximum": [
+        0.7368046624888599,
+        2.290365834253118,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7D7Empty",
+      "mesh": "SREPService00C7D7Empty",
+      "form": 2263,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7d7",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.1763398626715602,
+        -3.6660011031996262,
+        -10.602149454485987
+      ],
+      "maximum": [
+        0.7368046624888599,
+        2.290365834253118,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C7D8Full",
+      "mesh": "SREPService00C7D8Full",
+      "form": 2264,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7d8",
+      "capacity": 50,
+      "full": true,
+      "mass": 0.82,
+      "minimum": [
+        -3.710470697413519,
+        -4.035532431379226,
+        -9.541524331237607
+      ],
+      "maximum": [
+        3.2758575085194725,
+        3.3043118092248847,
+        2.769022143686422
+      ]
+    },
+    {
+      "name": "SREPService00C7D8Empty",
+      "mesh": "SREPService00C7D8Empty",
+      "form": 2265,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7d8",
+      "capacity": 50,
+      "full": false,
+      "mass": 0.22,
+      "minimum": [
+        -3.710470697413519,
+        -4.035532431379226,
+        -9.541524331237607
+      ],
+      "maximum": [
+        3.2758575085194725,
+        3.3043118092248847,
+        2.769022143686422
+      ]
+    },
+    {
+      "name": "SREPService00C832Full",
+      "mesh": "SREPService00C832Full",
+      "form": 2266,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c832",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -1.0059003912108564,
+        -3.6660011031996262,
+        -6.240743279919756
+      ],
+      "maximum": [
+        0.5663651910281561,
+        1.0058740528258308,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00C832Empty",
+      "mesh": "SREPService00C832Empty",
+      "form": 2267,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c832",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.0059003912108564,
+        -3.6660011031996262,
+        -6.240743279919756
+      ],
+      "maximum": [
+        0.5663651910281561,
+        1.0058740528258308,
+        3.38425647644691
+      ]
+    },
+    {
+      "name": "SREPService00D82EFull",
+      "mesh": "SREPService00D82EFull",
+      "form": 2268,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00d82e",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.0533418170761717,
+        -3.6998679022647147,
+        -9.819806348016296
+      ],
+      "maximum": [
+        0.6138066168934714,
+        2.317944579124606,
+        3.3451162190291632
+      ]
+    },
+    {
+      "name": "SREPService00D82EEmpty",
+      "mesh": "SREPService00D82EEmpty",
+      "form": 2269,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00d82e",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.0533418170761717,
+        -3.6998679022647147,
+        -9.819806348016296
+      ],
+      "maximum": [
+        0.6138066168934714,
+        2.317944579124606,
+        3.3451162190291632
+      ]
+    },
+    {
+      "name": "SREPService00D82FFull",
+      "mesh": "SREPService00D82FFull",
+      "form": 2270,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00d82f",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -1.0528633502978522,
+        -3.7190086175813324,
+        -5.850040695631861
+      ],
+      "maximum": [
+        0.6133281501151517,
+        0.9245072498814876,
+        3.3451162190291632
+      ]
+    },
+    {
+      "name": "SREPService00D82FEmpty",
+      "mesh": "SREPService00D82FEmpty",
+      "form": 2271,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00d82f",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.0528633502978522,
+        -3.7190086175813324,
+        -5.850040695631861
+      ],
+      "maximum": [
+        0.6133281501151517,
+        0.9245072498814876,
+        3.3451162190291632
+      ]
+    },
+    {
+      "name": "SREPService00D835Full",
+      "mesh": "SREPService00D835Full",
+      "form": 2272,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00d835",
+      "capacity": 40,
+      "full": true,
+      "mass": 0.6799999999999999,
+      "minimum": [
+        -1.138205135407754,
+        -3.949594840433906,
+        -14.788399332223195
+      ],
+      "maximum": [
+        0.6967557943744092,
+        3.8980616790646105,
+        3.3054472862050472
+      ]
+    },
+    {
+      "name": "SREPService00D835Empty",
+      "mesh": "SREPService00D835Empty",
+      "form": 2273,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00d835",
+      "capacity": 40,
+      "full": false,
+      "mass": 0.2,
+      "minimum": [
+        -1.138205135407754,
+        -3.949594840433906,
+        -14.788399332223195
+      ],
+      "maximum": [
+        0.6967557943744092,
+        3.8980616790646105,
+        3.2955847081981506
+      ]
+    },
+    {
+      "name": "SREPService00C7BAFull",
+      "mesh": "SREPService00C7BAFull",
+      "form": 2274,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7ba",
+      "capacity": 32,
+      "full": true,
+      "mass": 0.5680000000000001,
+      "minimum": [
+        -1.1997484811439079,
+        -2.6425581070173245,
+        -11.322774785006139
+      ],
+      "maximum": [
+        0.7416577789727156,
+        -0.13474560785168618,
+        3.0834754327620097
+      ]
+    },
+    {
+      "name": "SREPService00C7BAEmpty",
+      "mesh": "SREPService00C7BAEmpty",
+      "form": 2275,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7ba",
+      "capacity": 32,
+      "full": false,
+      "mass": 0.184,
+      "minimum": [
+        -1.1997484811439079,
+        -2.6425581070173245,
+        -11.322774785006139
+      ],
+      "maximum": [
+        0.7416577789727156,
+        -0.13474560785168618,
+        3.0834754327620097
+      ]
+    },
+    {
+      "name": "SREPService00C7BDFull",
+      "mesh": "SREPService00C7BDFull",
+      "form": 2276,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7bd",
+      "capacity": 25,
+      "full": true,
+      "mass": 0.47,
+      "minimum": [
+        -1.1997484811439079,
+        -2.6425581070173245,
+        -11.322774785006139
+      ],
+      "maximum": [
+        0.7416577789727156,
+        -0.13474560785168618,
+        3.0834754327620097
+      ]
+    },
+    {
+      "name": "SREPService00C7BDEmpty",
+      "mesh": "SREPService00C7BDEmpty",
+      "form": 2277,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c7bd",
+      "capacity": 25,
+      "full": false,
+      "mass": 0.16999999999999998,
+      "minimum": [
+        -1.1997484811439079,
+        -2.6425581070173245,
+        -11.322774785006139
+      ],
+      "maximum": [
+        0.7416577789727156,
+        -0.13474560785168618,
+        3.0834754327620097
+      ]
+    },
+    {
+      "name": "SREPService00C80CFull",
+      "mesh": "SREPService00C7BAFull",
+      "form": 2278,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c80c",
+      "capacity": 32,
+      "full": true,
+      "mass": 0.5680000000000001,
+      "minimum": [
+        -1.1997484811439079,
+        -2.6425581070173245,
+        -11.322774785006139
+      ],
+      "maximum": [
+        0.7416577789727156,
+        -0.13474560785168618,
+        3.0834754327620097
+      ]
+    },
+    {
+      "name": "SREPService00C80CEmpty",
+      "mesh": "SREPService00C7BAEmpty",
+      "form": 2279,
+      "family": "SREPService",
+      "record": "1CAS_ServiceRifle.esp:00c80c",
+      "capacity": 32,
+      "full": false,
+      "mass": 0.184,
+      "minimum": [
+        -1.1997484811439079,
+        -2.6425581070173245,
+        -11.322774785006139
+      ],
+      "maximum": [
+        0.7416577789727156,
+        -0.13474560785168618,
+        3.0834754327620097
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7AAFull",
+      "mesh": "SREPHoneyBadger00C7AAFull",
+      "form": 2280,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7aa",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -1.1651070090524926,
+        -3.6855362293118943,
+        -6.240746308524894
+      ],
+      "maximum": [
+        0.8300103185030199,
+        1.0293106724408358,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7AAEmpty",
+      "mesh": "SREPHoneyBadger00C7AAEmpty",
+      "form": 2281,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7aa",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.1651070090524926,
+        -3.6855362293118943,
+        -6.240746308524894
+      ],
+      "maximum": [
+        0.8300103185030199,
+        1.0293106724408358,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A6Full",
+      "mesh": "SREPHoneyBadger00C7A6Full",
+      "form": 2282,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7a6",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.005900766519401,
+        -3.6660040205681153,
+        -9.689965413962568
+      ],
+      "maximum": [
+        0.5663648157196116,
+        2.216808068092044,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A6Empty",
+      "mesh": "SREPHoneyBadger00C7A6Empty",
+      "form": 2283,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7a6",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.005900766519401,
+        -3.6660040205681153,
+        -9.689965413962568
+      ],
+      "maximum": [
+        0.5663648157196116,
+        2.216808068092044,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A7Full",
+      "mesh": "SREPHoneyBadger00C7A7Full",
+      "form": 2284,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7a7",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -3.51664297998888,
+        -4.291003828665147,
+        -10.861840705988824
+      ],
+      "maximum": [
+        0.7821851255079394,
+        2.3496205664233223,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A7Empty",
+      "mesh": "SREPHoneyBadger00C7A7Empty",
+      "form": 2285,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7a7",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -3.51664297998888,
+        -4.291003828665147,
+        -10.861840705988824
+      ],
+      "maximum": [
+        0.7821851255079394,
+        2.3496205664233223,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A8Full",
+      "mesh": "SREPHoneyBadger00C7A8Full",
+      "form": 2286,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7a8",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.1650804980319298,
+        -3.6660040205681153,
+        -9.689965413962568
+      ],
+      "maximum": [
+        0.8300366912410873,
+        2.216808068092044,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A8Empty",
+      "mesh": "SREPHoneyBadger00C7A8Empty",
+      "form": 2287,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7a8",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.1650804980319298,
+        -3.6660040205681153,
+        -9.689965413962568
+      ],
+      "maximum": [
+        0.8300366912410873,
+        2.216808068092044,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A9Full",
+      "mesh": "SREPHoneyBadger00C7A9Full",
+      "form": 2288,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7a9",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.0366625385641928,
+        -3.677722617045741,
+        -9.689965413962568
+      ],
+      "maximum": [
+        0.5351148122778736,
+        0.9511840042447849,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7A9Empty",
+      "mesh": "SREPHoneyBadger00C7A9Empty",
+      "form": 2289,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7a9",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.0366625385641928,
+        -3.677722617045741,
+        -9.689965413962568
+      ],
+      "maximum": [
+        0.5351148122778736,
+        0.9511840042447849,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7ABFull",
+      "mesh": "SREPHoneyBadger00C7AAFull",
+      "form": 2290,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7ab",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -1.1651070090524926,
+        -3.6855362293118943,
+        -6.240746308524894
+      ],
+      "maximum": [
+        0.8300103185030199,
+        1.0293106724408358,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7ABEmpty",
+      "mesh": "SREPHoneyBadger00C7AAEmpty",
+      "form": 2291,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7ab",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.1651070090524926,
+        -3.6855362293118943,
+        -6.240746308524894
+      ],
+      "maximum": [
+        0.8300103185030199,
+        1.0293106724408358,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D5Full",
+      "mesh": "SREPHoneyBadger00C7D5Full",
+      "form": 2292,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7d5",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.005900766519401,
+        -3.6660040205681153,
+        -9.534443702414503
+      ],
+      "maximum": [
+        0.5663648157196116,
+        2.104494769989292,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D5Empty",
+      "mesh": "SREPHoneyBadger00C7D5Empty",
+      "form": 2293,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7d5",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.005900766519401,
+        -3.6660040205681153,
+        -9.534443702414503
+      ],
+      "maximum": [
+        0.5663648157196116,
+        2.104494769989292,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D6Full",
+      "mesh": "SREPHoneyBadger00C7D6Full",
+      "form": 2294,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7d6",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.2353734667422975,
+        -4.008191783141439,
+        -11.330590757614894
+      ],
+      "maximum": [
+        0.7934351436949174,
+        2.6011837166406395,
+        3.4467533895408153
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D6Empty",
+      "mesh": "SREPHoneyBadger00C7D6Empty",
+      "form": 2295,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7d6",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.2353734667422975,
+        -4.008191783141439,
+        -11.330590757614894
+      ],
+      "maximum": [
+        0.7934351436949174,
+        2.6011837166406395,
+        3.4467533895408153
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D7Full",
+      "mesh": "SREPHoneyBadger00C7D7Full",
+      "form": 2296,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7d7",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.176340237980105,
+        -3.6660040205681153,
+        -10.602152483091125
+      ],
+      "maximum": [
+        0.7368042871803155,
+        2.2903629168846287,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D7Empty",
+      "mesh": "SREPHoneyBadger00C7D7Empty",
+      "form": 2297,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7d7",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.176340237980105,
+        -3.6660040205681153,
+        -10.602152483091125
+      ],
+      "maximum": [
+        0.7368042871803155,
+        2.2903629168846287,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D8Full",
+      "mesh": "SREPHoneyBadger00C7D8Full",
+      "form": 2298,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7d8",
+      "capacity": 50,
+      "full": true,
+      "mass": 0.82,
+      "minimum": [
+        -3.710471072722064,
+        -4.035535348747717,
+        -9.541527359842746
+      ],
+      "maximum": [
+        3.2758571332109283,
+        3.3043088918563934,
+        2.7690191150812833
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C7D8Empty",
+      "mesh": "SREPHoneyBadger00C7D8Empty",
+      "form": 2299,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c7d8",
+      "capacity": 50,
+      "full": false,
+      "mass": 0.22,
+      "minimum": [
+        -3.710471072722064,
+        -4.035535348747717,
+        -9.541527359842746
+      ],
+      "maximum": [
+        3.2758571332109283,
+        3.3043088918563934,
+        2.7690191150812833
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C832Full",
+      "mesh": "SREPHoneyBadger00C832Full",
+      "form": 2300,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c832",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -1.005900766519401,
+        -3.6660040205681153,
+        -6.240746308524894
+      ],
+      "maximum": [
+        0.5663648157196116,
+        1.0058711354573415,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00C832Empty",
+      "mesh": "SREPHoneyBadger00C832Empty",
+      "form": 2301,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00c832",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.005900766519401,
+        -3.6660040205681153,
+        -6.240746308524894
+      ],
+      "maximum": [
+        0.5663648157196116,
+        1.0058711354573415,
+        3.3842534478417714
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D82EFull",
+      "mesh": "SREPHoneyBadger00D82EFull",
+      "form": 2302,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00d82e",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.0533421923847166,
+        -3.6998708196332037,
+        -9.819809376621436
+      ],
+      "maximum": [
+        0.613806241584927,
+        2.317941661756117,
+        3.3451131904240246
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D82EEmpty",
+      "mesh": "SREPHoneyBadger00D82EEmpty",
+      "form": 2303,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00d82e",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.0533421923847166,
+        -3.6998708196332037,
+        -9.819809376621436
+      ],
+      "maximum": [
+        0.613806241584927,
+        2.317941661756117,
+        3.3451131904240246
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D82FFull",
+      "mesh": "SREPHoneyBadger00D82FFull",
+      "form": 2304,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00d82f",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -1.0528637256063968,
+        -3.7190115349498214,
+        -5.8500437242370005
+      ],
+      "maximum": [
+        0.6133277748066074,
+        0.9245043325129984,
+        3.3451131904240246
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D82FEmpty",
+      "mesh": "SREPHoneyBadger00D82FEmpty",
+      "form": 2305,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00d82f",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.0528637256063968,
+        -3.7190115349498214,
+        -5.8500437242370005
+      ],
+      "maximum": [
+        0.6133277748066074,
+        0.9245043325129984,
+        3.3451131904240246
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D835Full",
+      "mesh": "SREPHoneyBadger00D835Full",
+      "form": 2306,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00d835",
+      "capacity": 40,
+      "full": true,
+      "mass": 0.6799999999999999,
+      "minimum": [
+        -1.1382055107162987,
+        -3.949597757802397,
+        -14.788402360828336
+      ],
+      "maximum": [
+        0.6967554190658649,
+        3.8980587616961193,
+        3.3054442575999086
+      ]
+    },
+    {
+      "name": "SREPHoneyBadger00D835Empty",
+      "mesh": "SREPHoneyBadger00D835Empty",
+      "form": 2307,
+      "family": "SREPHoneyBadger",
+      "record": "1CAS_ServiceRifle.esp:00d835",
+      "capacity": 40,
+      "full": false,
+      "mass": 0.2,
+      "minimum": [
+        -1.1382055107162987,
+        -3.949597757802397,
+        -14.788402360828336
+      ],
+      "maximum": [
+        0.6967554190658649,
+        3.8980587616961193,
+        3.2955816795930124
+      ]
+    },
+    {
+      "name": "SREPAR1000D87FFull",
+      "mesh": "SREPAR1000D87FFull",
+      "form": 2308,
+      "family": "SREPAR10",
+      "record": "1CAS_ServiceRifle.esp:00d87f",
+      "capacity": 10,
+      "full": true,
+      "mass": 0.38,
+      "minimum": [
+        -1.1917479368655584,
+        -4.011446586255628,
+        -3.7976020480956194
+      ],
+      "maximum": [
+        0.8014161312663767,
+        1.836209517418357,
+        4.18091378340866
+      ]
+    },
+    {
+      "name": "SREPAR1000D87FEmpty",
+      "mesh": "SREPAR1000D87FEmpty",
+      "form": 2309,
+      "family": "SREPAR10",
+      "record": "1CAS_ServiceRifle.esp:00d87f",
+      "capacity": 10,
+      "full": false,
+      "mass": 0.13999999999999999,
+      "minimum": [
+        -1.1917479368655584,
+        -4.011446586255628,
+        -3.7976020480956194
+      ],
+      "maximum": [
+        0.8014161312663767,
+        1.836209517418357,
+        4.18091378340866
+      ]
+    },
+    {
+      "name": "SREPAR1000D880Full",
+      "mesh": "SREPAR1000D880Full",
+      "form": 2310,
+      "family": "SREPAR10",
+      "record": "1CAS_ServiceRifle.esp:00d880",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.64,
+      "minimum": [
+        -1.1917479368655584,
+        -4.011446586255628,
+        -7.563226908757377
+      ],
+      "maximum": [
+        0.8014161312663767,
+        1.836209517418357,
+        4.18091378340866
+      ]
+    },
+    {
+      "name": "SREPAR1000D880Empty",
+      "mesh": "SREPAR1000D880Empty",
+      "form": 2311,
+      "family": "SREPAR10",
+      "record": "1CAS_ServiceRifle.esp:00d880",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.1917479368655584,
+        -4.011446586255628,
+        -7.563226908757377
+      ],
+      "maximum": [
+        0.8014161312663767,
+        1.836209517418357,
+        4.18091378340866
+      ]
+    },
+    {
+      "name": "SREPAR1000D881Full",
+      "mesh": "SREPAR1000D881Full",
+      "form": 2312,
+      "family": "SREPAR10",
+      "record": "1CAS_ServiceRifle.esp:00d881",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.8999999999999999,
+      "minimum": [
+        -1.1917479368655584,
+        -4.011446586255628,
+        -13.227289429616397
+      ],
+      "maximum": [
+        0.8014161312663767,
+        1.836209517418357,
+        4.18091378340866
+      ]
+    },
+    {
+      "name": "SREPAR1000D881Empty",
+      "mesh": "SREPAR1000D881Empty",
+      "form": 2313,
+      "family": "SREPAR10",
+      "record": "1CAS_ServiceRifle.esp:00d881",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.1917479368655584,
+        -4.011446586255628,
+        -13.227289429616397
+      ],
+      "maximum": [
+        0.8014161312663767,
+        1.836209517418357,
+        4.18091378340866
+      ]
+    },
+    {
+      "name": "SREPXM16E100D89DFull",
+      "mesh": "SREPService00D82FFull",
+      "form": 2314,
+      "family": "SREPXM16E1",
+      "record": "1CAS_ServiceRifle.esp:00d89d",
+      "capacity": 20,
+      "full": true,
+      "mass": 0.4,
+      "minimum": [
+        -1.0528633502978522,
+        -3.7190086175813324,
+        -5.850040695631861
+      ],
+      "maximum": [
+        0.6133281501151517,
+        0.9245072498814876,
+        3.3451162190291632
+      ]
+    },
+    {
+      "name": "SREPXM16E100D89DEmpty",
+      "mesh": "SREPService00D82FEmpty",
+      "form": 2315,
+      "family": "SREPXM16E1",
+      "record": "1CAS_ServiceRifle.esp:00d89d",
+      "capacity": 20,
+      "full": false,
+      "mass": 0.16,
+      "minimum": [
+        -1.0528633502978522,
+        -3.7190086175813324,
+        -5.850040695631861
+      ],
+      "maximum": [
+        0.6133281501151517,
+        0.9245072498814876,
+        3.3451162190291632
+      ]
+    },
+    {
+      "name": "SREPXM16E100D89CFull",
+      "mesh": "SREPService00D82EFull",
+      "form": 2316,
+      "family": "SREPXM16E1",
+      "record": "1CAS_ServiceRifle.esp:00d89c",
+      "capacity": 30,
+      "full": true,
+      "mass": 0.54,
+      "minimum": [
+        -1.0533418170761717,
+        -3.6998679022647147,
+        -9.819806348016296
+      ],
+      "maximum": [
+        0.6138066168934714,
+        2.317944579124606,
+        3.3451162190291632
+      ]
+    },
+    {
+      "name": "SREPXM16E100D89CEmpty",
+      "mesh": "SREPService00D82EEmpty",
+      "form": 2317,
+      "family": "SREPXM16E1",
+      "record": "1CAS_ServiceRifle.esp:00d89c",
+      "capacity": 30,
+      "full": false,
+      "mass": 0.18,
+      "minimum": [
+        -1.0533418170761717,
+        -3.6998679022647147,
+        -9.819806348016296
+      ],
+      "maximum": [
+        0.6138066168934714,
+        2.317944579124606,
+        3.3451162190291632
+      ]
+    }
+  ],
+  "validation": [
+    {
+      "name": "SREPService00C7AAFull",
+      "triangles": 1532,
+      "vertices": 1223,
+      "shapes": 6,
+      "blocks": {
+        "BSLightingShaderProperty": 6,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 6,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7AAEmpty",
+      "triangles": 876,
+      "vertices": 763,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7A6Full",
+      "triangles": 1508,
+      "vertices": 1141,
+      "shapes": 6,
+      "blocks": {
+        "BSLightingShaderProperty": 6,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 6,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7A6Empty",
+      "triangles": 852,
+      "vertices": 681,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7A7Full",
+      "triangles": 3240,
+      "vertices": 2546,
+      "shapes": 4,
+      "blocks": {
+        "BSLightingShaderProperty": 4,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 4,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7A7Empty",
+      "triangles": 1968,
+      "vertices": 1666,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7A8Full",
+      "triangles": 1616,
+      "vertices": 1228,
+      "shapes": 7,
+      "blocks": {
+        "BSLightingShaderProperty": 7,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 7,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7A8Empty",
+      "triangles": 960,
+      "vertices": 768,
+      "shapes": 3,
+      "blocks": {
+        "BSLightingShaderProperty": 3,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 3,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7A9Full",
+      "triangles": 4212,
+      "vertices": 3179,
+      "shapes": 4,
+      "blocks": {
+        "BSLightingShaderProperty": 4,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 4,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7A9Empty",
+      "triangles": 856,
+      "vertices": 737,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7D5Full",
+      "triangles": 1508,
+      "vertices": 1141,
+      "shapes": 6,
+      "blocks": {
+        "BSLightingShaderProperty": 6,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 6,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7D5Empty",
+      "triangles": 852,
+      "vertices": 681,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7D6Full",
+      "triangles": 2154,
+      "vertices": 1830,
+      "shapes": 5,
+      "blocks": {
+        "BSLightingShaderProperty": 5,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 5,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7D6Empty",
+      "triangles": 1498,
+      "vertices": 1370,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7D7Full",
+      "triangles": 1848,
+      "vertices": 1387,
+      "shapes": 7,
+      "blocks": {
+        "BSLightingShaderProperty": 7,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 7,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7D7Empty",
+      "triangles": 1192,
+      "vertices": 927,
+      "shapes": 3,
+      "blocks": {
+        "BSLightingShaderProperty": 3,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 3,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7D8Full",
+      "triangles": 2029,
+      "vertices": 2037,
+      "shapes": 3,
+      "blocks": {
+        "BSLightingShaderProperty": 3,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 3,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7D8Empty",
+      "triangles": 1701,
+      "vertices": 1807,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C832Full",
+      "triangles": 1464,
+      "vertices": 1164,
+      "shapes": 7,
+      "blocks": {
+        "BSLightingShaderProperty": 7,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 7,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C832Empty",
+      "triangles": 808,
+      "vertices": 704,
+      "shapes": 3,
+      "blocks": {
+        "BSLightingShaderProperty": 3,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 3,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00D82EFull",
+      "triangles": 1776,
+      "vertices": 1376,
+      "shapes": 5,
+      "blocks": {
+        "BSLightingShaderProperty": 5,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 5,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00D82EEmpty",
+      "triangles": 1120,
+      "vertices": 916,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00D82FFull",
+      "triangles": 1206,
+      "vertices": 1048,
+      "shapes": 5,
+      "blocks": {
+        "BSLightingShaderProperty": 5,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 5,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00D82FEmpty",
+      "triangles": 550,
+      "vertices": 588,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00D835Full",
+      "triangles": 3098,
+      "vertices": 3298,
+      "shapes": 5,
+      "blocks": {
+        "BSLightingShaderProperty": 5,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 5,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00D835Empty",
+      "triangles": 2442,
+      "vertices": 2838,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7BAFull",
+      "triangles": 456,
+      "vertices": 435,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7BAEmpty",
+      "triangles": 456,
+      "vertices": 435,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7BDFull",
+      "triangles": 456,
+      "vertices": 435,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPService00C7BDEmpty",
+      "triangles": 456,
+      "vertices": 435,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7AAFull",
+      "triangles": 1532,
+      "vertices": 1223,
+      "shapes": 6,
+      "blocks": {
+        "BSLightingShaderProperty": 6,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 6,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7AAEmpty",
+      "triangles": 876,
+      "vertices": 763,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7A6Full",
+      "triangles": 1508,
+      "vertices": 1141,
+      "shapes": 6,
+      "blocks": {
+        "BSLightingShaderProperty": 6,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 6,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7A6Empty",
+      "triangles": 852,
+      "vertices": 681,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7A7Full",
+      "triangles": 3240,
+      "vertices": 2546,
+      "shapes": 4,
+      "blocks": {
+        "BSLightingShaderProperty": 4,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 4,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7A7Empty",
+      "triangles": 1968,
+      "vertices": 1666,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7A8Full",
+      "triangles": 1616,
+      "vertices": 1228,
+      "shapes": 7,
+      "blocks": {
+        "BSLightingShaderProperty": 7,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 7,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7A8Empty",
+      "triangles": 960,
+      "vertices": 768,
+      "shapes": 3,
+      "blocks": {
+        "BSLightingShaderProperty": 3,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 3,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7A9Full",
+      "triangles": 4212,
+      "vertices": 3179,
+      "shapes": 4,
+      "blocks": {
+        "BSLightingShaderProperty": 4,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 4,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7A9Empty",
+      "triangles": 856,
+      "vertices": 737,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7D5Full",
+      "triangles": 1508,
+      "vertices": 1141,
+      "shapes": 6,
+      "blocks": {
+        "BSLightingShaderProperty": 6,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 6,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7D5Empty",
+      "triangles": 852,
+      "vertices": 681,
+      "shapes": 2,
+      "blocks": {
+        "BSLightingShaderProperty": 2,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 2,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7D6Full",
+      "triangles": 2154,
+      "vertices": 1830,
+      "shapes": 5,
+      "blocks": {
+        "BSLightingShaderProperty": 5,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 5,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7D6Empty",
+      "triangles": 1498,
+      "vertices": 1370,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7D7Full",
+      "triangles": 1848,
+      "vertices": 1387,
+      "shapes": 7,
+      "blocks": {
+        "BSLightingShaderProperty": 7,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 7,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7D7Empty",
+      "triangles": 1192,
+      "vertices": 927,
+      "shapes": 3,
+      "blocks": {
+        "BSLightingShaderProperty": 3,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 3,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7D8Full",
+      "triangles": 2029,
+      "vertices": 2037,
+      "shapes": 3,
+      "blocks": {
+        "BSLightingShaderProperty": 3,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 3,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C7D8Empty",
+      "triangles": 1701,
+      "vertices": 1807,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C832Full",
+      "triangles": 1464,
+      "vertices": 1164,
+      "shapes": 7,
+      "blocks": {
+        "BSLightingShaderProperty": 7,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 7,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00C832Empty",
+      "triangles": 808,
+      "vertices": 704,
+      "shapes": 3,
+      "blocks": {
+        "BSLightingShaderProperty": 3,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 3,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00D82EFull",
+      "triangles": 1776,
+      "vertices": 1376,
+      "shapes": 5,
+      "blocks": {
+        "BSLightingShaderProperty": 5,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 5,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00D82EEmpty",
+      "triangles": 1120,
+      "vertices": 916,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00D82FFull",
+      "triangles": 1206,
+      "vertices": 1048,
+      "shapes": 5,
+      "blocks": {
+        "BSLightingShaderProperty": 5,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 5,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00D82FEmpty",
+      "triangles": 550,
+      "vertices": 588,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00D835Full",
+      "triangles": 3098,
+      "vertices": 3298,
+      "shapes": 5,
+      "blocks": {
+        "BSLightingShaderProperty": 5,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 5,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPHoneyBadger00D835Empty",
+      "triangles": 2442,
+      "vertices": 2838,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPAR1000D87FFull",
+      "triangles": 776,
+      "vertices": 558,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPAR1000D87FEmpty",
+      "triangles": 776,
+      "vertices": 558,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPAR1000D880Full",
+      "triangles": 1064,
+      "vertices": 684,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPAR1000D880Empty",
+      "triangles": 1064,
+      "vertices": 684,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPAR1000D881Full",
+      "triangles": 1472,
+      "vertices": 919,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    },
+    {
+      "name": "SREPAR1000D881Empty",
+      "triangles": 1472,
+      "vertices": 919,
+      "shapes": 1,
+      "blocks": {
+        "BSLightingShaderProperty": 1,
+        "BSShaderTextureSet": 1,
+        "BSTriShape": 1,
+        "BSXFlags": 1,
+        "NiNode": 2,
+        "bhkNPCollisionObject": 1,
+        "bhkPhysicsSystem": 1
+      },
+      "validated": true
+    }
+  ],
+  "sourcePackages": {
+    "1CAS_ServiceRifle - Main.ba2": {
+      "bytes": 30972448,
+      "sha256": "ab605a1760056df7b8c03bba9aca78f31648a0ec60df6695656a2ad1490639a1"
+    },
+    "1CAS_ServiceRifle - Textures.ba2": {
+      "bytes": 982416336,
+      "sha256": "9d734f88b60d94e20432de55fc08d8d4de337adeb33bceb09b681e0f407edbac"
+    },
+    "1CAS_ServiceRifle.esp": {
+      "bytes": 316837,
+      "sha256": "9954d9a1918a216434f1c63088e90095ee24d57bfafce09a99008d8b654276f1"
+    }
+  },
+  "makerEvidence": "tests/srep_mcp_test.py: 255 combinations, 36 magazines, both hands; native transforms and all joints, carry, rail, fire, empty lock and reload",
+  "operatingPose": "Accepted RU556 left-hand pose fitted to measured SREP rear-tab triangle surfaces; other hand dynamic.",
+  "physics": "Source-triangle clipped compound hulls; generated in the same carrier frame as world geometry and wrists; metal material, mass is initial tuning. Elric final bytes are nondeterministic.",
+  "runtime": "Headset testing pending.",
+  "collisionVerification": [
+    {
+      "name": "SREPService00C7AAFull",
+      "hulls": 24,
+      "hullPoints": 953,
+      "maxHullPoints": 93,
+      "surfaceSamples": 7351,
+      "coveredSamples": 7351,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "bb44b18c28b1bda8b4865904f98e2958125214b08681107350ca852ea01dec7c"
+    },
+    {
+      "name": "SREPService00C7AAEmpty",
+      "hulls": 8,
+      "hullPoints": 301,
+      "maxHullPoints": 93,
+      "surfaceSamples": 4267,
+      "coveredSamples": 4267,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "8e8362a35104ddd92a33859c1eea3189cc2113dfe1580c4339990843ea171c06"
+    },
+    {
+      "name": "SREPService00C7A6Full",
+      "hulls": 24,
+      "hullPoints": 934,
+      "maxHullPoints": 80,
+      "surfaceSamples": 7173,
+      "coveredSamples": 7173,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "e48046ec58eef6ba9a1b5637dbea92df335ff939aa4567e61a1783c8205f0e91"
+    },
+    {
+      "name": "SREPService00C7A6Empty",
+      "hulls": 8,
+      "hullPoints": 282,
+      "maxHullPoints": 80,
+      "surfaceSamples": 4089,
+      "coveredSamples": 4089,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "c37a93e1461b291687149a0aa72ab2bcfbd0208bbdd8bb8c5476e739be4fe96d"
+    },
+    {
+      "name": "SREPService00C7A7Full",
+      "hulls": 12,
+      "hullPoints": 654,
+      "maxHullPoints": 86,
+      "surfaceSamples": 15506,
+      "coveredSamples": 15506,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "07d2194086e2c80f3f5f592d194b37530a8292c51e691e875ebf50fdc260293d"
+    },
+    {
+      "name": "SREPService00C7A7Empty",
+      "hulls": 8,
+      "hullPoints": 365,
+      "maxHullPoints": 84,
+      "surfaceSamples": 9538,
+      "coveredSamples": 9538,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "b065f07e78a91113acb6ad3c3ef6cf1bfed217aa425b1943c79f6f7f4644c5f1"
+    },
+    {
+      "name": "SREPService00C7A8Full",
+      "hulls": 28,
+      "hullPoints": 1014,
+      "maxHullPoints": 80,
+      "surfaceSamples": 7692,
+      "coveredSamples": 7692,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "f4980599ec3e287b2b9a2d93665f5b7b754df977a5ad2b98b246bf3e765590ab"
+    },
+    {
+      "name": "SREPService00C7A8Empty",
+      "hulls": 12,
+      "hullPoints": 362,
+      "maxHullPoints": 80,
+      "surfaceSamples": 4608,
+      "coveredSamples": 4608,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "565d788e8193bfca5e5d914a161c014b2f8b68413099395c1a042ca69e612b0c"
+    },
+    {
+      "name": "SREPService00C7A9Full",
+      "hulls": 16,
+      "hullPoints": 653,
+      "maxHullPoints": 86,
+      "surfaceSamples": 20027,
+      "coveredSamples": 20027,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "5c077cc7469cb408cc7d8753f47bdf78d30ee71923f2021ea714bdff9926085e"
+    },
+    {
+      "name": "SREPService00C7A9Empty",
+      "hulls": 8,
+      "hullPoints": 268,
+      "maxHullPoints": 86,
+      "surfaceSamples": 4161,
+      "coveredSamples": 4161,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "b5e3e797b7fca6b962c8a7816c2c95d0883656e12f26f8dbcdf0ec6d47583690"
+    },
+    {
+      "name": "SREPService00C7D5Full",
+      "hulls": 24,
+      "hullPoints": 930,
+      "maxHullPoints": 80,
+      "surfaceSamples": 7173,
+      "coveredSamples": 7173,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "a6b19a42ba824ba1f66c62bbb42b2e5107411e33c7770005f18df849966ae944"
+    },
+    {
+      "name": "SREPService00C7D5Empty",
+      "hulls": 8,
+      "hullPoints": 278,
+      "maxHullPoints": 80,
+      "surfaceSamples": 4089,
+      "coveredSamples": 4089,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "f6eb2fb2188ba604d6b27a3b8e83f02d7fb961c92081a17495107a3617461ef8"
+    },
+    {
+      "name": "SREPService00C7D6Full",
+      "hulls": 20,
+      "hullPoints": 876,
+      "maxHullPoints": 64,
+      "surfaceSamples": 10446,
+      "coveredSamples": 10446,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "3bd80b07d41f2dcce57a7a03541a1238aaa5963a671756fdf03d2a7de6fe9f2f"
+    },
+    {
+      "name": "SREPService00C7D6Empty",
+      "hulls": 4,
+      "hullPoints": 224,
+      "maxHullPoints": 64,
+      "surfaceSamples": 7362,
+      "coveredSamples": 7362,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "4648fb9865d79a13f29425baa68b4607731585a9e171b782ba30bb98d3a6c227"
+    },
+    {
+      "name": "SREPService00C7D7Full",
+      "hulls": 28,
+      "hullPoints": 1109,
+      "maxHullPoints": 80,
+      "surfaceSamples": 8779,
+      "coveredSamples": 8779,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "c2332c62d0f25b3bdaedd3b390a447873c76ceebf2b835f7a19d2c08fc25c562"
+    },
+    {
+      "name": "SREPService00C7D7Empty",
+      "hulls": 12,
+      "hullPoints": 457,
+      "maxHullPoints": 80,
+      "surfaceSamples": 5695,
+      "coveredSamples": 5695,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "46b212d2503e560f8f5834a2ae7113ce451c9d30601fbab512691f391492175a"
+    },
+    {
+      "name": "SREPService00C7D8Full",
+      "hulls": 24,
+      "hullPoints": 989,
+      "maxHullPoints": 83,
+      "surfaceSamples": 10153,
+      "coveredSamples": 10153,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "3c45986cea2e0ac77843c205cca607fead79bfbb834825f49a30a4f6bc64ee6f"
+    },
+    {
+      "name": "SREPService00C7D8Empty",
+      "hulls": 8,
+      "hullPoints": 377,
+      "maxHullPoints": 83,
+      "surfaceSamples": 8611,
+      "coveredSamples": 8611,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "f0b7b662e7b412f4d988478150cc02a0dc0e2704c3318864491ab19b7d811cb1"
+    },
+    {
+      "name": "SREPService00C832Full",
+      "hulls": 28,
+      "hullPoints": 932,
+      "maxHullPoints": 76,
+      "surfaceSamples": 7020,
+      "coveredSamples": 7020,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "c843c297b18c4d50b58a9bc643f0cca6e73b0ee641e37705bf544e25c401b328"
+    },
+    {
+      "name": "SREPService00C832Empty",
+      "hulls": 12,
+      "hullPoints": 280,
+      "maxHullPoints": 76,
+      "surfaceSamples": 3936,
+      "coveredSamples": 3936,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "fd23e2cb4ef4fd5334c8d6efdccc20401fa3cfe34b6ee678332596af0fecefe8"
+    },
+    {
+      "name": "SREPService00D82EFull",
+      "hulls": 20,
+      "hullPoints": 903,
+      "maxHullPoints": 73,
+      "surfaceSamples": 8480,
+      "coveredSamples": 8480,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "a5edd7b51d956d36579aa31bcdcba0096f3fb37ecb440b64abc9cc5f3f51ddc7"
+    },
+    {
+      "name": "SREPService00D82EEmpty",
+      "hulls": 4,
+      "hullPoints": 251,
+      "maxHullPoints": 73,
+      "surfaceSamples": 5396,
+      "coveredSamples": 5396,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "6d0f6342a26dcd13c7e5470a9107607f2706c4b39272d0c8899a20cc7ba6488c"
+    },
+    {
+      "name": "SREPService00D82FFull",
+      "hulls": 20,
+      "hullPoints": 848,
+      "maxHullPoints": 62,
+      "surfaceSamples": 5872,
+      "coveredSamples": 5872,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "f18ec411d62e83731c52032f61ee02cb0ed9b33bf67498e0167c9a263d96226b"
+    },
+    {
+      "name": "SREPService00D82FEmpty",
+      "hulls": 4,
+      "hullPoints": 196,
+      "maxHullPoints": 62,
+      "surfaceSamples": 2788,
+      "coveredSamples": 2788,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "2128224012f0606ba104bf1c672cb4a3a4d055aeec49f80aa5dfd515311591f8"
+    },
+    {
+      "name": "SREPService00D835Full",
+      "hulls": 20,
+      "hullPoints": 902,
+      "maxHullPoints": 73,
+      "surfaceSamples": 15690,
+      "coveredSamples": 15690,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "667f1eddedb12f30cf1ec5a3dcd2fcc5ba32dae2e8287613769a054c52a66b57"
+    },
+    {
+      "name": "SREPService00D835Empty",
+      "hulls": 4,
+      "hullPoints": 250,
+      "maxHullPoints": 73,
+      "surfaceSamples": 12606,
+      "coveredSamples": 12606,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "b029be27bc0ecd0b9f1535741d6dcc9979dce7e0bcb4cc8642936a8594f4d2ce"
+    },
+    {
+      "name": "SREPService00C7BAFull",
+      "hulls": 4,
+      "hullPoints": 181,
+      "maxHullPoints": 61,
+      "surfaceSamples": 2259,
+      "coveredSamples": 2259,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "d898c1ca0caa6c2afe3e4901a3acce3783db19978189193d54cc2c37d90d8dda"
+    },
+    {
+      "name": "SREPService00C7BAEmpty",
+      "hulls": 4,
+      "hullPoints": 181,
+      "maxHullPoints": 61,
+      "surfaceSamples": 2259,
+      "coveredSamples": 2259,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "d898c1ca0caa6c2afe3e4901a3acce3783db19978189193d54cc2c37d90d8dda"
+    },
+    {
+      "name": "SREPService00C7BDFull",
+      "hulls": 4,
+      "hullPoints": 181,
+      "maxHullPoints": 61,
+      "surfaceSamples": 2259,
+      "coveredSamples": 2259,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "d898c1ca0caa6c2afe3e4901a3acce3783db19978189193d54cc2c37d90d8dda"
+    },
+    {
+      "name": "SREPService00C7BDEmpty",
+      "hulls": 4,
+      "hullPoints": 181,
+      "maxHullPoints": 61,
+      "surfaceSamples": 2259,
+      "coveredSamples": 2259,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "d898c1ca0caa6c2afe3e4901a3acce3783db19978189193d54cc2c37d90d8dda"
+    },
+    {
+      "name": "SREPHoneyBadger00C7AAFull",
+      "hulls": 24,
+      "hullPoints": 968,
+      "maxHullPoints": 90,
+      "surfaceSamples": 7351,
+      "coveredSamples": 7351,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "c7acb8e097f0c707b493c4cad6eebcea104923857be6f7a3fe84a79f603be152"
+    },
+    {
+      "name": "SREPHoneyBadger00C7AAEmpty",
+      "hulls": 8,
+      "hullPoints": 294,
+      "maxHullPoints": 90,
+      "surfaceSamples": 4267,
+      "coveredSamples": 4267,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "d217df250adb11c44db9fdd04ffe7a9bacc32298aa3356cc5772d68ac68a0b5a"
+    },
+    {
+      "name": "SREPHoneyBadger00C7A6Full",
+      "hulls": 24,
+      "hullPoints": 958,
+      "maxHullPoints": 80,
+      "surfaceSamples": 7173,
+      "coveredSamples": 7173,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "3be84a8a58a9a8027e1482509145095c0edbed947b3af868a8e72370c5e2103a"
+    },
+    {
+      "name": "SREPHoneyBadger00C7A6Empty",
+      "hulls": 8,
+      "hullPoints": 284,
+      "maxHullPoints": 80,
+      "surfaceSamples": 4089,
+      "coveredSamples": 4089,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "4e01eb0bad606684c492d1c7784a7ab8749d4501e11a8985bb36992a14902157"
+    },
+    {
+      "name": "SREPHoneyBadger00C7A7Full",
+      "hulls": 12,
+      "hullPoints": 662,
+      "maxHullPoints": 88,
+      "surfaceSamples": 15506,
+      "coveredSamples": 15506,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "e9a363b099c4a5af10bf4fb2894acb7504acfa781aae4153e1880429f02bb546"
+    },
+    {
+      "name": "SREPHoneyBadger00C7A7Empty",
+      "hulls": 8,
+      "hullPoints": 371,
+      "maxHullPoints": 85,
+      "surfaceSamples": 9538,
+      "coveredSamples": 9538,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "f6094695d9c506a602eedc8340e845891ad4af57d432162ddec56d3efe7c6528"
+    },
+    {
+      "name": "SREPHoneyBadger00C7A8Full",
+      "hulls": 28,
+      "hullPoints": 1038,
+      "maxHullPoints": 80,
+      "surfaceSamples": 7692,
+      "coveredSamples": 7692,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "d613fce6e0e9ee11ca9e0524931d092311eff2c9b8fa863486a5bae3e9948a21"
+    },
+    {
+      "name": "SREPHoneyBadger00C7A8Empty",
+      "hulls": 12,
+      "hullPoints": 364,
+      "maxHullPoints": 80,
+      "surfaceSamples": 4608,
+      "coveredSamples": 4608,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "1efebc071a8260c5b912debae48a566fa8d78dd4cd494079dcc33932415c596c"
+    },
+    {
+      "name": "SREPHoneyBadger00C7A9Full",
+      "hulls": 16,
+      "hullPoints": 663,
+      "maxHullPoints": 89,
+      "surfaceSamples": 20027,
+      "coveredSamples": 20027,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "a962a5c5eb029cfc5cbd636e2a993996ab12dc73109b94b6631c9f9795e943eb"
+    },
+    {
+      "name": "SREPHoneyBadger00C7A9Empty",
+      "hulls": 8,
+      "hullPoints": 278,
+      "maxHullPoints": 89,
+      "surfaceSamples": 4161,
+      "coveredSamples": 4161,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "e46edef8eec34041a25e7d1b31e89ec667af46b44bd2643ab6ace077efc36f60"
+    },
+    {
+      "name": "SREPHoneyBadger00C7D5Full",
+      "hulls": 24,
+      "hullPoints": 952,
+      "maxHullPoints": 80,
+      "surfaceSamples": 7173,
+      "coveredSamples": 7173,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "47f3ae5bd5d64950f6ef0a07da5983df6fe39dce9c448383845901375d599e27"
+    },
+    {
+      "name": "SREPHoneyBadger00C7D5Empty",
+      "hulls": 8,
+      "hullPoints": 278,
+      "maxHullPoints": 80,
+      "surfaceSamples": 4089,
+      "coveredSamples": 4089,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "8cd12a8b1d61fceb92906e1f931eda4f8c4f8476570d5bdef06a44289a119630"
+    },
+    {
+      "name": "SREPHoneyBadger00C7D6Full",
+      "hulls": 20,
+      "hullPoints": 898,
+      "maxHullPoints": 64,
+      "surfaceSamples": 10446,
+      "coveredSamples": 10446,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "7d4721249f4b4aab3b478ef7481911002c887a7ef0ad1b9827207529e1654b6f"
+    },
+    {
+      "name": "SREPHoneyBadger00C7D6Empty",
+      "hulls": 4,
+      "hullPoints": 224,
+      "maxHullPoints": 64,
+      "surfaceSamples": 7362,
+      "coveredSamples": 7362,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "27d65d2328c43ae528a057848fda10dac672cdf24821eb2fb310cde31d686e81"
+    },
+    {
+      "name": "SREPHoneyBadger00C7D7Full",
+      "hulls": 28,
+      "hullPoints": 1133,
+      "maxHullPoints": 80,
+      "surfaceSamples": 8779,
+      "coveredSamples": 8779,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "e5b6a631b51f205a1e16279bd5d1ffbc77c179e645979315060f43bbf0b87098"
+    },
+    {
+      "name": "SREPHoneyBadger00C7D7Empty",
+      "hulls": 12,
+      "hullPoints": 459,
+      "maxHullPoints": 80,
+      "surfaceSamples": 5695,
+      "coveredSamples": 5695,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "28ea3a2b05c9df1b49d0e2d06cd08bad528ceb08a2ad9e243a4242b107c1339e"
+    },
+    {
+      "name": "SREPHoneyBadger00C7D8Full",
+      "hulls": 24,
+      "hullPoints": 1004,
+      "maxHullPoints": 83,
+      "surfaceSamples": 10153,
+      "coveredSamples": 10153,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "82937f7c0b75afe1e67338354cd4f5f515da2fc786b84397c83742e1174c38f9"
+    },
+    {
+      "name": "SREPHoneyBadger00C7D8Empty",
+      "hulls": 8,
+      "hullPoints": 377,
+      "maxHullPoints": 83,
+      "surfaceSamples": 8611,
+      "coveredSamples": 8611,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "d3deb9ee173bee38ffbeec1559d219300c8caa504a9c004897a6d20ed6721157"
+    },
+    {
+      "name": "SREPHoneyBadger00C832Full",
+      "hulls": 28,
+      "hullPoints": 974,
+      "maxHullPoints": 76,
+      "surfaceSamples": 7020,
+      "coveredSamples": 7020,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "1a6b34f3a346855ec32be86b56b370da5bdd5b31a7ae72181928a3610db8254f"
+    },
+    {
+      "name": "SREPHoneyBadger00C832Empty",
+      "hulls": 12,
+      "hullPoints": 300,
+      "maxHullPoints": 76,
+      "surfaceSamples": 3936,
+      "coveredSamples": 3936,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "c7db0e63324a694bb8cb1f06b849e2bacf6de4f090e49a54e7e0fc5c380e63bc"
+    },
+    {
+      "name": "SREPHoneyBadger00D82EFull",
+      "hulls": 20,
+      "hullPoints": 917,
+      "maxHullPoints": 69,
+      "surfaceSamples": 8480,
+      "coveredSamples": 8480,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "d9c1d792adad73ac6bb3288c2fb07e8de438548fb88a46c4cee986b520e38957"
+    },
+    {
+      "name": "SREPHoneyBadger00D82EEmpty",
+      "hulls": 4,
+      "hullPoints": 243,
+      "maxHullPoints": 69,
+      "surfaceSamples": 5396,
+      "coveredSamples": 5396,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "ecb1302cf306cdb3887e52aaa8a4330bf5151cf8b61528094e8d56bd0c7ca36e"
+    },
+    {
+      "name": "SREPHoneyBadger00D82FFull",
+      "hulls": 20,
+      "hullPoints": 872,
+      "maxHullPoints": 64,
+      "surfaceSamples": 5872,
+      "coveredSamples": 5872,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "65a178e723f3f8324d659023f90f0224f509936037ed1724b21ae4d13f0f5835"
+    },
+    {
+      "name": "SREPHoneyBadger00D82FEmpty",
+      "hulls": 4,
+      "hullPoints": 198,
+      "maxHullPoints": 64,
+      "surfaceSamples": 2788,
+      "coveredSamples": 2788,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "9656a42993afaeaee6b6e93bd7dd28eeb1ac64f9f2dcfa4a3faccb9c94d895e5"
+    },
+    {
+      "name": "SREPHoneyBadger00D835Full",
+      "hulls": 20,
+      "hullPoints": 924,
+      "maxHullPoints": 73,
+      "surfaceSamples": 15690,
+      "coveredSamples": 15690,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "d84820ccb48151ba20c510c1043c0a970d24a541d9cae666f997c7a19d3cca82"
+    },
+    {
+      "name": "SREPHoneyBadger00D835Empty",
+      "hulls": 4,
+      "hullPoints": 250,
+      "maxHullPoints": 73,
+      "surfaceSamples": 12606,
+      "coveredSamples": 12606,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "fcf3c585b85c32604aebfc25d6e06584b298f1347b9791bdea0f41ab6a23ffa6"
+    },
+    {
+      "name": "SREPAR1000D87FFull",
+      "hulls": 4,
+      "hullPoints": 127,
+      "maxHullPoints": 52,
+      "surfaceSamples": 3662,
+      "coveredSamples": 3662,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "c7153d283a1a0688eac713dec19c582ce4c08e9edf82e5d7854220bc6ca5f446"
+    },
+    {
+      "name": "SREPAR1000D87FEmpty",
+      "hulls": 4,
+      "hullPoints": 127,
+      "maxHullPoints": 52,
+      "surfaceSamples": 3662,
+      "coveredSamples": 3662,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "c7153d283a1a0688eac713dec19c582ce4c08e9edf82e5d7854220bc6ca5f446"
+    },
+    {
+      "name": "SREPAR1000D880Full",
+      "hulls": 4,
+      "hullPoints": 152,
+      "maxHullPoints": 62,
+      "surfaceSamples": 4940,
+      "coveredSamples": 4940,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "c733eb3e3f5c6012b71400cead76d2019c216fbb96f443087d5143c1665e6cd0"
+    },
+    {
+      "name": "SREPAR1000D880Empty",
+      "hulls": 4,
+      "hullPoints": 152,
+      "maxHullPoints": 62,
+      "surfaceSamples": 4940,
+      "coveredSamples": 4940,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "c733eb3e3f5c6012b71400cead76d2019c216fbb96f443087d5143c1665e6cd0"
+    },
+    {
+      "name": "SREPAR1000D881Full",
+      "hulls": 4,
+      "hullPoints": 140,
+      "maxHullPoints": 50,
+      "surfaceSamples": 6807,
+      "coveredSamples": 6807,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "81773f2072cd522ac31891e32252b34091a9fa06dcc97462140870682c6ab4a6"
+    },
+    {
+      "name": "SREPAR1000D881Empty",
+      "hulls": 4,
+      "hullPoints": 140,
+      "maxHullPoints": 50,
+      "surfaceSamples": 6807,
+      "coveredSamples": 6807,
+      "samplePolicy": "all vertices, triangle centroids and all edge midpoints",
+      "boundsToleranceGame": 0.002,
+      "preparedSha256": "81773f2072cd522ac31891e32252b34091a9fa06dcc97462140870682c6ab4a6"
+    }
+  ],
+  "nativeMotion": "Manual/locked bolt uses source reload curve, independent of peak firing recoil. SMG manual stroke 3.65477; other source reloads 5.92379 game units.",
+  "runtimeDriverTests": "167 CTests passed before commit, including 36 SREP magazine lifecycle tests and all existing weapons.",
+  "generatorSha256": {
+    "tools\\ImportSREP.py": "7c4c88fe83c79d404ea89c9e007e73b33c5377c638c9733254418a6fde26891b",
+    "tools\\ImportWeapons.py": "519478be86f889fddd368ad1fc2938ad14f5bda3e93b241be400fd5464b0eca3"
+  },
+  "deployedDllSha256": "ee4b7560bba4b6dff5a14b3aea248d68968e3f0a2e162a30a94e64ec5dee1b23"
+}

@@ -26,7 +26,7 @@ void Runtime::load(const std::filesystem::path& path) {
         locations=loadGrabLocations(file);
         spdlog::info("Imported authored operating grab policies={}",locations.size());
     }catch(const std::exception& error){spdlog::error("Physical reload disabled: invalid grab locations: {}",error.what());return;}
-    for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos","MK18","MK18Empire"}) {
+    for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos","MK18","MK18Empire","SREPService","SREPHoneyBadger","SREPAR10","SREPXM16E1"}) {
         const auto profilePath=path.parent_path()/(std::string(name)+".json");
         try {
             auto pack=loadSlidePack(profilePath);
@@ -112,6 +112,9 @@ void Runtime::resolveForms() {
         if(entry.pack.operatingAttachPoint.localId)forms.operatingAttachPoint=resolve(entry.pack.operatingAttachPoint);
         if(!forms.magazineAttachPoint||(entry.pack.operatingAttachPoint.localId&&!forms.operatingAttachPoint))forms.weapon=0;
         forms.standardReceiver=resolve(entry.pack.standardReceiver);
+        forms.strictReceiver=entry.pack.strictReceiver;
+        for(const auto& key:entry.pack.embeddedMagazineReceivers){const auto id=resolve(key);if(!id)forms.weapon=0;forms.embeddedMagazineReceivers.push_back(id);}
+        for(const auto& key:entry.pack.blockedMods){const auto id=resolve(key);if(!id)forms.weapon=0;forms.blockedMods.push_back(id);}
         for(const auto& v:entry.pack.variants)forms.variants.push_back({resolve(v.receiver),resolve(v.magazine),v.operatingPart.localId?resolve(v.operatingPart):0});
         spdlog::info("Resolved {} {:06X}: liveWeapon={:08X} variants={}",entry.pack.weapon.plugin,entry.pack.weapon.localId,forms.weapon,forms.variants.size());
     }

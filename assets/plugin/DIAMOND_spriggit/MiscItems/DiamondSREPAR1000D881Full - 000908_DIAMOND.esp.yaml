@@ -1,0 +1,13 @@
+FormKey: 000908:DIAMOND.esp
+EditorID: DiamondSREPAR1000D881Full
+ObjectBounds:
+  First: -2, -5, -14
+  Second: 1, 2, 5
+Name:
+  TargetLanguage: English
+  Value: SREPAR10 30-round magazine (full)
+Model:
+  File: DIAMOND\SREPAR1000D881Full.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.9

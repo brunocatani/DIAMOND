@@ -11,6 +11,8 @@ namespace diamond {
         struct Variant {std::uint32_t receiver{},magazine{},operatingPart{};};
         std::vector<Variant> variants;
         std::uint32_t operatingAttachPoint{};
+        bool strictReceiver{};
+        std::vector<std::uint32_t> embeddedMagazineReceivers,blockedMods;
     };
     // Only magazine compatibility gates admission. Prefer a known receiver's
     // complete curve; otherwise use the tested standard curve for that magazine.

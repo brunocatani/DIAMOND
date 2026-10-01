@@ -237,7 +237,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     for(auto track:profile_->slideTracks) {
         auto& drive=drives[count++];drive.flags=targetMatch;drive.driveSpace=parts::WeaponPartDriveSpaceV1::WeaponRootLocal;
         drive.weaponGenerationKey=binding_.generation;drive.sourceKey=binding_.trackKeys[track];drive.groupId=group;drive.priority=priority;drive.leaseFrames=2;
-        const float pull=mechanism()==Mechanism::ChargingHandle&&track==profile_->boltTrack?boltPull_:motion_.progress();
+        const float pull=mechanism()==Mechanism::ChargingHandle&&(track==profile_->boltTrack||profile_->tracks[track].boltFollower)?boltPull_:motion_.progress();
         const auto& source=profile_->tracks[track];
         const auto pose=source.payload&&!payloadFeeding_?(payloadLoaded_?source.loadedRest:source.emptyRest):
             sampleMechanism(*profile_,track,pull,motion_.closingPath(),fired_,source.payload?-1.f:fireSeconds_);

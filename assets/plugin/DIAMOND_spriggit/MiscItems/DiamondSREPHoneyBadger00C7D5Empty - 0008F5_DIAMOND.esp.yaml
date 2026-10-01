@@ -1,0 +1,13 @@
+FormKey: 0008F5:DIAMOND.esp
+EditorID: DiamondSREPHoneyBadger00C7D5Empty
+ObjectBounds:
+  First: -2, -4, -10
+  Second: 1, 3, 4
+Name:
+  TargetLanguage: English
+  Value: SREPHoneyBadger 30-round magazine (empty)
+Model:
+  File: DIAMOND\SREPHoneyBadger00C7D5Empty.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.18

@@ -12,7 +12,7 @@ namespace diamond {
     // onto an unauthored skeleton (the existing Glock library is left-only).
     class MagazineHands {
     public:
-        static constexpr std::size_t kMaxProfiles=256;
+        static constexpr std::size_t kMaxProfiles=512;
         void connect(rock::api::OwnerToken owner,const rock::api::grab::v1_3::Api* grab,
             const rock::api::hands::ApiV1* hands,const rock::api::references::ApiV1* refs,const rock::api::animation::ApiV1* animation) noexcept {
             owner_=owner;grab_=grab;hands_=hands;refs_=refs;animation_=animation;

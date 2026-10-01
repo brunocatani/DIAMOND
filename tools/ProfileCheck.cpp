@@ -9,7 +9,7 @@ int main(int argc,char** argv) {
     try {
         if(argc==4){
             const auto records=diamond::loadGrabLocations(argv[2]);std::vector<bool> accepted(records.size());std::size_t variants=0;
-            for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos","MK18","MK18Empire"}){
+            for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos","MK18","MK18Empire","SREPService","SREPHoneyBadger","SREPAR10","SREPXM16E1"}){
                 auto pack=diamond::loadSlidePack(std::filesystem::path(argv[3])/(std::string(name)+".json"));
                 std::vector<diamond::GrabLocations> applicable;
                 for(std::size_t i=0;i<records.size();++i)if(diamond::matchesGrabSource(pack,records[i])){accepted[i]=true;applicable.push_back(records[i]);}

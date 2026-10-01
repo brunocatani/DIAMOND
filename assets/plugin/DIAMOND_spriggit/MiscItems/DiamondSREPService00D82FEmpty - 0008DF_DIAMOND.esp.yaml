@@ -1,0 +1,13 @@
+FormKey: 0008DF:DIAMOND.esp
+EditorID: DiamondSREPService00D82FEmpty
+ObjectBounds:
+  First: -2, -4, -6
+  Second: 1, 1, 4
+Name:
+  TargetLanguage: English
+  Value: SREPService 20-round magazine (empty)
+Model:
+  File: DIAMOND\SREPService00D82FEmpty.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.16

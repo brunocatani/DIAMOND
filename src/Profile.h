@@ -33,6 +33,7 @@ namespace diamond {
         std::vector<Pose> opening,closing;
         Pose firedRest;
         bool payload{};
+        bool boltFollower{};
         Pose loadedRest,emptyRest;
     };
     struct Profile {
@@ -53,6 +54,7 @@ namespace diamond {
         std::string framePath;
         Mechanism mechanism{Mechanism::Pistol};
         std::uint32_t boltTrack{};
+        bool manualBoltFromReload{};
         std::vector<Pose> fireCycle;
         float fireDuration{},ejectProgress{.98f},inputTravel{};
         std::uint32_t fireOpen{};
@@ -73,6 +75,10 @@ namespace diamond {
         // Mutually exclusive source overrides for the same weapon record.
         FormKey overrideMarker;
         bool requiresOverride{};
+        // Explicit private-pack admission for conversions with receiver-owned
+        // magazines and underbarrel modes that must retain their native reload.
+        bool strictReceiver{};
+        std::vector<FormKey> embeddedMagazineReceivers,blockedMods;
     };
     SlidePack parseSlidePack(std::string_view json);
     // One bounded startup read. Never call from a provider/frame callback.

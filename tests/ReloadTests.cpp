@@ -173,7 +173,9 @@ int main(int argc,char** argv) {
     for(const auto& g:loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE))if(matchesGrabSource(pack,g))applicable.push_back(g);
     applyGrabLocations(pack,applicable);const auto magazines=loadMagazines(argv[2]);
     const auto magazineId=argc>=4?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
-    const auto& profile=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==pack.standardReceiver&&v.magazine.localId==magazineId;})->profile;
+    const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine.localId==magazineId&&
+        (v.receiver==pack.standardReceiver||std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.receiver)!=pack.embeddedMagazineReceivers.end());});
+    assert(variant!=pack.variants.end());const auto& profile=variant->profile;
     const auto& mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
     parkedMagazineExpected=!mag.parkedMagazinePath.empty();
     const auto soundPack=argc==5?loadSounds(argv[4]):std::vector<SoundProfile>{};
@@ -212,11 +214,15 @@ int main(int argc,char** argv) {
     services.grabLocations=&pointApi;
     SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision}));
     weaponparts::WeaponPartTargetV1 target;
-    std::array<weaponparts::SourceV1,3> sources{};
+    std::array<weaponparts::SourceV1,4> sources{};
     sources[0].sourceKey=9;sources[1].sourceKey=800;sources[2].sourceKey=801;
     std::strcpy(sources[0].name,"Weapon");std::strcpy(sources[1].name,"WeaponMagazine");std::strcpy(sources[2].name,"WeaponExtra3");
     for(auto& source:sources)source.weaponGenerationKey=binding.generation;
     sources[1].parentKey=sources[2].parentKey=9;
+    sources[3].sourceKey=802;sources[3].parentKey=9;std::strcpy(sources[3].name,"MagHelperRotate");
+    if(mag.parkedMagazinePath=="Weapon/MagHelperRotate/MagHelper") {
+        std::strcpy(sources[2].name,"MagHelper");sources[2].parentKey=802;
+    }
     const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources,soundProfile));slide.externalControl(true);};
     const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto event=reload.update(frame,test::paper,slide,pouchGrab);
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;

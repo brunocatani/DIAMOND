@@ -150,7 +150,7 @@ if(POST_BUILD_COPY_PLUGIN)
     COMMAND ${CMAKE_COMMAND} -E rm -f "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/AmmoPouch.json"
     DEPENDS DIAMOND DiamondProfileCheck
     COMMENT "Validating and deploying authored reload profiles")
-  foreach(weapon IN ITEMS RU556 M1A Timberwolf L118A2 Thanatos MK18 MK18Empire)
+  foreach(weapon IN ITEMS RU556 M1A Timberwolf L118A2 Thanatos MK18 MK18Empire SREPService SREPHoneyBadger SREPAR10 SREPXM16E1)
     add_custom_command(TARGET DiamondTestProfile POST_BUILD
       COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json"
       COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}.json"
@@ -159,7 +159,7 @@ if(POST_BUILD_COPY_PLUGIN)
   endforeach()
 endif()
 
-foreach(weapon IN ITEMS RU556 M1A Timberwolf L118A2 Thanatos MK18 MK18Empire)
+foreach(weapon IN ITEMS RU556 M1A Timberwolf L118A2 Thanatos MK18 MK18Empire SREPService SREPHoneyBadger SREPAR10 SREPXM16E1)
   add_test(NAME Diamond${weapon}Profiles COMMAND DiamondProfileCheck "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json")
   add_test(NAME Diamond${weapon}Hands COMMAND DiamondMagazineHandsTests "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Magazines.json")
 endforeach()
@@ -168,7 +168,12 @@ target_link_libraries(DiamondMK18Tests PRIVATE DiamondProfile nlohmann_json::nlo
 target_compile_options(DiamondMK18Tests PRIVATE /UNDEBUG)
 add_test(NAME DiamondMK18Tests COMMAND DiamondMK18Tests "${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_dependencies(DiamondReloadTests DiamondMK18Tests)
-foreach(weapon IN ITEMS MK18 MK18Empire)
+add_executable(DiamondSREPTests tests/SREPTests.cpp)
+target_link_libraries(DiamondSREPTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
+target_compile_options(DiamondSREPTests PRIVATE /UNDEBUG)
+add_test(NAME DiamondSREPTests COMMAND DiamondSREPTests "${CMAKE_CURRENT_SOURCE_DIR}/data")
+add_dependencies(DiamondReloadTests DiamondSREPTests)
+foreach(weapon IN ITEMS MK18 MK18Empire SREPService SREPHoneyBadger SREPAR10 SREPXM16E1)
   file(READ "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Magazines.json" magazineJson)
   string(JSON magazineCount LENGTH "${magazineJson}" magazines)
   math(EXPR magazineLast "${magazineCount}-1")

@@ -1,0 +1,13 @@
+FormKey: 0008E6:DIAMOND.esp
+EditorID: DiamondSREPService00C80CFull
+ObjectBounds:
+  First: -2, -3, -12
+  Second: 1, 0, 4
+Name:
+  TargetLanguage: English
+  Value: SREPService 32-round magazine (full)
+Model:
+  File: DIAMOND\SREPService00C7BAFull.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.568
