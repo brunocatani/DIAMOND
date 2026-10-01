@@ -8,7 +8,7 @@ import argparse
 import hashlib
 from pathlib import Path
 import numpy as np
-from ImportWeapons import ROOT, METRES, read, write, matrix, pose, geometry, save_glb, hulls
+from ImportWeapons import ROOT, METRES, read, write, matrix, pose, geometry, save_glb, hulls, operating_fingers
 
 
 def live_matrix(value):
@@ -110,6 +110,7 @@ def main():
                 variant['closingProgress'] = [1-p for p in reversed(bolt['closingProgress'])]
             else:
                 variant.update(fireCycle=[pose(matrix(p)) for p in bolt['poses']], fireOpen=bolt['openSample'], fireDuration=bolt['duration'])
+            variant['operatingFingers']=operating_fingers(sim)
             pack['profiles'].append(variant)
             sounds.append(sim['sounds'])
         write(ROOT / 'data' / f'{family}.json', pack)

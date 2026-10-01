@@ -1,4 +1,5 @@
 #include "Profile.h"
+#include "SlideMotion.h"
 #include <nlohmann/json.hpp>
 #include <cassert>
 #include <cmath>
@@ -42,5 +43,23 @@ int main(int argc,char** argv) {
     rejects([](auto& d){d["profiles"][0]["tracks"][1]=d["profiles"][0]["tracks"][0];});
     rejects([](auto& d){d["profiles"][0]["slideTrack"]=63;});
     rejects([](auto& d){d["profiles"][0]["source"]["mods"].push_back(d["profiles"][0]["source"]["mods"][0]);});
-    std::cout<<"PASS: native slide pack validation, retained sample endpoints and quaternion interpolation\n";
+    nlohmann::json rifle;std::ifstream(std::filesystem::path(argv[1]).parent_path()/"RU556.json")>>rifle;
+    data["profiles"][0]["operatingFingers"]=rifle["profiles"][0]["operatingFingers"];
+    const auto authored=diamond::parseSlidePack(data.dump()).variants[0].profile;
+    for(int h=0;h<2;++h)for(int i=0;i<15;++i) {
+        const auto& raw=data["profiles"][0]["operatingFingers"][h]["fingerLocalTransforms"][i];
+        const diamond::Point point{2,-3,5};const auto transformed=diamond::transformPoint(authored.operatingFingers[h].joints[i],point);
+        for(int row=0;row<3;++row) {
+            float expected=raw["translate"][row];
+            for(int col=0;col<3;++col)expected+=raw["rotate"][row*3+col].get<float>()*raw["scale"].get<float>()*point[col];
+            assert(std::abs(expected-transformed[row])<.0001f);
+        }
+    }
+    rejects([](auto& d){d["profiles"][0]["operatingFingers"].erase(1);});
+    rejects([](auto& d){d["profiles"][0]["operatingFingers"][1]["hand"]="left";});
+    rejects([](auto& d){d["profiles"][0]["operatingFingers"][0]["placement"]={};});
+    rejects([](auto& d){d["profiles"][0]["operatingFingers"][0]["fingerLocalTransformMask"]=1;});
+    rejects([](auto& d){d["profiles"][0]["operatingFingers"][0]["fingerLocalTransforms"].erase(0);});
+    rejects([](auto& d){d["profiles"][0]["operatingFingers"][0]["fingerLocalTransforms"][0]["rotate"][0]=10;});
+    std::cout<<"PASS: native slide pack validation, retained sample endpoints, finger-only matrices and quaternion interpolation\n";
 }

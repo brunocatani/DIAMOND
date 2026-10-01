@@ -1,4 +1,5 @@
 #include "Profile.h"
+#include "OperatingFingers.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <charconv>
@@ -130,7 +131,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
         require(std::any_of(p.tracks.begin(),p.tracks.end(),[](const auto& t){return t.name=="WeaponExtra1";}),"Missing barrel follower");
         const auto& slide=p.tracks[p.slideTrack];float travel=0;
         for(int i=0;i<3;++i){const auto d=slide.poses.front().position[i]-slide.poses.back().position[i];travel+=d*d;}
-        require(travel>.0001f,"No authored slide travel");pack.variants.push_back(std::move(variant));
+        require(travel>.0001f,"No authored slide travel");readOperatingFingers(data,p);pack.variants.push_back(std::move(variant));
     }
     return pack;
 }

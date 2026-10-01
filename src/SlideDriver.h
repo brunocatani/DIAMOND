@@ -2,6 +2,7 @@
 #include "SlideMotion.h"
 #include <ROCK/Core.h>
 #include <ROCK/Hands.h>
+#include <ROCK/Animation.h>
 #include <ROCK/InputV1_4.h>
 #include <ROCK/Weapon.h>
 #include <ROCK/WeaponPartsV1_5.h>
@@ -19,6 +20,7 @@ namespace diamond {
         const paper::physical_reload::v2::Api* paper{};
         bool externalControl{};
         const rock::api::weaponparts::v1_5::Api* grabLocations{};
+        const rock::api::animation::ApiV1* animation{};
     };
     struct SlideBinding {
         std::uint64_t generation{},anchorKey{};
@@ -57,10 +59,14 @@ namespace diamond {
         void payload(bool loaded,bool feeding) noexcept {payloadLoaded_=loaded;payloadFeeding_=feeding;}
         bool takeEject() noexcept {return std::exchange(ejectPending_,false);}
         rock::api::Hand operatingHand() const noexcept {return motion_.held()?hand_:rock::api::Hand::None;}
+        // A magazine has renewed this owner's pose slot. Transfer bookkeeping
+        // without clearing the replacement lease during operating release.
+        void yieldFingerPose(rock::api::Hand hand) noexcept {if(fingerHand_==hand)fingerHand_=rock::api::Hand::None;}
         bool takeRack() noexcept {return std::exchange(rackPending_,false);}
     private:
         SlideUpdate fail(const char* reason,std::uint32_t status=0) noexcept;
         std::uint32_t releaseControl() noexcept;
+        std::uint32_t clearFingers() noexcept;
         bool readHand(const rock::api::core::SnapshotV1&,rock::api::Hand,rock::api::hands::HandFrameV1&) const noexcept;
         SlideServices api_;
         const Profile* profile_{};
@@ -69,6 +75,7 @@ namespace diamond {
         rock::api::Hand hand_{rock::api::Hand::None},firing_{rock::api::Hand::None};
         std::uint64_t gripSequence_{},blockedSequence_{},firstDriveFrame_{},lastDriveFrame_{};
         rock::api::Hand blockedHand_{rock::api::Hand::None};
+        rock::api::Hand fingerHand_{rock::api::Hand::None};
         bool targets_{},control_{},inputGate_{},drive_{},applied_{},closing_{},cleanupPending_{},clearTargetsPending_{};
         bool locked_{},rackLatched_{},rackPending_{},manualUnlock_{true};
         bool fired_{},ejectLatched_{},ejectPending_{},closedReported_{};

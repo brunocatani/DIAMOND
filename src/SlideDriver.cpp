@@ -22,6 +22,7 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
     for(const auto index:profile.slideTracks)if(index>=binding.trackKeys.size()||!binding.trackKeys[index])return Status::TargetUnavailable;
     if(profile.grabPoints&&!disabled&&(!api_.grabLocations||!api_.grabLocations->setPinkyOperatingGrabPoints))return Status::UnsupportedMinor;
     if(profile.grabPoints&&profile.grabPoints->size()>parts::v1_3::kMaxGrabPoints)return Status::InvalidArgument;
+    if(profile.operatingFingers[0].hand!=Hand::None&&(!api_.animation||!api_.animation->setHandVisualAuthorityV1||!api_.animation->clearHandVisualAuthorityV1))return Status::UnsupportedMinor;
     if(!disabled){
         const auto result=api_.parts->setWeaponPartTargetsV1(api_.owner,targets.data(),static_cast<std::uint32_t>(targets.size()));
         if(result!=Status::Ok)return result;
@@ -40,7 +41,14 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
     }
     profile_=&profile;binding_=binding;return Status::Ok;
 }
+std::uint32_t SlideDriver::clearFingers() noexcept {
+    if(fingerHand_==Hand::None)return 0;
+    const auto result=api_.animation->clearHandVisualAuthorityV1(api_.owner,fingerHand_);
+    if(result!=Status::Ok&&result!=Status::OwnerNotRegistered&&result!=Status::OwnerRevoked)return 0x50000u|static_cast<std::uint32_t>(result);
+    fingerHand_=Hand::None;return 0;
+}
 std::uint32_t SlideDriver::releaseControl() noexcept {
+    if(const auto status=clearFingers())return status;
     const auto released=[](Status s){return s==Status::Ok||s==Status::OwnerNotRegistered||s==Status::OwnerRevoked;};
     if(drive_){
         const auto status=api_.parts->clearWeaponPartDriveTargetsV1(api_.owner);
@@ -129,6 +137,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     if(holding==blockedHand_&&grip.gripSequence==blockedSequence_)holding=Hand::None;
     SlideUpdate event;
     if(motion_.held()&&(holding!=hand_||grip.gripSequence!=gripSequence_)) {
+        if(const auto status=clearFingers())return fail("operating finger release failed",status);
         motion_.release();event={SlideEvent::Released,profile_->springReturn?"spring return":"manual bolt holds position",0,motion_.progress(),motion_.peak()};
     }
     const bool persistent=profile_->mechanism!=Mechanism::Pistol;
@@ -239,8 +248,16 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     if(!drive_)firstDriveFrame_=frame.frameIndex;
     drive_=true;lastDriveFrame_=frame.frameIndex;
     closing_=motion_.progress()==0&&boltPull_==0&&!locked_&&fireSeconds_<0&&(!motion_.held()||mechanism()==Mechanism::ManualBolt);
-    // ROCK retains dynamic contact and finger authority at the acquired
-    // surface. Driving the mechanism must not replace the user's hand angle.
+    if(motion_.held())for(const auto& saved:profile_->operatingFingers)if(saved.hand==hand_) {
+        animation::HandVisualAuthorityRequestV1 pose;
+        pose.hand=hand_;pose.flags=static_cast<std::uint32_t>(animation::HandVisualAuthorityFlagV1::FingerLocalTransforms);
+        pose.priority=100;pose.fingerLocalTransformMask=0x7fff;pose.leaseFrames=2;
+        pose.worldGeneration=frame.worldGeneration;pose.skeletonGeneration=frame.skeletonGeneration;pose.providerGeneration=frame.providerGeneration;
+        std::copy(saved.joints.begin(),saved.joints.end(),pose.fingerLocalTransforms);
+        const auto status=api_.animation->setHandVisualAuthorityV1(api_.owner,&pose);
+        if(status!=Status::Ok)return fail("operating finger pose declined",static_cast<unsigned>(status));
+        fingerHand_=hand_;break;
+    }
     return event;
 }
 }

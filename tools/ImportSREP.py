@@ -8,7 +8,7 @@ import hashlib
 import json
 from pathlib import Path
 import numpy as np
-from ImportWeapons import ROOT, METRES, read, write, matrix, pose, geometry, save_glb, hulls
+from ImportWeapons import ROOT, METRES, read, write, matrix, pose, geometry, save_glb, hulls, operating_fingers
 from ImportNewRifles import live_matrix
 
 
@@ -106,6 +106,7 @@ def main():
                 if index==sim['slideTrack'] and 'derivedHandleMotion' in sim:poses=[pose(matrix(p)) for p in sim['derivedHandleMotion']['poses']]
                 profile['tracks'].append({'name':a['name'],'model':a['model'],'record':a['record'],'sourcePath':a['path'],'poses':poses[first:last+1],
                                           'boltFollower':pack['mechanism']=='ar15' and a['name']=='WeaponExtra2'})
+            profile['operatingFingers']=operating_fingers(sim)
             pack['profiles'].append(profile)
             g=sim['authoredInteractions']['grabLocations']
             if not any(all(old[k].lower().replace('\\','/')==g[k].lower().replace('\\','/') for k in ('weapon','group','sourceModel','sourcePath')) for old in locations):locations.append(g)

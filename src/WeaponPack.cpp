@@ -1,5 +1,6 @@
 #include "Profile.h"
 #include "SlideMotion.h"
+#include "OperatingFingers.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <charconv>
@@ -113,8 +114,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             p.openingProgress=progress(v.at("openingProgress"));p.closingProgress=progress(v.at("closingProgress"));
             for(const auto& t:p.tracks)require(t.opening.size()==p.openingProgress.size()&&t.closing.size()==p.closingProgress.size(),"Incomplete manual bolt curve");
         }
-        // Legacy packs may contain "hands" snapshots. Operating poses are
-        // always dynamic; they are neither required nor installed as leases.
+        readOperatingFingers(v,p);
         pack.variants.push_back(std::move(variant));
     }
     for(const auto& record:pack.embeddedMagazineReceivers)require(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==record&&v.magazine==record;}),"Embedded magazine has no receiver profile");

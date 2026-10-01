@@ -135,8 +135,9 @@ void physicsStep() {
         heldReference=command.kind==grab::InteractionCommandKindV1::ForceGrab?command.targetFormId:0;
     }
 }
+unsigned refuseFingerClear{};
 Status ROCK_CALL setPose(OwnerToken,const animation::HandVisualAuthorityRequestV1* p) noexcept{pose=*p;poseLease=true;return Status::Ok;}
-Status ROCK_CALL clearPose(OwnerToken,Hand) noexcept{poseLease=false;return Status::Ok;}
+Status ROCK_CALL clearPose(OwnerToken,Hand) noexcept{if(refuseFingerClear){--refuseFingerClear;return Status::Busy;}poseLease=false;return Status::Ok;}
 paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v2::Request* request) noexcept{
     assert(request->version==2&&request->flags==expectedPhysicalFlags);
     if(paperResult==paper::api::PaperResultV1::Ok)paperLease=true;return paperResult;
@@ -212,6 +213,7 @@ int main(int argc,char** argv) {
     expectedPhysicalFlags=profile.mechanism==Mechanism::ManualBolt?1u:0u;
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
     SlideServices services{1,2,&parts,&hands,&weapons,&input,&paperApi,true};
+    services.animation=&animation;
     services.grabLocations=&pointApi;
     SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision}));
     weaponparts::WeaponPartTargetV1 target;
@@ -236,7 +238,7 @@ int main(int argc,char** argv) {
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
     if(profile.mechanism!=Mechanism::Pistol) {
         // ROCK has already accepted the contacted surface. Either allowed
-        // hand can approach over/under/sideways without a DIAMOND pose lease.
+        // hand can approach over/under/sideways with fingers-only authority.
         for(const auto side:{Hand::Left,Hand::Right})for(const auto rotation:{
             std::array<float,4>{0,0,0,1},std::array<float,4>{1,0,0,0},std::array<float,4>{0,.70710678f,0,.70710678f}}) {
             const unsigned mask=side==Hand::Left?1:2;
@@ -249,11 +251,35 @@ int main(int argc,char** argv) {
                 if(profile.mechanism==Mechanism::ManualBolt)for(int a=0;a<3;++a)hand.translate[a]=profile.inputAxis[a]*profile.inputTravel*u;
                 else {const auto source=sampleSlide(profile,profile.slideTrack,u);std::copy(source.position.begin(),source.position.end(),hand.translate);}
             };
-            const auto advance=[&]{++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;const auto e=probe.update(frame,test::paper);assert(e.event!=SlideEvent::Failed);assert(!poseLease);return e;};
+            const auto advance=[&]{++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;const auto e=probe.update(frame,test::paper);assert(e.event!=SlideEvent::Failed);
+                if(probe.held()) {
+                    assert(poseLease&&pose.hand==side&&pose.flags==2&&pose.fingerLocalTransformMask==0x7fff);
+                    const auto& expected=profile.operatingFingers[side==Hand::Left?0:1];assert(expected.hand==side);
+                    for(int i=0;i<15;++i) {
+                        for(int j=0;j<9;++j)assert(std::abs(pose.fingerLocalTransforms[i].rotate[j]-expected.joints[i].rotate[j])<1e-6f);
+                        for(int j=0;j<3;++j)assert(std::abs(pose.fingerLocalTransforms[i].translate[j]-expected.joints[i].translate[j])<1e-6f);
+                    }
+                }else assert(!poseLease);return e;};
             place(0);assert(advance().event==SlideEvent::Grabbed&&probe.operatingHand()==side);
             place(.65f);for(int i=0;i<45;++i)advance();assert(probe.progress()>.2f);
             grip=false;advance();assert(!probe.held());assert(probe.clear().event!=SlideEvent::Failed);
             assert(!poseLease&&!paperLease&&!inputLease);
+            if(side==Hand::Left&&rotation[3]==1) {
+                // A failed clear is retried before another grab can acquire.
+                ++gripSequence;grip=true;assert(probe.bind(profile,binding,std::span(&target,1))==Status::Ok);place(0);advance();
+                grip=false;refuseFingerClear=2;++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
+                assert(probe.update(frame,test::paper).event==SlideEvent::Failed&&poseLease);
+                ++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
+                assert(probe.update(frame,test::paper).event==SlideEvent::Cancelled&&!poseLease);
+                assert(probe.clear().event!=SlideEvent::Failed);
+                // Magazine handoff replaces the same owner's slot. Releasing
+                // the old operating grab must not erase that new full pose.
+                ++gripSequence;grip=true;assert(probe.bind(profile,binding,std::span(&target,1))==Status::Ok);place(0);advance();
+                animation::HandVisualAuthorityRequestV1 magazinePose;magazinePose.hand=side;magazinePose.flags=3;setPose(1,&magazinePose);
+                probe.yieldFingerPose(side);grip=false;++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
+                assert(probe.update(frame,test::paper).event!=SlideEvent::Failed&&poseLease&&pose.flags==3);
+                probe.clear();assert(poseLease);clearPose(1,side);
+            }
         }
         rifleMechanism=true;gripHand=Hand::Left;
         const bool manual=profile.mechanism==Mechanism::ManualBolt;

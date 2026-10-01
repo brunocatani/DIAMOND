@@ -275,6 +275,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     hands::HandFrameV1 hand;
     const bool handValid=api_.slide.hands->getHandFrameV1(api_.slide.owner,magazineHand_,&hand)==Status::Ok&&handMatches(hand,frame)&&(magazineHand_==Hand::Left||supportsRightMagazine());
     if(!updateMagazine(frame,anchor.world,hand,handValid,pouchGrab))return fail("physical magazine handoff or guide failed",slide);
+    if(handLease_)slide.yieldFingerPose(magazineHand_);
     const bool wasLocked=slide.locked();
     slide.allowManualUnlock(magazine_.phase()==MagazinePhase::Seated&&lastCount_>0);
     const auto roundsInMagazine=magazine_.phase()==MagazinePhase::Seated?lastCount_-(chambered_&&lastCount_?1u:0u):0u;

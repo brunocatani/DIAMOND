@@ -9,6 +9,10 @@
 #include <ROCK/Abi.h>
 
 namespace diamond {
+    struct OperatingFingers {
+        rock::api::Hand hand{rock::api::Hand::None};
+        std::array<rock::api::Transform,15> joints;
+    };
     enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt,ReciprocatingBolt};
     struct SavedHand {
         rock::api::Hand hand{rock::api::Hand::None};
@@ -62,6 +66,8 @@ namespace diamond {
         std::vector<float> openingProgress,closingProgress;
         // Absent retains legacy acquisition; present but empty disables grabs.
         std::optional<std::vector<GrabPoint>> grabPoints;
+        // No wrist placement: the live ROCK grab owns position and approach.
+        std::array<OperatingFingers,2> operatingFingers;
     };
     struct SlideVariant {FormKey receiver,magazine;Profile profile;FormKey operatingPart;};
     struct ConfigurationSlot {std::string name;std::vector<FormKey> records;};

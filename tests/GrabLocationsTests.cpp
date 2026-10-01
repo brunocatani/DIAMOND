@@ -13,6 +13,8 @@ using Json=nlohmann::json;
 bool targets{},failPoints{},failClear{};
 unsigned registrations{},clears{};
 std::vector<weaponparts::v1_3::GrabPoint> received;
+Status ROCK_CALL setPose(OwnerToken,const animation::HandVisualAuthorityRequestV1*) noexcept {assert(false);return Status::InvalidArgument;}
+Status ROCK_CALL clearPose(OwnerToken,Hand) noexcept {assert(false);return Status::InvalidArgument;}
 Status ROCK_CALL setTargets(OwnerToken,const weaponparts::WeaponPartTargetV1*,std::uint32_t count) noexcept {assert(count);targets=true;return Status::Ok;}
 Status ROCK_CALL clearTargets(OwnerToken) noexcept {++clears;if(failClear){failClear=false;return Status::Busy;}targets=false;received.clear();return Status::Ok;}
 Status ROCK_CALL points(OwnerToken,const weaponparts::v1_3::GrabPoint* p,std::uint32_t count) noexcept {
@@ -60,6 +62,7 @@ int main(int argc,char** argv) {
     weaponparts::WeaponPartTargetV1 target;target.groupId=1;target.weaponGenerationKey=43;target.sourceKey=999;target.grabMode=weaponparts::WeaponPartGrabModeV1::AttachOnly;
     weaponparts::v1_5::Api api{};api.v1_4.v1_3.v1_2.v1.setWeaponPartTargetsV1=&setTargets;api.v1_4.v1_3.v1_2.v1.clearWeaponPartTargetsV1=&clearTargets;api.setPinkyOperatingGrabPoints=&points;
     diamond::SlideServices services;services.owner=7;services.parts=&api.v1_4.v1_3.v1_2.v1;services.grabLocations=&api;
+    animation::ApiV1 animationApi{};animationApi.setHandVisualAuthorityV1=&setPose;animationApi.clearHandVisualAuthorityV1=&clearPose;services.animation=&animationApi;
     diamond::SlideDriver driver;driver.connect(services);
     assert(driver.bind(profile,binding,std::span(&target,1))==Status::Ok);
     assert(received.size()==2&&targets);

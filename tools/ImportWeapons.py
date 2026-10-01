@@ -47,6 +47,17 @@ def pose(m):
     return [*m[:3, 3], *Rotation.from_matrix(m[:3, :3] / scale).as_quat(), scale, scale, scale]
 
 
+def operating_fingers(sim):
+    interactions = sim['authoredInteractions']
+    assert interactions['operatingPosePolicy'] == 'authored-fingers-live-wrist', 'Refresh the Maker simulation export'
+    hands = interactions['operatingFingers']
+    assert len(hands) == 2 and {h['hand'] for h in hands} == {'left', 'right'}
+    for h in hands:
+        assert h['fingerLocalTransformMask'] == 32767 and len(h['fingerLocalTransforms']) == 15
+        assert 'placement' not in h and 'worldTransform' not in h
+    return copy.deepcopy(hands)
+
+
 def dist(a, b):
     a, b = matrix(a), matrix(b)
     return np.linalg.norm(a[:3, 3] - b[:3, 3]) + 3 * Rotation.from_matrix(a[:3, :3].T @ b[:3, :3]).magnitude()
@@ -292,6 +303,7 @@ def main():
                 for k in ('openingProgress','inputAxis','inputTravel','ejectProgress'):variant[k]=bolt[k]
                 variant['closingProgress']=[1-p for p in reversed(bolt['closingProgress'])]
             else:variant.update(fireCycle=[pose(matrix(p)) for p in bolt['poses']],fireOpen=bolt['openSample'],fireDuration=bolt['duration'])
+            variant['operatingFingers']=operating_fingers(sim)
             pack['profiles'].append(variant)
             print(f'{family}: {record} {capacity} rounds; {last-first+1} mechanism samples; {len(rail.get("motionSamples", []))} magazine samples',flush=True)
         write(ROOT/'data'/f'{family}.json',pack);write(ROOT/'data'/f'{family}Magazines.json',magazine_pack)

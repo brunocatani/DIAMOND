@@ -5,7 +5,7 @@ NIF/Havok creation and ESP serialization remain separate approved tool steps.
 import argparse,copy,hashlib,json,math
 from pathlib import Path
 import numpy as np
-from ImportWeapons import ROOT,read,write,matrix,pose,geometry,save_glb,hulls
+from ImportWeapons import ROOT,read,write,matrix,pose,geometry,save_glb,hulls, operating_fingers
 
 def main():
  parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('maker',type=Path);parser.add_argument('work',type=Path);args=parser.parse_args()
@@ -64,6 +64,7 @@ def main():
       poses=[pose(shift@matrix(p)) for p in sim['derivedHandleMotion']['poses']];source=htrack
      elif index==sim['boltTrack'] and 'derivedBoltMotion' in sim:poses=[pose(matrix(p)) for p in sim['derivedBoltMotion']['poses']]
      a=source['anchor'];variant['tracks'].append({'name':a['name'],'record':a['record'],'model':a['model'],'sourcePath':a['path'],'poses':poses[first:last+1]})
+    variant['operatingFingers']=operating_fingers(hs)
     pack['profiles'].append(variant)
   for handle in current['handles']:
    hs=read(snapshots/(family+'-handle-'+handle['record'].replace(':','-')+'-simulation.json'));g=hs['authoredInteractions']['grabLocations'];key='|'.join(g[k].lower().replace('\\','/') for k in ('weapon','group','sourceModel','sourcePath'))
