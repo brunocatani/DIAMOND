@@ -47,7 +47,8 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
 }
 std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
     require(!bytes.empty()&&bytes.size()<=8*1024*1024,"Magazine data too large or empty");const auto root=Json::parse(bytes);
-    require(root.at("format")=="diamond-magazine-profiles"&&(root.at("version")==1||root.at("version")==2),"Unsupported magazine pack");
+    require(root.at("format")=="diamond-magazine-profiles"&&(root.at("version")==1||root.at("version")==2||root.at("version")==3),"Unsupported magazine pack");
+    const bool logical=root.at("version")==3;
     const bool legacy=root.at("version")==1;const auto weapon=form(root.at("weapon"));
     std::vector<MagazineProfile> result;
     require(root.at("magazines").is_array()&&root.at("magazines").size()<=64,"Invalid magazine catalog");
@@ -59,7 +60,11 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
             const auto capacity=j.at("capacity").get<unsigned>();const auto found=std::find(capacities.begin(),capacities.end(),capacity);
             require(found!=capacities.end(),"Invalid legacy magazine capacity");
             p.fullForm={"diamond.esp",0x800u+2u*static_cast<unsigned>(found-capacities.begin())};p.emptyForm={"diamond.esp",p.fullForm.localId+1};
-        }else {p.fullForm=form(j.at("worldFull"));p.emptyForm=form(j.at("worldEmpty"));p.emptyHidePrefix=j.at("emptyHidePrefix");}
+        }else {
+            if(!logical){p.fullForm=form(j.at("worldFull"));p.emptyForm=form(j.at("worldEmpty"));}
+            else require(!j.contains("worldFull")&&!j.contains("worldEmpty"),"Logical magazines cannot embed installation FormIDs");
+            p.emptyHidePrefix=j.at("emptyHidePrefix");
+        }
         if(j.contains("emptyHideNodes")) {
             require(!legacy&&j.at("emptyHideNodes").is_array()&&j.at("emptyHideNodes").size()<=16,"Invalid magazine payload selectors");
             for(const auto& node:j.at("emptyHideNodes")) {
@@ -98,13 +103,15 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
             const auto name="LArm_Finger"+std::to_string(i/3+1)+std::to_string(i%3+1);
             require(fingers[i].at("bone")==name,"Incorrect finger order");p.fingers[i]=authoringMatrix(fingers[i]);
         }
-        if(!legacy) {
+        if(!legacy&&(!logical||j.contains("rightGrip"))) {
             const auto& right=j.at("rightGrip");require(right.at("hand")=="right"&&right.at("placement").at("ownerRecord")==record&&right.at("fingerLocalTransformMask")==32767,"Right magazine grip identity mismatch");
             p.rightGrip.hand=rock::api::Hand::Right;p.rightGrip.placement=authoringMatrix(right.at("placement").at("handInAnchor"));
             require(right.at("placement").at("ownerModel")==p.model&&right.at("placement").at("anchorName")==placement.at("anchorName"),"Right magazine anchor mismatch");
             p.rightGrip.placement=compose(modelInMagazine,p.rightGrip.placement);
             const auto& joints=right.at("fingerLocalTransforms");require(joints.size()==15,"Incomplete right fingers");
             for(std::size_t i=0;i<15;++i){require(joints[i].at("bone")=="RArm_Finger"+std::to_string(i/3+1)+std::to_string(i%3+1),"Invalid right finger order");p.rightGrip.fingers[i]=authoringMatrix(joints[i]);}
+        }
+        if(!legacy) {
             const auto& motion=j.at("motion");require(motion.is_array()&&motion.size()<=8192,"Invalid magazine motion count");
             for(const auto& key:motion){const auto values=key.at("pose").get<std::array<float,10>>();pose(key.at("pose"));const float u=key.at("progress");
                 require(std::isfinite(u)&&u>=0&&u<=1&&(p.motion.empty()||u>p.motion.back().progress),"Invalid magazine progress");

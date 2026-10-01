@@ -5,8 +5,18 @@
 #include <algorithm>
 #include <iostream>
 int main(int argc,char** argv) {
-    if(argc!=2&&!(argc==4&&std::string_view(argv[1])=="--grab-locations")){std::cerr<<"Usage: DiamondProfileCheck <weapon profile.json> | --grab-locations <locations.json> <profile directory>\n";return 2;}
+    const bool authored=argc==6&&std::string_view(argv[1])=="--authored";
+    if(argc!=2&&!authored&&!(argc==4&&std::string_view(argv[1])=="--grab-locations")){std::cerr<<"Usage: DiamondProfileCheck <weapon profile.json> | --authored <profiles> <magazines> <sounds> <grabs> | --grab-locations <locations.json> <profile directory>\n";return 2;}
     try {
+        if(authored) {
+            auto pack=diamond::loadSlidePack(argv[2]);
+            const auto magazines=diamond::loadMagazines(argv[3]);diamond::validateMagazineCoverage(pack,magazines);
+            const auto sounds=diamond::loadSounds(argv[4]);diamond::validateSoundCoverage(pack,sounds);
+            const auto grabs=diamond::loadGrabLocations(argv[5]);
+            for(const auto& point:grabs)if(!diamond::matchesGrabSource(pack,point))throw std::runtime_error("Grab point belongs to another operating source");
+            diamond::applyGrabLocations(pack,grabs);
+            std::cout<<"Validated "<<pack.variants.size()<<" configurations and "<<magazines.size()<<" magazine fits through DIAMOND's runtime parsers\n";return 0;
+        }
         if(argc==4){
             const auto records=diamond::loadGrabLocations(argv[2]);std::vector<bool> accepted(records.size());std::size_t variants=0;
             for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos","MK18","MK18Empire","SREPService","SREPHoneyBadger","SREPAR10","SREPXM16E1"}){

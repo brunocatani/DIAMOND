@@ -9,6 +9,38 @@
 #include <set>
 
 int main(int argc,char** argv) {
+    if(argc==4&&std::string_view(argv[1])=="--published") {
+        const std::filesystem::path data(argv[2]),source(argv[3]);
+        const auto catalog=diamond::loadContentCatalog(data/"F4SE/Plugins/DIAMOND/Packs",data);
+        for(const auto& issue:catalog.issues)std::cerr<<issue.packId<<": "<<issue.message<<'\n';
+        assert(catalog.issues.empty()&&catalog.weapons.size()==12);
+        std::size_t variants=0,magazines=0;std::set<std::uint32_t> objects;
+        for(const auto& entry:catalog.weapons) {
+            const auto original=diamond::loadSlidePack(source/(entry.packId.substr(8)+".json"));
+            const auto grips=diamond::loadMagazines(source/(entry.packId.substr(8)+"Magazines.json"));
+            assert(original.weapon==entry.profile.weapon&&original.variants.size()==entry.profile.variants.size());
+            assert(grips.size()==entry.magazines.size());
+            for(std::size_t i=0;i<grips.size();++i) {
+                const auto& a=grips[i];const auto& b=entry.magazines[i];
+                assert(a.record==b.record&&a.capacity==b.capacity&&a.parts.size()==b.parts.size());
+                assert(a.emptyHidePrefix==b.emptyHidePrefix&&a.emptyHideNodes==b.emptyHideNodes&&a.parkedMagazinePath==b.parkedMagazinePath);
+                assert(a.rightGrip.hand==b.rightGrip.hand);
+                const auto same=[](const auto& x,const auto& y){
+                    for(int k=0;k<9;++k)assert(x.rotate[k]==y.rotate[k]);
+                    for(int k=0;k<3;++k)assert(x.translate[k]==y.translate[k]);
+                    assert(x.scale==y.scale);
+                };
+                same(a.handInMagazine,b.handInMagazine);same(a.rightGrip.placement,b.rightGrip.placement);
+                for(std::size_t k=0;k<a.fingers.size();++k){same(a.fingers[k],b.fingers[k]);same(a.rightGrip.fingers[k],b.rightGrip.fingers[k]);}
+                for(const float u:{0.f,.25f,.5f,.75f,1.f})same(diamond::magazineRailPose(a,a.travel*u),diamond::magazineRailPose(b,b.travel*u));
+                for(const auto& form:{b.fullForm,b.emptyForm})assert(form.plugin=="diamond_generated.esp"&&objects.insert(form.localId).second);
+                assert(!b.expectedFullModel.empty()&&!b.expectedEmptyModel.empty());
+            }
+            variants+=entry.profile.variants.size();magazines+=entry.magazines.size();
+        }
+        assert(variants==852&&magazines==135&&objects.size()==270);
+        std::cout<<"PASS twelve published packs, 852 configurations, 135 fits, both hands, curved magazine paths and 270 unique generated objects\n";return 0;
+    }
     if(argc==3&&std::string_view(argv[1])=="--generated") {
         const std::filesystem::path data(argv[2]);
         const auto catalog=diamond::loadContentCatalog(data/"F4SE/Plugins/DIAMOND/Packs",data);
