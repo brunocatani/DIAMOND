@@ -53,6 +53,14 @@ SlidePack parseWeaponPack(std::string_view bytes) {
     if(j.contains("operatingAttachPoint"))pack.operatingAttachPoint=key(j.at("operatingAttachPoint"));
     if(j.contains("sourceOverride")){pack.overrideMarker=key(j.at("sourceOverride").at("marker"));pack.requiresOverride=j.at("sourceOverride").at("present").get<bool>();}
     pack.strictReceiver=j.value("strictReceiver",false);
+    if(j.contains("magazineCollections")) {
+        const auto& list=j.at("magazineCollections");require(list.is_array()&&list.size()<=32,"Invalid magazine collections");
+        for(const auto& item:list) {
+            const auto value=key(item);
+            require(std::find(pack.magazineCollections.begin(),pack.magazineCollections.end(),value)==pack.magazineCollections.end(),"Duplicate magazine collection");
+            pack.magazineCollections.push_back(value);
+        }
+    }
     for(const auto* field:{"embeddedMagazineReceivers","blockedMods"})if(j.contains(field)) {
         const auto& list=j.at(field);require(list.is_array()&&list.size()<=32,"Invalid conversion selectors");
         auto& out=std::string_view(field)=="blockedMods"?pack.blockedMods:pack.embeddedMagazineReceivers;
@@ -62,7 +70,11 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         ConfigurationSlot slot;slot.name=s.at("name");
         require(slot.name=="Receiver"||slot.name=="Magazine"||slot.name=="OperatingPart","Unexpected mechanism selector");
         require(std::none_of(pack.slots.begin(),pack.slots.end(),[&](const auto& s){return s.name==slot.name;}),"Duplicate mechanism selector");
-        for(const auto& r:s.at("records"))slot.records.push_back(key(r));
+        for(const auto& r:s.at("records")) {
+            const auto value=key(r);
+            require(std::find(pack.magazineCollections.begin(),pack.magazineCollections.end(),value)==pack.magazineCollections.end(),"A magazine collection cannot be a physical selector");
+            slot.records.push_back(value);
+        }
         require(!slot.records.empty()&&slot.records.size()<=128,"Invalid mechanism selector count");pack.slots.push_back(std::move(slot));
     }
     require(pack.slots.size()==(pack.operatingAttachPoint.localId?3:2),"Missing mechanism selectors");

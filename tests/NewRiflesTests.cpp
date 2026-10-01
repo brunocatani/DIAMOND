@@ -1,5 +1,6 @@
 #include "Magazine.h"
 #include "GrabLocations.h"
+#include "Admission.h"
 #include <nlohmann/json.hpp>
 #include <cassert>
 #include <algorithm>
@@ -9,6 +10,49 @@
 using namespace diamond;
 using Json=nlohmann::json;
 namespace {
+void verifyThanatosComposition(const SlidePack& pack,const std::filesystem::path& data) {
+    std::ifstream input(data.parent_path()/"tests/fixtures/thanatos-native-composition.json");Json capture;input>>capture;
+    assert((pack.magazineCollections==std::vector<FormKey>{{"diarifles.esp",0x67b}}));
+    for(const auto prefix:{0xfe00b000u,0xfe021000u}) {
+        const auto resolve=[&](const FormKey& key){return key.plugin==pack.weapon.plugin?prefix|key.localId:key.localId;};
+        const auto remap=[&](std::uint32_t id){return (id&0xfffff000u)==0xfe00b000u?prefix|(id&0xfffu):id;};
+        ResolvedSlidePack runtime;runtime.weapon=resolve(pack.weapon);runtime.standardReceiver=resolve(pack.standardReceiver);
+        runtime.magazineAttachPoint=resolve(pack.magazineAttachPoint);
+        for(const auto& key:pack.magazineCollections)runtime.magazineCollections.push_back(resolve(key));
+        for(const auto& variant:pack.variants)runtime.variants.push_back({resolve(variant.receiver),resolve(variant.magazine)});
+        std::vector<rock::api::weapon::WeaponCompositionEntryV1> entries;
+        for(const auto& saved:capture.at("entries")) {
+            rock::api::weapon::WeaponCompositionEntryV1 entry;
+            entry.omodFormId=remap(saved.at("omod"));entry.attachPointFormId=remap(saved.at("attachPoint"));entry.flags=saved.at("flags");entries.push_back(entry);
+        }
+        assert(entries.size()==18&&remap(capture.at("weapon"))==runtime.weapon);
+        const auto select=[&](const auto& resolved,const auto& values) {
+            rock::api::weapon::WeaponCompositionStateV1 state;
+            state.weaponFormId=runtime.weapon;state.weaponGenerationKey=73;state.entryCount=static_cast<std::uint32_t>(values.size());
+            return selectSlideVariant(resolved,state,values);
+        };
+        auto old=runtime;old.magazineCollections.clear();assert(select(old,entries)==-1);
+        const auto magazineIndex=static_cast<std::size_t>(std::find_if(entries.begin(),entries.end(),[&](const auto& e){return e.omodFormId==(prefix|0x588u);})-entries.begin());
+        assert(magazineIndex<entries.size());
+        for(std::size_t i=0;i<runtime.variants.size();++i) {
+            entries[magazineIndex].omodFormId=runtime.variants[i].magazine;
+            assert(select(runtime,entries)==static_cast<int>(i));
+            auto reversed=entries;std::reverse(reversed.begin(),reversed.end());assert(select(runtime,reversed)==static_cast<int>(i));
+            auto bare=entries;std::erase_if(bare,[&](const auto& e){return e.omodFormId==(prefix|0x67bu);});assert(select(runtime,bare)==static_cast<int>(i));
+        }
+        auto missing=entries;missing.erase(missing.begin()+magazineIndex);assert(select(runtime,missing)==-1);
+        auto unsupported=entries;unsupported[magazineIndex].omodFormId=prefix|0xfffu;assert(select(runtime,unsupported)==-1);
+        auto disabled=entries;disabled[magazineIndex].flags|=2;assert(select(runtime,disabled)==-1);
+        auto conflicting=entries;auto second=conflicting[magazineIndex];second.omodFormId=runtime.variants[0].magazine;
+        conflicting.push_back(second);assert(select(runtime,conflicting)==-1);
+        auto unknownCollection=entries;for(auto& entry:unknownCollection)if(entry.omodFormId==(prefix|0x67bu))entry.omodFormId=prefix|0xffeu;
+        assert(select(runtime,unknownCollection)==-1);
+    }
+    std::ifstream file(data/"Thanatos.json");Json saved;file>>saved;
+    const auto rejects=[](const Json& value){try{parseSlidePack(value.dump());return false;}catch(const std::exception&){return true;}};
+    auto duplicate=saved;duplicate["magazineCollections"].push_back(duplicate["magazineCollections"][0]);assert(rejects(duplicate));
+    auto physical=saved;physical["magazineCollections"]={"DiaRifles.esp:000588"};assert(rejects(physical));
+}
 Point authorPoint(const Json& t,Point p) {
     Point result{};
     for(int row=0;row<3;++row){result[row]=t.at("translate")[row];for(int col=0;col<3;++col)result[row]+=t.at("rotate")[row*3+col].get<float>()*p[col]*t.at("scale").get<float>();}
@@ -47,6 +91,7 @@ int main(int argc,char** argv) {
         auto pack=loadSlidePack(data/(std::string(name)+".json"));
         const auto mags=loadMagazines(data/(std::string(name)+"Magazines.json"));
         assert(mags.size()==2&&pack.variants.size()==2);validateMagazineCoverage(pack,mags);
+        if(std::string_view(name)=="Thanatos")verifyThanatosComposition(pack,data);
         assert(applyGrabLocations(pack,points)==2);
         std::ifstream file(data/(std::string(name)+"Magazines.json"));Json saved;file>>saved;
         for(std::size_t i=0;i<mags.size();++i) {

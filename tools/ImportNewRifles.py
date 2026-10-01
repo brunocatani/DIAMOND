@@ -41,6 +41,10 @@ def main():
                         'standardReceiver': f'{plugin}:{standard}', 'mechanism': sim['mechanismProfile'],
                         'slots': [{'name': 'Receiver', 'records': [f'{plugin}:{r}' for r in receivers]},
                                   {'name': 'Magazine', 'records': [f'{plugin}:{r}' for r in ids]}], 'profiles': []}
+                if family == 'Thanatos':
+                    # Source modcol_DiaM107_Magazines_Large chooses 000588/000589;
+                    # the live game keeps this nonphysical selector as well.
+                    pack['magazineCollections'] = [f'{plugin}:00067b']
             rail = sim['magazineInteraction']; full = tracks[rail['fullTrack']]
             grips = {g['pose']['hand']: g['pose'] for g in bundle['grips'] if g['pose']['placement']['ownerRecord'] == record}
             assert set(grips) == {'left', 'right'}

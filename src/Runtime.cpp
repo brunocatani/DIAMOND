@@ -116,6 +116,7 @@ void Runtime::resolveForms() {
         forms.strictReceiver=entry.pack.strictReceiver;
         for(const auto& key:entry.pack.embeddedMagazineReceivers){const auto id=resolve(key);if(!id)forms.weapon=0;forms.embeddedMagazineReceivers.push_back(id);}
         for(const auto& key:entry.pack.blockedMods){const auto id=resolve(key);if(!id)forms.weapon=0;forms.blockedMods.push_back(id);}
+        for(const auto& key:entry.pack.magazineCollections){const auto id=resolve(key);if(!id)forms.weapon=0;forms.magazineCollections.push_back(id);}
         for(const auto& v:entry.pack.variants)forms.variants.push_back({resolve(v.receiver),resolve(v.magazine),v.operatingPart.localId?resolve(v.operatingPart):0});
         spdlog::info("Resolved {} {:06X}: liveWeapon={:08X} variants={}",entry.pack.weapon.plugin,entry.pack.weapon.localId,forms.weapon,forms.variants.size());
     }

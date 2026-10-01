@@ -84,6 +84,9 @@ namespace diamond {
         // magazines and underbarrel modes that must retain their native reload.
         bool strictReceiver{};
         std::vector<FormKey> embeddedMagazineReceivers,blockedMods;
+        // Native random-selection containers retained alongside their chosen
+        // physical magazine. These never select a magazine by themselves.
+        std::vector<FormKey> magazineCollections;
     };
     SlidePack parseSlidePack(std::string_view json);
     // One bounded startup read. Never call from a provider/frame callback.

@@ -13,6 +13,7 @@ namespace diamond {
         std::uint32_t operatingAttachPoint{};
         bool strictReceiver{};
         std::vector<std::uint32_t> embeddedMagazineReceivers,blockedMods;
+        std::vector<std::uint32_t> magazineCollections;
     };
     // Only magazine compatibility gates admission. Prefer a known receiver's
     // complete curve; otherwise use the tested standard curve for that magazine.

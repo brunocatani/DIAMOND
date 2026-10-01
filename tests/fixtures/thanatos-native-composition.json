@@ -1,0 +1,102 @@
+{
+  "session": "2026-10-01 13:20:07.363 DIAMOND.log",
+  "weapon": 4261459358,
+  "collectionRecord": "DiaRifles.esp:00067b",
+  "collectionEditorId": "modcol_DiaM107_Magazines_Large",
+  "collectionMembers": [
+    "DiaRifles.esp:000588",
+    "DiaRifles.esp:000589"
+  ],
+  "entries": [
+    {
+      "omod": 4261459582,
+      "attachPoint": 147460,
+      "flags": 13
+    },
+    {
+      "omod": 4261459344,
+      "attachPoint": 147460,
+      "flags": 13
+    },
+    {
+      "omod": 4261459578,
+      "attachPoint": 140447,
+      "flags": 13
+    },
+    {
+      "omod": 4261459575,
+      "attachPoint": 140445,
+      "flags": 13
+    },
+    {
+      "omod": 4261459577,
+      "attachPoint": 140445,
+      "flags": 13
+    },
+    {
+      "omod": 4261459333,
+      "attachPoint": 140445,
+      "flags": 13
+    },
+    {
+      "omod": 4261459579,
+      "attachPoint": 382167,
+      "flags": 13
+    },
+    {
+      "omod": 4261459336,
+      "attachPoint": 382167,
+      "flags": 13
+    },
+    {
+      "omod": 4261459583,
+      "attachPoint": 140441,
+      "flags": 13
+    },
+    {
+      "omod": 4261459586,
+      "attachPoint": 140441,
+      "flags": 13
+    },
+    {
+      "omod": 4261459580,
+      "attachPoint": 140444,
+      "flags": 13
+    },
+    {
+      "omod": 4261459587,
+      "attachPoint": 140444,
+      "flags": 13
+    },
+    {
+      "omod": 4261459514,
+      "attachPoint": 4261459519,
+      "flags": 5
+    },
+    {
+      "omod": 4261459530,
+      "attachPoint": 2400472,
+      "flags": 5
+    },
+    {
+      "omod": 4261459463,
+      "attachPoint": 140447,
+      "flags": 13
+    },
+    {
+      "omod": 4261459477,
+      "attachPoint": 140444,
+      "flags": 13
+    },
+    {
+      "omod": 4261459501,
+      "attachPoint": 158362,
+      "flags": 5
+    },
+    {
+      "omod": 4261459347,
+      "attachPoint": 140441,
+      "flags": 13
+    }
+  ]
+}

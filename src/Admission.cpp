@@ -23,6 +23,10 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
     for(const auto& entry:entries) {
         if(!(entry.flags&active)||(entry.flags&disabled))continue;
         if(!entry.omodFormId)continue;
+        // Native composition retains the random-selection collection alongside
+        // its chosen leaf. Only explicitly imported containers are skipped;
+        // a supported, unambiguous physical magazine is still required below.
+        if(std::find(pack.magazineCollections.begin(),pack.magazineCollections.end(),entry.omodFormId)!=pack.magazineCollections.end())continue;
         const bool knownMagazine=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine==entry.omodFormId;});
         if(!embedded&&(entry.flags&resolvedPoint)&&pack.magazineAttachPoint&&entry.attachPointFormId==pack.magazineAttachPoint&&!knownMagazine)return -1;
         if(knownMagazine&&!embedded) {
