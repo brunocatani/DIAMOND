@@ -2,7 +2,7 @@ FormKey: 000824:DIAMOND.esp
 EditorID: DiamondM1A001070Full
 ObjectBounds:
   First: -1, 0, -3
-  Second: 2, 12, 6
+  Second: 2, 7, 5
 Name:
   TargetLanguage: English
   Value: M14/M1A 10-round magazine (full)

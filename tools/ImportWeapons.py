@@ -76,13 +76,15 @@ def node_matrix(n):
     return matrix([*n.get('translation', [0]*3), *n.get('rotation', [0, 0, 0, 1]), *n.get('scale', [1]*3)])
 
 
-def geometry(model, recipe, rail, empty=False, empty_frame=None, *, source_path=None, manual_magazine=False, model_in_magazine=None, source_root_name=None, cartridge_material_prefix=None):
+def geometry(model, recipe, rail, empty=False, empty_frame=None, *, source_path=None, manual_magazine=False, model_in_magazine=None, source_root_name=None, cartridge_material_prefix=None, loaded_frame=None):
     """Exact rigid meshes in magazine-anchor space; materials and flags retained."""
     path = source_path or WORK / 'exports' / (Path(model.replace('\\', '/')).stem + '.glb')
     doc, binary = glb(path)
     source_nodes = doc['nodes']; tracks = recipe['tracks']; seat = matrix(tracks[rail['fullTrack']]['poses'][0])
     timber = 'Timberwolf' in model or manual_magazine; m1a = 'M1A' in model
-    frame = empty_frame if empty and m1a else (recipe['frames']-1 if m1a else 0)
+    if m1a:
+        assert loaded_frame is not None and 0 <= loaded_frame < recipe['frames'], 'Export the M1A pre-feed magazine frame before importing'
+    frame = empty_frame if empty and m1a else (loaded_frame if m1a else 0)
     magazine_nodes = [i for i,n in enumerate(source_nodes) if n.get('name') == 'WeaponMagazine']
     root = magazine_nodes[0] if timber else 0
     if source_root_name:
@@ -240,7 +242,7 @@ def main():
                 sim.update(openFrame=first,closedFrame=last,sourceRecipe=recipe,recipeId=recipe['id'])
             rail=copy.deepcopy(sim['magazineInteraction']); full=tracks[rail['fullTrack']]
             capacity=next(v['capacity'] for v in verified['magazines'] if v['record']==record)
-            _,_,clouds,_=geometry(c['model'],recipe,rail)
+            _,_,clouds,_=geometry(c['model'],recipe,rail,loaded_frame=sim.get('loadedMagazineFrame'))
             if not any(s['recipeId']==recipe['id'] for s in available): rail=build_rail(recipe,rail,clouds,family=='M1A')
             grips={}
             for id in set(project['magazineGrabGrips'].values()):
@@ -250,7 +252,8 @@ def main():
             parts=[]
             for t in tracks:
                 if t['anchor']['name'].startswith('WeaponMagazine'):
-                    part_pose=pose(matrix(full['poses'][0])@np.linalg.inv(matrix(full['poses'][-1]))@matrix(t['poses'][-1])) if family=='M1A' else t['poses'][0]
+                    loaded_frame=sim['loadedMagazineFrame'] if family=='M1A' else 0
+                    part_pose=pose(matrix(full['poses'][0])@np.linalg.inv(matrix(full['poses'][loaded_frame]))@matrix(t['poses'][loaded_frame])) if family=='M1A' else t['poses'][0]
                     if min(part_pose[7:])>1e-5: parts.append({'name':t['anchor']['name'],'pose':part_pose})
             entry={'record':record,'model':c['model'],'capacity':capacity,'rail':rail,'seat':full['poses'][0],
                    'fullName':'WeaponMagazine','emptyName':'WeaponMagazine','grip':grips['left'],'rightGrip':grips['right'],
@@ -259,7 +262,7 @@ def main():
                    'emptyHidePrefix':'Bullet:' if family=='M1A' else ('MagBullet:' if family=='RU556' else 'ammo_338_')}
             for full_state in (True,False):
                 suffix='Full' if full_state else 'Empty'; name=f'{family}{record.split(":")[1].upper()}{suffix}'
-                doc,binary,clouds,hidden=geometry(c['model'],recipe,rail,not full_state,sim.get('emptyMagazineFrame'))
+                doc,binary,clouds,hidden=geometry(c['model'],recipe,rail,not full_state,sim.get('emptyMagazineFrame'),loaded_frame=sim.get('loadedMagazineFrame'))
                 save_glb(WORK/'exports'/f'{name}.glb',doc,binary)
                 collision,points=hulls(clouds,capacity,full_state,family+' '+c['model'])
                 write(ROOT/'assets/collision'/f'{name}.json',collision)

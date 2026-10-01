@@ -2,6 +2,7 @@
 #include "GrabLocations.h"
 #include <nlohmann/json.hpp>
 #include <cassert>
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 
@@ -63,5 +64,27 @@ int main(int argc,char** argv) {
         for(auto& mag:saved["magazines"])mag["modelInMagazine"]=Json::array({3,-4,2,0,0,.5,.8660254038,1.25,1.25,1.25});
         std::filesystem::create_directories(scratch.parent_path());{std::ofstream out(scratch);out<<saved;}
         const auto converted=loadMagazines(scratch);for(std::size_t i=0;i<converted.size();++i)verify(converted[i],saved["magazines"][i]);
+    }
+    // M14 loose magazines must use the round stack before the bolt feeds it.
+    // The final native reload frame moves Child2 into the chamber and is not
+    // an admissible full-magazine presentation outside the weapon.
+    const auto m14=loadMagazines(data/"M1AMagazines.json");
+    std::ifstream file(data/"M1AMagazines.json");Json saved;file>>saved;
+    assert(m14.size()==4);
+    for(std::size_t i=0;i<m14.size();++i) {
+        verify(m14[i],saved["magazines"][i]);
+        const auto& body=*std::find_if(m14[i].parts.begin(),m14[i].parts.end(),[](const auto& p){return p.name=="WeaponMagazine";});
+        for(const auto& part:m14[i].parts)if(part.name.starts_with("WeaponMagazineChild")) {
+            const auto a=transformPoint(part.weaponLocal,{}),b=transformPoint(body.weaponLocal,{});float distance=0;
+            for(int axis=0;axis<3;++axis)distance+=(a[axis]-b[axis])*(a[axis]-b[axis]);
+            // Native pre-feed samples contain up to .034 units of settling;
+            // the incorrect chamber pose displaces the round by ~6 units.
+            assert(distance<.05f*.05f);
+        }
+        for(auto hand:{rock::api::Hand::Left,rock::api::Hand::Right}) {
+            const auto& pose=magazineHand(m14[i],hand);float distance=0;
+            for(float value:pose.translate)distance+=value*value;
+            assert(distance<125); // Reject the old firing/support-hand capture.
+        }
     }
 }
