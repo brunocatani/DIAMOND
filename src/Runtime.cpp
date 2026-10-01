@@ -4,6 +4,8 @@
 #include "NativeCasing.h"
 #include "GrabLocations.h"
 #include "LoadedFormID.h"
+#include "ContentCatalog.h"
+#include "ContentSelection.h"
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include <cstring>
@@ -21,35 +23,11 @@ bool Runtime::reloadSettings(bool createIfMissing) noexcept {
 }
 void Runtime::load(const std::filesystem::path& path) {
     catalog_.clear();pack_=nullptr;forms_=nullptr;
-    std::vector<GrabLocations> locations;
-    try {
-        const auto file=path.parent_path()/"GrabLocations.json";
-        locations=loadGrabLocations(file);
-        spdlog::info("Imported authored operating grab policies={}",locations.size());
-    }catch(const std::exception& error){spdlog::error("Physical reload disabled: invalid grab locations: {}",error.what());return;}
-    for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos","MK18","MK18Empire","SREPService","SREPHoneyBadger","SREPAR10","SREPXM16E1"}) {
-        const auto profilePath=path.parent_path()/(std::string(name)+".json");
-        try {
-            auto pack=loadSlidePack(profilePath);
-            std::vector<GrabLocations> applicable;
-            for(const auto& location:locations)if(matchesGrabSource(pack,location))applicable.push_back(location);
-            const auto pointed=applyGrabLocations(pack,applicable);
-            if(pointed)spdlog::info("{} point-only operating acquisition configured for {} variants",name,pointed);
-            auto magazines=loadMagazines(path.parent_path()/(std::string(name)+"Magazines.json"));
-            validateMagazineCoverage(pack,magazines);
-            spdlog::info("Imported {}: variants={} magazines={}",name,pack.variants.size(),magazines.size());
-            std::vector<SoundProfile> sounds;
-            try {
-                sounds=loadSounds(path.parent_path()/(std::string(name)+"Sounds.json"));
-                validateSoundCoverage(pack,sounds);
-                spdlog::info("Imported {} physical sound profiles={}",name,sounds.size());
-            }catch(const std::exception& error){sounds.clear();spdlog::warn("{} physical sounds unavailable: {}",name,error.what());}
-            catalog_.push_back({std::move(pack),{},std::move(magazines),std::move(sounds)});
-        }catch(const std::exception& error){spdlog::error("{} disabled: {}",name,error.what());}
-    }
-    for(const auto& location:locations)if(std::none_of(catalog_.begin(),catalog_.end(),[&](const auto& entry){return matchesGrabSource(entry.pack,location);})){
-        spdlog::error("Physical reload disabled: authored grab policy has no valid weapon pack: {}:{:06X}",location.weapon.plugin,location.weapon.localId);
-        catalog_.clear();return;
+    auto content=loadContentCatalog(path/"Packs");
+    for(const auto& issue:content.issues)spdlog::error("Content {} rejected: {}",issue.packId,issue.message);
+    for(auto& entry:content.weapons) {
+        spdlog::info("Imported content {} template={} variants={} magazines={}",entry.packId,entry.templateId,entry.profile.variants.size(),entry.magazines.size());
+        catalog_.push_back({std::move(entry.profile),{},std::move(entry.magazines),std::move(entry.sounds)});
     }
 }
 
@@ -278,9 +256,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
         clearMechanisms();
         checkedWeapon_=checkedComposition_=0;report(2,"supported weapon is not equipped");return;
     }
-    const auto selectedWeapon=std::find_if(catalog_.begin(),catalog_.end(),[&](const auto& value){return value.forms.weapon&&value.forms.weapon==equipped.weaponFormId;});
-    if(selectedWeapon==catalog_.end()) {clearMechanisms();pack_=nullptr;forms_=nullptr;checkedWeapon_=checkedComposition_=0;report(2,"supported weapon is not equipped");return;}
-    pack_=&selectedWeapon->pack;forms_=&selectedWeapon->forms;
+    if(std::none_of(catalog_.begin(),catalog_.end(),[&](const auto& value){return value.forms.weapon&&value.forms.weapon==equipped.weaponFormId;})) {clearMechanisms();pack_=nullptr;forms_=nullptr;checkedWeapon_=checkedComposition_=0;report(2,"supported weapon is not equipped");return;}
     paper::api::PaperRuntimeStateV1 paperState;
     if(!paper_->getRuntimeStateV1(paperOwner_,&paperState)||paperState.weaponFormId!=equipped.weaponFormId||
         paperState.weaponGenerationKey!=equipped.weaponGenerationKey||paperState.worldGeneration!=snapshot.worldGeneration||
@@ -305,13 +281,16 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     std::array<weapon::WeaponCompositionEntryV1,weapon::kMaxCompositionEntries> entries;
     std::uint32_t count{};
     if(weapon_->copyWeaponCompositionEntriesV1(rock_.owner(),entries.data(),static_cast<std::uint32_t>(entries.size()),&count)!=Status::Ok||count>entries.size())return;
-    const int selected=selectSlideVariant(*forms_,composition,std::span(entries).first(count));
+    const auto selection=selectContentVariant(catalog_,composition,std::span(entries).first(count));
+    if(selection.ambiguous){pack_=nullptr;forms_=nullptr;profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;report(5,"multiple reload packs claim this configuration; interaction is disabled until the conflict is resolved");return;}
+    const int selected=selection.variant;
     if(selected<0){
         profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
         report(5,"equipped magazine is unsupported, missing or ambiguous");
         for(const auto& entry:std::span(entries).first(count))spdlog::info("Equipped mod {:08X} attachPoint={:08X} flags={}",entry.omodFormId,entry.attachPointFormId,entry.flags);
         return;
     }
+    const auto* selectedWeapon=&catalog_[selection.index];pack_=&selectedWeapon->pack;forms_=&selectedWeapon->forms;
     profile_=&pack_->variants[static_cast<std::size_t>(selected)].profile;
     if(std::none_of(entries.begin(),entries.begin()+count,[&](const auto& e){return (e.flags&1)&&!(e.flags&2)&&e.omodFormId==forms_->variants[selected].receiver;}))
         spdlog::info("Receiver has no exported match; using complete standard receiver motion for the supported magazine");

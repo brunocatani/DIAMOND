@@ -1,0 +1,23 @@
+#pragma once
+#include "Magazine.h"
+#include "ReloadSounds.h"
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace diamond {
+struct ContentWeapon {
+    std::string packId,templateId;
+    SlidePack profile;
+    std::vector<MagazineProfile> magazines;
+    std::vector<SoundProfile> sounds;
+};
+struct ContentIssue {std::string packId,message;};
+struct ContentCatalog {
+    std::vector<ContentWeapon> weapons;
+    std::vector<ContentIssue> issues;
+};
+// Called during startup, before any runtime lease is acquired. Each manifest
+// owns its files and fails independently; native forms retain old save identity.
+ContentCatalog loadContentCatalog(const std::filesystem::path& directory);
+}

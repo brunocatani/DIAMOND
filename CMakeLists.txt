@@ -20,10 +20,15 @@ add_subdirectory("${COMMON_LIB_F4VR_PATH}/CommonLibF4" "CommonLibF4" EXCLUDE_FRO
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
-add_library(DiamondProfile STATIC src/Profile.cpp src/WeaponPack.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/PouchConfig.cpp src/ReloadSounds.cpp src/GrabLocations.cpp)
+add_library(DiamondProfile STATIC src/Profile.cpp src/WeaponPack.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/PouchConfig.cpp src/ReloadSounds.cpp src/GrabLocations.cpp src/ContentCatalog.cpp)
 target_compile_features(DiamondProfile PUBLIC cxx_std_23)
 target_include_directories(DiamondProfile PUBLIC src include "${RPS_SDK_ROOT}/SDK/ROCK/include")
-target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json bcrypt)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(DIAMOND_NATIVE_PACKS "${CMAKE_BINARY_DIR}/native-content/Packs")
+add_custom_target(DiamondNativeContent
+  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/StageNativeContent.py" --source "${CMAKE_CURRENT_SOURCE_DIR}/data" --destination "${DIAMOND_NATIVE_PACKS}"
+  VERBATIM)
 
 set(IMGUI "${WORKSPACE_ROOT}/../devtools/imgui")
 add_library(DiamondUI STATIC src/PouchUI.cpp src/AmmoUI.cpp "${IMGUI}/imgui.cpp" "${IMGUI}/imgui_draw.cpp" "${IMGUI}/imgui_tables.cpp" "${IMGUI}/imgui_widgets.cpp" "${IMGUI}/backends/imgui_impl_dx11.cpp")
@@ -35,6 +40,7 @@ target_link_libraries(DiamondUI PUBLIC DiamondProfile PRIVATE spdlog::spdlog d3d
 
 add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeAmmoHUD.cpp src/NativeCasing.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/exports.def)
 target_compile_features(DIAMOND PRIVATE cxx_std_23)
+add_dependencies(DIAMOND DiamondNativeContent)
 target_compile_definitions(DIAMOND PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 target_include_directories(DIAMOND PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
 target_include_directories(DIAMOND PRIVATE "${WORKSPACE_ROOT}/main_projects/ROCK/third_party/openvr")
@@ -58,12 +64,19 @@ if(POST_BUILD_COPY_PLUGIN)
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:DIAMOND>" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_PDB_FILE:DIAMOND>" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets/package" "${COPY_PLUGIN_BASE_PATH}"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${DIAMOND_NATIVE_PACKS}" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/Packs"
     COMMENT "Deploying DIAMOND to ${COPY_PLUGIN_BASE_PATH}")
 endif()
 
 add_executable(DiamondProfileCheck tools/ProfileCheck.cpp)
 target_link_libraries(DiamondProfileCheck PRIVATE DiamondProfile)
 enable_testing()
+add_executable(DiamondContentTests tests/ContentTests.cpp)
+target_link_libraries(DiamondContentTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
+target_compile_options(DiamondContentTests PRIVATE /UNDEBUG)
+add_dependencies(DiamondContentTests DiamondNativeContent)
+add_dependencies(DIAMOND DiamondContentTests)
+add_test(NAME DiamondContentTests COMMAND DiamondContentTests "${DIAMOND_NATIVE_PACKS}" "${CMAKE_CURRENT_SOURCE_DIR}/data" "${CMAKE_CURRENT_SOURCE_DIR}/local/content-tests")
 add_executable(DiamondProfileTests tests/ProfileTests.cpp)
 target_link_libraries(DiamondProfileTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
 target_compile_options(DiamondProfileTests PRIVATE /UNDEBUG)

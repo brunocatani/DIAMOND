@@ -14,6 +14,7 @@ struct SoundCue {
 };
 struct SoundProfile {FormKey weapon,magazine;std::string animation;std::vector<SoundCue> cues;};
 std::vector<SoundProfile> loadSounds(const std::filesystem::path&);
+std::vector<SoundProfile> parseSounds(std::string_view bytes);
 void validateSoundCoverage(const SlidePack&,std::span<const SoundProfile>);
 class SoundCueGate {
 public:
