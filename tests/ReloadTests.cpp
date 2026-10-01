@@ -1,4 +1,5 @@
 #include "ReloadDriver.h"
+#include "Admission.h"
 #include "GrabLocations.h"
 #include <cassert>
 #include <cmath>
@@ -214,14 +215,19 @@ int main(int argc,char** argv) {
     services.grabLocations=&pointApi;
     SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision}));
     weaponparts::WeaponPartTargetV1 target;
-    std::array<weaponparts::SourceV1,4> sources{};
+    std::array<weaponparts::SourceV1,5> sources{};
     sources[0].sourceKey=9;sources[1].sourceKey=800;sources[2].sourceKey=801;
     std::strcpy(sources[0].name,"Weapon");std::strcpy(sources[1].name,"WeaponMagazine");std::strcpy(sources[2].name,"WeaponExtra3");
     for(auto& source:sources)source.weaponGenerationKey=binding.generation;
     sources[1].parentKey=sources[2].parentKey=9;
     sources[3].sourceKey=802;sources[3].parentKey=9;std::strcpy(sources[3].name,"MagHelperRotate");
-    if(mag.parkedMagazinePath=="Weapon/MagHelperRotate/MagHelper") {
-        std::strcpy(sources[2].name,"MagHelper");sources[2].parentKey=802;
+    sources[4].sourceKey=803;sources[4].parentKey=9;std::strcpy(sources[4].name,"WeaponOptics2");
+    if(mag.parkedMagazinePath=="Weapon/WeaponOptics2/MagHelperRotate/MagHelper") {
+        std::strcpy(sources[2].name,"MagHelper");sources[2].parentKey=802;sources[3].parentKey=803;
+        // The original imported path skipped a real animated bone and failed
+        // before cloning. Never solve that by ignoring arbitrary ancestors.
+        assert(!resolveSource("Weapon/MagHelperRotate/MagHelper",binding.weaponForm,binding.generation,sources));
+        assert(resolveSource(mag.parkedMagazinePath,binding.weaponForm,binding.generation,sources)==801);
     }
     const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources,soundProfile));slide.externalControl(true);};
     const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto event=reload.update(frame,test::paper,slide,pouchGrab);

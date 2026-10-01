@@ -25,7 +25,10 @@ def main():
    for path in [sp,bp,glb]:provenance[str(path)]=hashlib.sha256(path.read_bytes()).hexdigest()
    entry={'record':c['record'],'model':model,'capacity':capacity,'rail':rail,'seat':full['poses'][0],
     'fullName':'WeaponMagazine','emptyName':'WeaponMagazine' if rail['sharedBody'] else 'WeaponExtra3','grip':grips['left'],'rightGrip':grips['right'],
-    'parts':[{'name':t['anchor']['name'],'pose':t['poses'][0]} for t in tracks if t['anchor']['name'].startswith('WeaponMagazine') and min(t['poses'][0][7:])>1e-5],
+    # Empty timing-only bones can be synthesized by Maker but absent in game.
+    # surface includes every ancestor of render geometry, so full payload and
+    # its transform chain stay required while empty helpers need no drive.
+    'parts':[{'name':t['anchor']['name'],'pose':t['poses'][0]} for t in tracks if t['surface'] and t['anchor']['name'].startswith('WeaponMagazine') and min(t['poses'][0][7:])>1e-5],
     'motion':[{'progress':s['progress'],'pose':pose(matrix(s['deltaInWeapon']))} for s in rail.get('motionSamples',[])],
     'sourceRecipeId':recipe['id'],'worldFull':f'DIAMOND.esp:{next_form:06x}','worldEmpty':f'DIAMOND.esp:{next_form+1:06x}','emptyHidePrefix':''}
    payload=[]

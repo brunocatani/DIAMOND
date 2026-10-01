@@ -1,0 +1,684 @@
+{
+  "snapshots": [
+    {
+      "session": "2026-10-01 12:08",
+      "selection": "2026-10-01 12:08:42.586 [info] Selected slide profile=e636e4921bd3df66ff459235748c15c03b880a80b8e0a702785d3b524db44ab1 receiver=2C000FBE magazine=2C000FB9 followers=2 samples=9",
+      "failure": "2026-10-01 12:08:42.586 [warning] Slide sources status=2 failedTrack=0 colliders=0 catalog=51",
+      "sources": [
+        {
+          "key": 148,
+          "parent": 171,
+          "body": 2147483647,
+          "name": "P-Barrel"
+        },
+        {
+          "key": 149,
+          "parent": 150,
+          "body": 2147483647,
+          "name": "Weapon  (2C000F9D)"
+        },
+        {
+          "key": 150,
+          "parent": 0,
+          "body": 2147483647,
+          "name": "Weapon"
+        },
+        {
+          "key": 151,
+          "parent": 152,
+          "body": 2147483647,
+          "name": "P-ModPistolGrip"
+        },
+        {
+          "key": 152,
+          "parent": 149,
+          "body": 2147483647,
+          "name": "P-Receiver"
+        },
+        {
+          "key": 153,
+          "parent": 152,
+          "body": 2147483647,
+          "name": "P-Mag"
+        },
+        {
+          "key": 154,
+          "parent": 171,
+          "body": 2147483647,
+          "name": "P-Scope"
+        },
+        {
+          "key": 155,
+          "parent": 152,
+          "body": 2147483647,
+          "name": "P-ModChargingHandle"
+        },
+        {
+          "key": 156,
+          "parent": 172,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild1Helper"
+        },
+        {
+          "key": 157,
+          "parent": 173,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild3"
+        },
+        {
+          "key": 158,
+          "parent": 173,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild4"
+        },
+        {
+          "key": 159,
+          "parent": 173,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild5"
+        },
+        {
+          "key": 160,
+          "parent": 173,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild2"
+        },
+        {
+          "key": 161,
+          "parent": 173,
+          "body": 2147483647,
+          "name": "WeaponMagazineHelper"
+        },
+        {
+          "key": 162,
+          "parent": 152,
+          "body": 2147483647,
+          "name": "WeaponBolt"
+        },
+        {
+          "key": 163,
+          "parent": 162,
+          "body": 2147483647,
+          "name": "WeaponBoltHelper"
+        },
+        {
+          "key": 164,
+          "parent": 152,
+          "body": 2147483647,
+          "name": "WeaponExtra2"
+        },
+        {
+          "key": 165,
+          "parent": 164,
+          "body": 2147483647,
+          "name": "WeaponExtra2Helper"
+        },
+        {
+          "key": 166,
+          "parent": 152,
+          "body": 2147483647,
+          "name": "WeaponTrigger"
+        },
+        {
+          "key": 167,
+          "parent": 166,
+          "body": 2147483647,
+          "name": "WeaponTriggerHelper"
+        },
+        {
+          "key": 168,
+          "parent": 152,
+          "body": 2147483647,
+          "name": "WeaponOptics1"
+        },
+        {
+          "key": 169,
+          "parent": 168,
+          "body": 2147483647,
+          "name": "WeaponOptics1Helper"
+        },
+        {
+          "key": 170,
+          "parent": 152,
+          "body": 2147483647,
+          "name": "WeaponOptics2"
+        },
+        {
+          "key": 171,
+          "parent": 152,
+          "body": 2147483647,
+          "name": "HandmadeARReceiver"
+        },
+        {
+          "key": 172,
+          "parent": 173,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild1"
+        },
+        {
+          "key": 173,
+          "parent": 153,
+          "body": 2147483647,
+          "name": "WeaponMagazine"
+        },
+        {
+          "key": 174,
+          "parent": 148,
+          "body": 2147483647,
+          "name": "CFrontSight"
+        },
+        {
+          "key": 175,
+          "parent": 174,
+          "body": 2147483647,
+          "name": "FrontSight"
+        },
+        {
+          "key": 176,
+          "parent": 171,
+          "body": 2147483647,
+          "name": "Receiver"
+        },
+        {
+          "key": 177,
+          "parent": 171,
+          "body": 2147483647,
+          "name": "ProjectileNode"
+        },
+        {
+          "key": 178,
+          "parent": 155,
+          "body": 2147483647,
+          "name": "WeaponExtra1"
+        },
+        {
+          "key": 179,
+          "parent": 178,
+          "body": 2147483647,
+          "name": "WeaponExtra1Helper"
+        },
+        {
+          "key": 180,
+          "parent": 171,
+          "body": 958,
+          "name": "Upper:0"
+        },
+        {
+          "key": 181,
+          "parent": 171,
+          "body": 2147483647,
+          "name": "Magwell:0"
+        },
+        {
+          "key": 182,
+          "parent": 171,
+          "body": 960,
+          "name": "Mag Release:0"
+        },
+        {
+          "key": 183,
+          "parent": 171,
+          "body": 959,
+          "name": "M4X_BufferTube_02_low:0"
+        },
+        {
+          "key": 184,
+          "parent": 171,
+          "body": 961,
+          "name": "M4X_LowerReceiver_16_low:0"
+        },
+        {
+          "key": 185,
+          "parent": 163,
+          "body": 982,
+          "name": "Bolt:0"
+        },
+        {
+          "key": 186,
+          "parent": 165,
+          "body": 981,
+          "name": "WeaponExtra2Helper:41"
+        },
+        {
+          "key": 187,
+          "parent": 167,
+          "body": 963,
+          "name": "Trigger:0"
+        },
+        {
+          "key": 188,
+          "parent": 151,
+          "body": 950,
+          "name": "PistolGrip_stdout"
+        },
+        {
+          "key": 189,
+          "parent": 179,
+          "body": 949,
+          "name": "M4_ChargingHandle_00_low:0"
+        },
+        {
+          "key": 190,
+          "parent": 171,
+          "body": 962,
+          "name": "Selector:0"
+        },
+        {
+          "key": 191,
+          "parent": 198,
+          "body": 954,
+          "name": "Stock:0"
+        },
+        {
+          "key": 192,
+          "parent": 198,
+          "body": 953,
+          "name": "StockTube:0"
+        },
+        {
+          "key": 193,
+          "parent": 148,
+          "body": 957,
+          "name": "rail_ar_mk4_10fed:0"
+        },
+        {
+          "key": 194,
+          "parent": 175,
+          "body": 956,
+          "name": "FrontSight:0"
+        },
+        {
+          "key": 195,
+          "parent": 161,
+          "body": 952,
+          "name": "MagBullet:0"
+        },
+        {
+          "key": 196,
+          "parent": 161,
+          "body": 951,
+          "name": "Stanag_EndPlate_low:0"
+        },
+        {
+          "key": 197,
+          "parent": 161,
+          "body": 2147483647,
+          "name": "Cube.001:0"
+        },
+        {
+          "key": 198,
+          "parent": 171,
+          "body": 2147483647,
+          "name": "P-Grip"
+        }
+      ]
+    },
+    {
+      "session": "2026-10-01 12:08",
+      "selection": "2026-10-01 12:09:58.752 [info] Selected slide profile=e636e4921bd3df66ff459235748c15c03b880a80b8e0a702785d3b524db44ab1 receiver=2C000FBE magazine=2C000FB9 followers=2 samples=9",
+      "failure": "2026-10-01 12:09:58.752 [warning] Slide sources status=2 failedTrack=0 colliders=0 catalog=60",
+      "sources": [
+        {
+          "key": 256,
+          "parent": 257,
+          "body": 2147483647,
+          "name": "P-Grip"
+        },
+        {
+          "key": 257,
+          "parent": 285,
+          "body": 2147483647,
+          "name": "HandmadeARReceiver"
+        },
+        {
+          "key": 258,
+          "parent": 257,
+          "body": 2147483647,
+          "name": "Receiver"
+        },
+        {
+          "key": 259,
+          "parent": 288,
+          "body": 2147483647,
+          "name": "WeaponExtra1"
+        },
+        {
+          "key": 260,
+          "parent": 256,
+          "body": 2147483647,
+          "name": "CStock"
+        },
+        {
+          "key": 261,
+          "parent": 259,
+          "body": 2147483647,
+          "name": "WeaponExtra1Helper"
+        },
+        {
+          "key": 262,
+          "parent": 285,
+          "body": 2147483647,
+          "name": "WeaponOptics2"
+        },
+        {
+          "key": 263,
+          "parent": 0,
+          "body": 2147483647,
+          "name": "Weapon"
+        },
+        {
+          "key": 264,
+          "parent": 272,
+          "body": 2147483647,
+          "name": "WeaponExtra2Helper"
+        },
+        {
+          "key": 265,
+          "parent": 281,
+          "body": 2147483647,
+          "name": "WeaponBoltHelper"
+        },
+        {
+          "key": 266,
+          "parent": 267,
+          "body": 2147483647,
+          "name": "WeaponTriggerHelper"
+        },
+        {
+          "key": 267,
+          "parent": 285,
+          "body": 2147483647,
+          "name": "WeaponTrigger"
+        },
+        {
+          "key": 268,
+          "parent": 275,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild2"
+        },
+        {
+          "key": 269,
+          "parent": 285,
+          "body": 2147483647,
+          "name": "WeaponOptics1"
+        },
+        {
+          "key": 270,
+          "parent": 280,
+          "body": 2147483647,
+          "name": "FrontSight"
+        },
+        {
+          "key": 271,
+          "parent": 275,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild4"
+        },
+        {
+          "key": 272,
+          "parent": 285,
+          "body": 2147483647,
+          "name": "WeaponExtra2"
+        },
+        {
+          "key": 273,
+          "parent": 275,
+          "body": 2147483647,
+          "name": "WeaponMagazineHelper"
+        },
+        {
+          "key": 274,
+          "parent": 269,
+          "body": 2147483647,
+          "name": "WeaponOptics1Helper"
+        },
+        {
+          "key": 275,
+          "parent": 287,
+          "body": 2147483647,
+          "name": "WeaponMagazine"
+        },
+        {
+          "key": 276,
+          "parent": 275,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild3"
+        },
+        {
+          "key": 277,
+          "parent": 278,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild1Helper"
+        },
+        {
+          "key": 278,
+          "parent": 275,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild1"
+        },
+        {
+          "key": 279,
+          "parent": 275,
+          "body": 2147483647,
+          "name": "WeaponMagazineChild5"
+        },
+        {
+          "key": 280,
+          "parent": 284,
+          "body": 2147483647,
+          "name": "CFrontSight"
+        },
+        {
+          "key": 281,
+          "parent": 285,
+          "body": 2147483647,
+          "name": "WeaponBolt"
+        },
+        {
+          "key": 282,
+          "parent": 257,
+          "body": 2147483647,
+          "name": "P-Scope"
+        },
+        {
+          "key": 283,
+          "parent": 263,
+          "body": 2147483647,
+          "name": "Weapon  (2C000F9D)"
+        },
+        {
+          "key": 284,
+          "parent": 257,
+          "body": 2147483647,
+          "name": "P-Barrel"
+        },
+        {
+          "key": 285,
+          "parent": 283,
+          "body": 2147483647,
+          "name": "P-Receiver"
+        },
+        {
+          "key": 286,
+          "parent": 285,
+          "body": 2147483647,
+          "name": "P-ModPistolGrip"
+        },
+        {
+          "key": 287,
+          "parent": 285,
+          "body": 2147483647,
+          "name": "P-Mag"
+        },
+        {
+          "key": 288,
+          "parent": 285,
+          "body": 2147483647,
+          "name": "P-ModChargingHandle"
+        },
+        {
+          "key": 289,
+          "parent": 284,
+          "body": 2147483647,
+          "name": "Barrel:7"
+        },
+        {
+          "key": 290,
+          "parent": 257,
+          "body": 2147483647,
+          "name": "Magwell:0"
+        },
+        {
+          "key": 291,
+          "parent": 256,
+          "body": 962,
+          "name": "M4X_BufferTube_00_low:0"
+        },
+        {
+          "key": 292,
+          "parent": 256,
+          "body": 2147483647,
+          "name": "StockTube:0"
+        },
+        {
+          "key": 293,
+          "parent": 260,
+          "body": 963,
+          "name": "Stock_DD:0"
+        },
+        {
+          "key": 294,
+          "parent": 284,
+          "body": 957,
+          "name": ":70"
+        },
+        {
+          "key": 295,
+          "parent": 284,
+          "body": 959,
+          "name": "M4X_Gasblock_M4A1_04_low_Mesh.008:0"
+        },
+        {
+          "key": 296,
+          "parent": 257,
+          "body": 953,
+          "name": "M4X_BufferTube_02_low:0"
+        },
+        {
+          "key": 297,
+          "parent": 284,
+          "body": 2147483647,
+          "name": "Barrel:13"
+        },
+        {
+          "key": 298,
+          "parent": 284,
+          "body": 958,
+          "name": "M4X_HG_DDFSP_Mesh.003:0"
+        },
+        {
+          "key": 299,
+          "parent": 284,
+          "body": 2147483647,
+          "name": "clamp_low:0"
+        },
+        {
+          "key": 300,
+          "parent": 284,
+          "body": 2147483647,
+          "name": "clamp2_low:0"
+        },
+        {
+          "key": 301,
+          "parent": 256,
+          "body": 961,
+          "name": "M4X_BufferTube_01_low:0"
+        },
+        {
+          "key": 302,
+          "parent": 257,
+          "body": 954,
+          "name": "Upper:0"
+        },
+        {
+          "key": 303,
+          "parent": 261,
+          "body": 918,
+          "name": "M4_ChargingHandle_00_low:0"
+        },
+        {
+          "key": 304,
+          "parent": 284,
+          "body": 956,
+          "name": "Barrel:18"
+        },
+        {
+          "key": 305,
+          "parent": 257,
+          "body": 952,
+          "name": "Mag Release:0"
+        },
+        {
+          "key": 306,
+          "parent": 270,
+          "body": 960,
+          "name": "FrontSight:0"
+        },
+        {
+          "key": 307,
+          "parent": 273,
+          "body": 982,
+          "name": "MagBullet:0"
+        },
+        {
+          "key": 308,
+          "parent": 273,
+          "body": 917,
+          "name": "Stanag_EndPlate_low:0"
+        },
+        {
+          "key": 309,
+          "parent": 273,
+          "body": 920,
+          "name": "Cube.001:0"
+        },
+        {
+          "key": 310,
+          "parent": 286,
+          "body": 919,
+          "name": "PistolGrip_stdout"
+        },
+        {
+          "key": 311,
+          "parent": 265,
+          "body": 941,
+          "name": "Bolt:0"
+        },
+        {
+          "key": 312,
+          "parent": 264,
+          "body": 942,
+          "name": "WeaponExtra2Helper:41"
+        },
+        {
+          "key": 313,
+          "parent": 266,
+          "body": 949,
+          "name": "Trigger:0"
+        },
+        {
+          "key": 314,
+          "parent": 257,
+          "body": 950,
+          "name": "Selector:0"
+        },
+        {
+          "key": 315,
+          "parent": 257,
+          "body": 951,
+          "name": "M4X_LowerReceiver_16_low:0"
+        }
+      ]
+    }
+  ]
+}

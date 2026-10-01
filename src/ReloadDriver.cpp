@@ -16,9 +16,15 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
     if(!clear())return false;
     magazineSources_[0]=resolveSource(profile.fullPath,binding.weaponForm,binding.generation,sources);
     magazineSources_[1]=profile.sharedBody?magazineSources_[0]:resolveSource(profile.emptyPath,binding.weaponForm,binding.generation,sources);
-    if(!magazineSources_[0]||!magazineSources_[1])return false;
+    if(!magazineSources_[0]||!magazineSources_[1]) {
+        spdlog::warn("Magazine source binding failed: weapon={:08X} magazine={:06X} full={} empty={} paths='{}'/'{}'",
+            binding.weaponForm,profile.record.localId,magazineSources_[0],magazineSources_[1],profile.fullPath,profile.emptyPath);return false;
+    }
     parkedMagazineSource_=profile.parkedMagazinePath.empty()?0:resolveSource(profile.parkedMagazinePath,binding.weaponForm,binding.generation,sources);
-    if(!profile.parkedMagazinePath.empty()&&!parkedMagazineSource_)return false;
+    if(!profile.parkedMagazinePath.empty()&&!parkedMagazineSource_) {
+        spdlog::warn("Magazine spare binding failed: weapon={:08X} magazine={:06X} path='{}' missing or ambiguous",
+            binding.weaponForm,profile.record.localId,profile.parkedMagazinePath);return false;
+    }
     std::uint32_t count{};
     if(!native_.count(binding.weaponForm,count)||!native_.bindMagazine(profile,api_.slide.owner,*api_.slide.parts,binding.weaponForm,binding.generation,sources))return false;
     profile_=&profile;binding_=binding;lastCount_=count;chambered_=count>0;

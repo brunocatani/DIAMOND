@@ -72,6 +72,9 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
         // MK18 mounts these separate NIF roots beneath the receiver's WEAPON.
         if(value=="Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
         if(value=="ChargingHandle")return childBone=="WeaponExtra1";
+        // Native MK18 attachment assembly renames the handle root to its
+        // connection slot. The driven bone and complete ancestry still match.
+        if(value=="P-ModChargingHandle")return childBone=="WeaponExtra1";
         if(!value.starts_with("Weapon  (")||value.size()!=18||value.back()!=')')return false;
         std::uint32_t form{};const auto* first=value.data()+9;const auto* last=value.data()+17;
         const auto parsed=std::from_chars(first,last,form,16);

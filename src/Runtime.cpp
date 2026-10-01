@@ -354,6 +354,9 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     if(magazine!=magazines.end()) {
         const auto sound=std::find_if(sounds.begin(),sounds.end(),[&](const auto& value){return value.weapon==pack_->weapon&&value.magazine==magazineRecord;});
         if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds.end()?nullptr:&*sound)) {
+            // One dump per binding attempt, like operating-source rejection.
+            // Preserve the real ancestry when a native clone cannot be built.
+            for(std::uint32_t n=0;n<copied;++n)spdlog::info("Reload source key={} parent={} body={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].bodyId,sources_[n].name);
             clearMechanisms();report(13,"reload scene/native binding failed; no physical reload authority acquired");return;
         }
         slide_.externalControl(true);

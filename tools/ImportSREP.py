@@ -59,10 +59,12 @@ def main():
             item = {'record':record,'model':model,'capacity':capacity,'rail':rail,'seat':full['poses'][0],
                     'fullName':'WeaponMagazine','emptyName':'WeaponMagazine','grip':grips['left'],'rightGrip':grips['right'],
                     'modelInMagazine':pose(conversion),'sourceRecipeId':recipe['id'],
-                    'parts':[{'name':t['anchor']['name'],'pose':t['poses'][0]} for t in tracks if t['anchor']['name'].startswith('WeaponMagazine') and min(t['poses'][0][7:])>1e-5],
+                    # Keep geometry and every animated ancestor. Maker's empty
+                    # timing-only skeleton helpers are not a live NIF contract.
+                    'parts':[{'name':t['anchor']['name'],'pose':t['poses'][0]} for t in tracks if t['surface'] and t['anchor']['name'].startswith('WeaponMagazine') and min(t['poses'][0][7:])>1e-5],
                     'motion':[{'progress':s['progress'],'pose':pose(matrix(s['deltaInWeapon']))} for s in rail.get('motionSamples',[])],
                     'worldFull':f'DIAMOND.esp:{next_form:06x}','worldEmpty':f'DIAMOND.esp:{next_form+1:06x}','emptyHidePrefix':''}
-            if embedded:item['parkedMagazinePath']='Weapon/MagHelperRotate/MagHelper'
+            if embedded:item['parkedMagazinePath']='Weapon/WeaponOptics2/MagHelperRotate/MagHelper'
             glb = args.source/(model.replace('\\','_').replace('/','_').rsplit('.',1)[0]+'.glb')
             inputs[str(glb)] = hashlib.sha256(glb.read_bytes()).hexdigest()
             payload = []

@@ -229,7 +229,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         for(std::size_t i=0;i<s.cloneCount;++i)if(s.cloneNodes[i]->name.c_str()&&part.name==s.cloneNodes[i]->name.c_str()) {
             if(match)return reject("authored magazine part name is ambiguous in clone");match=s.cloneNodes[i];
         }
-        if(!match)return reject("authored magazine part is absent in clone");
+        if(!match){spdlog::warn("Missing magazine clone part '{}' for magazine {:06X} model '{}'",part.name,p.record.localId,p.model);return reject("authored magazine part is absent in clone");}
         match->world=copy(part.weaponLocal); // temporary authored coordinate frame
         if(p.sharedBody&&!p.hasPayloadSelector())setCull(match,false); // Restore the exported loaded presentation, not a post-shot cull.
     }

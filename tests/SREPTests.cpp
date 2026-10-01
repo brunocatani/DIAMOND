@@ -57,6 +57,9 @@ int main(int argc,char** argv) {
             entries.push_back(blocked);state.entryCount=3;assert(selectSlideVariant(resolved,state,entries)<0);
         }
         for(const auto& m:mags) {
+            assert(m.parts.size()==1&&m.parts.front().name=="WeaponMagazine");
+            if(std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),m.record)!=pack.embeddedMagazineReceivers.end())
+                assert(m.parkedMagazinePath=="Weapon/WeaponOptics2/MagHelperRotate/MagHelper");
             assert(worlds.insert(m.fullForm.localId).second&&worlds.insert(m.emptyForm.localId).second);
             assert(m.rightGrip.hand==Hand::Right&&m.handInMagazine.scale>0&&m.rightGrip.placement.scale>0);
         }

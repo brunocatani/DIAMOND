@@ -64,7 +64,7 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
                 p.emptyHideNodes.push_back(std::move(name));
             }
         }
-        if(j.contains("parkedMagazinePath")){p.parkedMagazinePath=j.at("parkedMagazinePath");require(!legacy&&(p.parkedMagazinePath=="Weapon/WeaponExtra3"||p.parkedMagazinePath=="Weapon/MagHelperRotate/MagHelper"),"Unsupported parked magazine root");}
+        if(j.contains("parkedMagazinePath")){p.parkedMagazinePath=j.at("parkedMagazinePath");require(!legacy&&(p.parkedMagazinePath=="Weapon/WeaponExtra3"||p.parkedMagazinePath=="Weapon/WeaponOptics2/MagHelperRotate/MagHelper"),"Unsupported parked magazine root");}
         p.model=j.at("model").get<std::string>();p.capacity=j.at("capacity").get<std::uint32_t>();require(p.capacity>0&&p.capacity<=65535,"Invalid capacity");
         p.sharedBody=j.at("rail").value("sharedBody",false);
         require(j.at("fullName")=="WeaponMagazine"&&j.at("emptyName")== (p.sharedBody?"WeaponMagazine":"WeaponExtra3"),"Unsupported magazine roots");
