@@ -180,11 +180,11 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     auto* full=sourceNode(root,owner,api,generation,fullKey,rootKey);
     auto* empty=sourceNode(root,owner,api,generation,emptyKey,rootKey);
     if(!full||!empty||!full->IsNode()||!full->name.c_str()||!empty->name.c_str()||std::strcmp(full->name.c_str(),"WeaponMagazine")||std::strcmp(empty->name.c_str(),p.sharedBody?"WeaponMagazine":"WeaponExtra3"))return reject("catalog child path does not match native magazine scene");
-    if(!p.emptyHidePrefix.empty()) {
+    if(p.hasPayloadSelector()) {
         std::array<RE::NiAVObject*,256> nodes{};nodes[0]=full;std::size_t count=1;
         for(std::size_t i=0;i<count;++i) {
             auto* current=nodes[i];
-            if(current->name.c_str()&&std::string_view(current->name.c_str()).starts_with(p.emptyHidePrefix)) {
+            if(current->name.c_str()&&p.isPayload(current->name.c_str())) {
                 if(s.payloadCount==s.payloadNodes.size())return reject("too many magazine cartridge nodes");
                 s.payloadNodes[s.payloadCount]=current;s.payloadCulled[s.payloadCount++]=current->GetAppCulled();
             }
@@ -223,7 +223,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         }
         if(!match)return reject("authored magazine part is absent in clone");
         match->world=copy(part.weaponLocal); // temporary authored coordinate frame
-        if(p.sharedBody&&p.emptyHidePrefix.empty())setCull(match,false); // Restore the exported loaded presentation, not a post-shot cull.
+        if(p.sharedBody&&!p.hasPayloadSelector())setCull(match,false); // Restore the exported loaded presentation, not a post-shot cull.
     }
     // Topological traversal: animation tracks supply absolute weapon poses;
     // unanimated helpers retain the cloned local transform.
@@ -248,7 +248,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         auto* current=s.cloneNodes[i];current->collisionObject.reset();current->controllers.reset();
         if(p.sharedBody&&current!=emptyNode&&current->name.c_str()) {
             const std::string_view name=current->name.c_str();
-            const bool cartridge=p.emptyHidePrefix.empty()?std::any_of(p.parts.begin(),p.parts.end(),[&](const auto& part){return part.name!="WeaponMagazine"&&part.name==name;}):name.starts_with(p.emptyHidePrefix);
+            const bool cartridge=p.hasPayloadSelector()?p.isPayload(name):std::any_of(p.parts.begin(),p.parts.end(),[&](const auto& part){return part.name!="WeaponMagazine"&&part.name==name;});
             if(cartridge)setCull(current,true);
         }
         if(auto* shape=current->IsTriShape();shape&&shape->skinInstance)return reject("empty extraction clone is skinned");

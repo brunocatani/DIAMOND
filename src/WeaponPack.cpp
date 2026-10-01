@@ -64,6 +64,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         const std::string type=j.at("mechanism");
         if(type=="ar15")p.mechanism=Mechanism::ChargingHandle;
         else if(type=="m1a")p.mechanism=Mechanism::OperatingHandle;
+        else if(type=="reciprocating-bolt")p.mechanism=Mechanism::ReciprocatingBolt;
         else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
         p.springReturn=p.mechanism!=Mechanism::ManualBolt;p.framePath="Weapon";
         for(const auto& t:v.at("tracks")) {

@@ -9,7 +9,7 @@
 #include <ROCK/Abi.h>
 
 namespace diamond {
-    enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt};
+    enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt,ReciprocatingBolt};
     struct SavedHand {
         rock::api::Hand hand{rock::api::Hand::None};
         rock::api::Transform placement;

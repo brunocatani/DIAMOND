@@ -56,6 +56,14 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
             require(found!=capacities.end(),"Invalid legacy magazine capacity");
             p.fullForm={"diamond.esp",0x800u+2u*static_cast<unsigned>(found-capacities.begin())};p.emptyForm={"diamond.esp",p.fullForm.localId+1};
         }else {p.fullForm=form(j.at("worldFull"));p.emptyForm=form(j.at("worldEmpty"));p.emptyHidePrefix=j.at("emptyHidePrefix");}
+        if(j.contains("emptyHideNodes")) {
+            require(!legacy&&j.at("emptyHideNodes").is_array()&&j.at("emptyHideNodes").size()<=16,"Invalid magazine payload selectors");
+            for(const auto& node:j.at("emptyHideNodes")) {
+                auto name=node.get<std::string>();
+                require(!name.empty()&&name.size()<128&&name!="WeaponMagazine"&&std::find(p.emptyHideNodes.begin(),p.emptyHideNodes.end(),name)==p.emptyHideNodes.end(),"Invalid magazine payload node");
+                p.emptyHideNodes.push_back(std::move(name));
+            }
+        }
         p.model=j.at("model").get<std::string>();p.capacity=j.at("capacity").get<std::uint32_t>();require(p.capacity>0&&p.capacity<=65535,"Invalid capacity");
         p.sharedBody=j.at("rail").value("sharedBody",false);
         require(j.at("fullName")=="WeaponMagazine"&&j.at("emptyName")== (p.sharedBody?"WeaponMagazine":"WeaponExtra3"),"Unsupported magazine roots");
@@ -71,9 +79,15 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
         const auto& grip=j.at("grip");const auto& placement=grip.at("placement");
         require(grip.at("hand")=="left"&&grip.at("convention")=="fallout4-first-person-native-parent-local-v1"&&
             grip.at("rotationLayout")=="row-major-3x3"&&grip.at("units")=="fallout4-game-units"&&
-            placement.at("ownerRecord")==record&&placement.at("ownerModel")==p.model&&(placement.at("anchorName")=="WeaponMagazine"||(!legacy&&placement.at("anchorName")=="Mag"))&&
+            placement.at("ownerRecord")==record&&placement.at("ownerModel")==p.model&&(placement.at("anchorName")=="WeaponMagazine"||(!legacy&&(placement.at("anchorName")=="Mag"||placement.at("anchorName")=="M82Mag10Rd")))&&
             grip.at("fingerLocalTransformMask")==32767,"Magazine grip identity mismatch");
         p.gripId=grip.at("id").get<std::string>();p.handInMagazine=authoringMatrix(placement.at("handInAnchor"));
+        // World geometry uses the animated carrier frame. Some installed
+        // magazines have a nonidentity P-Mag connection inside that carrier.
+        // Keep Maker's original wrist data and convert it exactly once here.
+        const auto modelInMagazine=j.contains("modelInMagazine")?pose(j.at("modelInMagazine")):transform(Pose{});
+        require(!legacy||!j.contains("modelInMagazine"),"Legacy magazine cannot change its model frame");
+        p.handInMagazine=compose(modelInMagazine,p.handInMagazine);
         const auto& fingers=grip.at("fingerLocalTransforms");require(fingers.size()==15,"Incomplete finger pose");
         for(std::size_t i=0;i<15;++i) {
             const auto name="LArm_Finger"+std::to_string(i/3+1)+std::to_string(i%3+1);
@@ -82,6 +96,8 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
         if(!legacy) {
             const auto& right=j.at("rightGrip");require(right.at("hand")=="right"&&right.at("placement").at("ownerRecord")==record&&right.at("fingerLocalTransformMask")==32767,"Right magazine grip identity mismatch");
             p.rightGrip.hand=rock::api::Hand::Right;p.rightGrip.placement=authoringMatrix(right.at("placement").at("handInAnchor"));
+            require(right.at("placement").at("ownerModel")==p.model&&right.at("placement").at("anchorName")==placement.at("anchorName"),"Right magazine anchor mismatch");
+            p.rightGrip.placement=compose(modelInMagazine,p.rightGrip.placement);
             const auto& joints=right.at("fingerLocalTransforms");require(joints.size()==15,"Incomplete right fingers");
             for(std::size_t i=0;i<15;++i){require(joints[i].at("bone")=="RArm_Finger"+std::to_string(i/3+1)+std::to_string(i%3+1),"Invalid right finger order");p.rightGrip.fingers[i]=authoringMatrix(joints[i]);}
             const auto& motion=j.at("motion");require(motion.is_array()&&motion.size()<=8192,"Invalid magazine motion count");

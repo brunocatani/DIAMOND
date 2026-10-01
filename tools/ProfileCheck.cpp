@@ -9,7 +9,7 @@ int main(int argc,char** argv) {
     try {
         if(argc==4){
             const auto records=diamond::loadGrabLocations(argv[2]);std::vector<diamond::FormKey> weapons;std::size_t variants=0;
-            for(const auto* name:{"Glock","RU556","M1A","Timberwolf"}){
+            for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos"}){
                 auto pack=diamond::loadSlidePack(std::filesystem::path(argv[3])/(std::string(name)+".json"));
                 weapons.push_back(pack.weapon);const auto matches=diamond::applyGrabLocations(pack,records);variants+=matches;
                 std::cout<<name<<": "<<matches<<" variants with authored grab locations\n";

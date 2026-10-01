@@ -27,7 +27,7 @@ void Runtime::load(const std::filesystem::path& path) {
         locations=loadGrabLocations(file);
         spdlog::info("Imported authored operating grab policies={}",locations.size());
     }catch(const std::exception& error){spdlog::error("Physical reload disabled: invalid grab locations: {}",error.what());return;}
-    for(const auto* name:{"Glock","RU556","M1A","Timberwolf"}) {
+    for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos"}) {
         const auto profilePath=path.parent_path()/(std::string(name)+".json");
         try {
             auto pack=loadSlidePack(profilePath);

@@ -1,0 +1,395 @@
+{
+  "inputsSha256": {
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\L118A2-00000f-simulation.json": "a6081234d2f78095c2b3d2b983f572e423e9555171540e974ae6ce5d417b0afa",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\L118A2-00000f-reload_bundle.json": "e02d5116cb079601ed3e719257bda4ded2cda98aa6bf45b35923de45a74de4e2",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\L118A2-00000f-native-seat.json": "be56d172d55a8bf712e3ac6ae15d5dfa530cf3a5a010efaf6594a97ac217a866",
+    "local\\new-rifles\\exports\\l118-standard.glb": "f9a98cd5daa48ceeaabb9e47576657d21d58c69a99b61d6fe109505de29120b3",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\L118A2-000012-simulation.json": "e33b36c5ee3302e0a9ef5c0b1c6d7691c5e50b400444b7ae7c48aababdaadb7c",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\L118A2-000012-reload_bundle.json": "2de9240b582c182673a40347c36393077e09eafe1248701e4d168bea2f0f126f",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\L118A2-000012-native-seat.json": "c76c419348a5f22d1a5d14a26427a4c6713f6031e8daaae54c76521293589447",
+    "local\\new-rifles\\exports\\l118-extended.glb": "43defd5eb02dedd4d61a3d076340f108ad45eea7c8d9d86dff708134a3eb7d7d",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\Thanatos-000588-simulation.json": "021d67b6f1dc7be2831c866b91350e7fe8190d304ad2bc7ecf7a93172f987883",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\Thanatos-000588-reload_bundle.json": "e6fb05b6badd81256cfbdec62bc5fd7cfa024d5a10900981fa440ce2942c8e8a",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\Thanatos-000588-native-seat.json": "6bd89d3ad422c488ab3b6daae5fcd0a0cebefaaffa6c0f4fdb3c3ac77365f27f",
+    "local\\new-rifles\\exports\\thanatos-standard.glb": "9702a785fdf35cc9b4524d6c33b1efa7dee68a210c11ea9e994ba82ce710a8c1",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\Thanatos-000589-simulation.json": "f85bf478585c6f353ad5017c6f103f111faaaba37480648d946a5566ed97c78e",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\Thanatos-000589-reload_bundle.json": "f3a29814fa5793033f7008f4f75c83c39ef26ecf430fa0580000d3ea3587fdb4",
+    "F:\\fo4dev\\personal_devtools\\reload_maker_v2\\local\\new-rifles\\validated\\Thanatos-000589-native-seat.json": "a39c6e2e01f52f9707dc34a20548e1ac3d4b80b225a0d949037d5d8fcaac687d",
+    "local\\new-rifles\\exports\\thanatos-quick.glb": "0a330cf0db766249e7721fc0848bae9b969373be681ac91aa2f9b943adb0fad7",
+    "local\\new-rifles\\input\\Meshes\\Weapons\\L118\\L118A2Receiver.nif": "4e9040c5dd0ff67b8ec90e2b9dbb544c617ca56ededcb7c0d9d12f9eed5db60e",
+    "local\\new-rifles\\input\\Meshes\\Weapons\\L118\\MagExtended.nif": "5a72fe35d43ed1fac2bcf9dc3b54fdf4221b165c6036bb7c00d76879cd36c840",
+    "local\\new-rifles\\input\\Meshes\\Weapons\\L118\\MagStandard.nif": "12b56946c31f99432547c876ac3914de8a965d0d6bce924d7e4c950a6bbfbd11",
+    "local\\new-rifles\\input\\Meshes\\Weapons\\DamnApocalypse\\M107\\BarrettMag.nif": "d3b13b23038e8d418c827bdc705ce181adab9243e6d9685ea2cbe88cb9cfca18",
+    "local\\new-rifles\\input\\Meshes\\Weapons\\DamnApocalypse\\M107\\BarrettMagQuick.nif": "afcbe17f1f16da2942cb4ec065ca9b576bee79c03d1ce474298e70c632e59234",
+    "local\\new-rifles\\input\\Meshes\\Weapons\\DamnApocalypse\\M107\\BarrettRec.nif": "95b3af43b081f6e477719efa7ecd62896ca01a76f500aeec9df3e7e56f47857c"
+  },
+  "jobs": [
+    {
+      "name": "L118A200000FFull",
+      "form": 2090,
+      "model": "Weapons\\L118\\MagStandard.nif",
+      "record": "L118A2.esp:00000f",
+      "family": "L118A2",
+      "capacity": 5,
+      "full": true,
+      "mass": 0.355,
+      "minimum": [
+        -0.7726421436312839,
+        -3.5468914585997946,
+        -5.955423569846133
+      ],
+      "maximum": [
+        1.32501413369403,
+        3.9413897279887897,
+        2.5693284187518457
+      ],
+      "triangles": 8506,
+      "hidden": [
+        "ammo_338_LM_v013:0",
+        "ammo_338_LM_v014:0",
+        "ammo_338_LM_v015:0",
+        "ammo_338_LM_v021:0",
+        "ammo_338_LM_v022:0",
+        "ammo_338_LM_v023:0",
+        "ammo_338_LM_v029:0",
+        "ammo_338_LM_v030:0",
+        "ammo_338_LM_v031:0",
+        "ammo_338_LM_v037:0",
+        "ammo_338_LM_v038:0",
+        "ammo_338_LM_v039:0",
+        ":76",
+        ":78",
+        ":80"
+      ],
+      "sourceRecipe": "1b643d7b4a786d0f1ad882810a9a8db43f4086b4c597980edb8602dffc573a5d",
+      "modelInMagazine": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Materials\\Weapons\\L118\\338Brass.BGSM",
+        "Materials\\Weapons\\L118\\338CopperProjectile.BGSM",
+        "Materials\\Weapons\\L118\\Mag5.bgsm"
+      ]
+    },
+    {
+      "name": "L118A200000FEmpty",
+      "form": 2091,
+      "model": "Weapons\\L118\\MagStandard.nif",
+      "record": "L118A2.esp:00000f",
+      "family": "L118A2",
+      "capacity": 5,
+      "full": false,
+      "mass": 0.13,
+      "minimum": [
+        -0.7726421436312839,
+        -3.5468914585997946,
+        -5.955423569846133
+      ],
+      "maximum": [
+        1.32501413369403,
+        3.9413897279887897,
+        2.372701662940512
+      ],
+      "triangles": 1246,
+      "hidden": [
+        "GoL96.nif",
+        "Booolet:71"
+      ],
+      "sourceRecipe": "1b643d7b4a786d0f1ad882810a9a8db43f4086b4c597980edb8602dffc573a5d",
+      "modelInMagazine": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Materials\\Weapons\\L118\\Mag5.bgsm"
+      ]
+    },
+    {
+      "name": "L118A2000012Full",
+      "form": 2092,
+      "model": "Weapons\\L118\\MagExtended.nif",
+      "record": "L118A2.esp:000012",
+      "family": "L118A2",
+      "capacity": 10,
+      "full": true,
+      "mass": 0.59,
+      "minimum": [
+        -0.7726421436312839,
+        -3.54689041564888,
+        -11.828886125031419
+      ],
+      "maximum": [
+        1.32501413369403,
+        3.9413907709397042,
+        2.569336048146377
+      ],
+      "triangles": 16246,
+      "hidden": [
+        "ammo_338_LM_v013:0",
+        "ammo_338_LM_v014:0",
+        "ammo_338_LM_v015:0",
+        "ammo_338_LM_v021:0",
+        "ammo_338_LM_v022:0",
+        "ammo_338_LM_v023:0",
+        "ammo_338_LM_v029:0",
+        "ammo_338_LM_v030:0",
+        "ammo_338_LM_v031:0",
+        "ammo_338_LM_v037:0",
+        "ammo_338_LM_v038:0",
+        "ammo_338_LM_v039:0",
+        "ammo_338_LM_v046:0",
+        "ammo_338_LM_v047:0",
+        "ammo_338_LM_v048:0",
+        "ammo_338_LM_v053:0",
+        "ammo_338_LM_v054:0",
+        "ammo_338_LM_v055:0",
+        "ammo_338_LM_v061:0",
+        "ammo_338_LM_v062:0",
+        "ammo_338_LM_v069:0",
+        "ammo_338_LM_v070:0",
+        "ammo_338_LM_v071:0",
+        "ammo_338_LM_v077:0",
+        "ammo_338_LM_v078:0",
+        "ammo_338_LM_v079:0",
+        "ammo_338_LM_v007:0",
+        "ammo_338_LM_v006:0",
+        "ammo_338_LM_v008:0"
+      ],
+      "sourceRecipe": "a3090ff80ff268fa660fe0580bc0083397224dbf040be7cd9bba03a4cb9885c7",
+      "modelInMagazine": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Materials\\Weapons\\L118\\338Brass.BGSM",
+        "Materials\\Weapons\\L118\\338CopperProjectile.BGSM",
+        "Materials\\Weapons\\L118\\Mag10.bgsm"
+      ]
+    },
+    {
+      "name": "L118A2000012Empty",
+      "form": 2093,
+      "model": "Weapons\\L118\\MagExtended.nif",
+      "record": "L118A2.esp:000012",
+      "family": "L118A2",
+      "capacity": 10,
+      "full": false,
+      "mass": 0.13999999999999999,
+      "minimum": [
+        -0.7726421436312839,
+        -3.54689041564888,
+        -11.828886125031419
+      ],
+      "maximum": [
+        1.32501413369403,
+        3.9413907709397042,
+        2.3742384511133294
+      ],
+      "triangles": 1246,
+      "hidden": [
+        "GoL96.nif",
+        "Helpernode",
+        "WeaponMagazineChild1:99"
+      ],
+      "sourceRecipe": "a3090ff80ff268fa660fe0580bc0083397224dbf040be7cd9bba03a4cb9885c7",
+      "modelInMagazine": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Materials\\Weapons\\L118\\Mag10.bgsm"
+      ]
+    },
+    {
+      "name": "Thanatos000588Full",
+      "form": 2094,
+      "model": "Weapons\\DamnApocalypse\\M107\\BarrettMag.nif",
+      "record": "DiaRifles.esp:000588",
+      "family": "Thanatos",
+      "capacity": 10,
+      "full": true,
+      "mass": 1.5,
+      "minimum": [
+        -1.3963087270583876,
+        -1.2145596904051195,
+        -7.724393932903704
+      ],
+      "maximum": [
+        1.490412474569478,
+        10.129196508349049,
+        3.736379740104528
+      ],
+      "triangles": 618,
+      "hidden": [],
+      "sourceRecipe": "9b2cc5592e591264afc9729c209dfbc19a5b6510286a49e95962cc66d2387d59",
+      "modelInMagazine": [
+        0.04705105555817573,
+        4.801075717632635,
+        3.7365275109815737,
+        -1.4120740675842868e-06,
+        -5.809210831579363e-08,
+        6.909206816327055e-08,
+        0.999999999998999,
+        1.0000000000000002,
+        1.0000000000000002,
+        1.0000000000000002
+      ],
+      "materials": [
+        "Materials\\Weapons\\DamnApocalypse\\M107\\BarrettMetal.bgsm"
+      ]
+    },
+    {
+      "name": "Thanatos000588Empty",
+      "form": 2095,
+      "model": "Weapons\\DamnApocalypse\\M107\\BarrettMag.nif",
+      "record": "DiaRifles.esp:000588",
+      "family": "Thanatos",
+      "capacity": 10,
+      "full": false,
+      "mass": 0.35,
+      "minimum": [
+        -1.3963087270583876,
+        -1.2145596904051195,
+        -7.724393932903704
+      ],
+      "maximum": [
+        1.490412474569478,
+        10.129196508349049,
+        3.736379740104528
+      ],
+      "triangles": 618,
+      "hidden": [],
+      "sourceRecipe": "9b2cc5592e591264afc9729c209dfbc19a5b6510286a49e95962cc66d2387d59",
+      "modelInMagazine": [
+        0.04705105555817573,
+        4.801075717632635,
+        3.7365275109815737,
+        -1.4120740675842868e-06,
+        -5.809210831579363e-08,
+        6.909206816327055e-08,
+        0.999999999998999,
+        1.0000000000000002,
+        1.0000000000000002,
+        1.0000000000000002
+      ],
+      "materials": [
+        "Materials\\Weapons\\DamnApocalypse\\M107\\BarrettMetal.bgsm"
+      ]
+    },
+    {
+      "name": "Thanatos000589Full",
+      "form": 2096,
+      "model": "Weapons\\DamnApocalypse\\M107\\BarrettMagQuick.nif",
+      "record": "DiaRifles.esp:000589",
+      "family": "Thanatos",
+      "capacity": 10,
+      "full": true,
+      "mass": 1.5,
+      "minimum": [
+        -1.4256050217152834,
+        -1.2145596904051195,
+        -7.724393932903704
+      ],
+      "maximum": [
+        1.5197093093021954,
+        10.129196508349049,
+        3.736379740104528
+      ],
+      "triangles": 646,
+      "hidden": [],
+      "sourceRecipe": "0c1bd69916888fd294f7589b10680f5f11b00bde55912d75d8476240800b6d62",
+      "modelInMagazine": [
+        0.04705105555817573,
+        4.801075717632635,
+        3.7365275109815737,
+        -1.4120740675842868e-06,
+        -5.809210831579363e-08,
+        6.909206816327055e-08,
+        0.999999999998999,
+        1.0000000000000002,
+        1.0000000000000002,
+        1.0000000000000002
+      ],
+      "materials": [
+        "Materials\\Shared\\DamnApocalypse\\Misc\\AntistarTapeDark.bgsm",
+        "Materials\\Weapons\\DamnApocalypse\\M107\\BarrettMetal.bgsm"
+      ]
+    },
+    {
+      "name": "Thanatos000589Empty",
+      "form": 2097,
+      "model": "Weapons\\DamnApocalypse\\M107\\BarrettMagQuick.nif",
+      "record": "DiaRifles.esp:000589",
+      "family": "Thanatos",
+      "capacity": 10,
+      "full": false,
+      "mass": 0.35,
+      "minimum": [
+        -1.4256050217152834,
+        -1.2145596904051195,
+        -7.724393932903704
+      ],
+      "maximum": [
+        1.5197093093021954,
+        10.129196508349049,
+        3.736379740104528
+      ],
+      "triangles": 646,
+      "hidden": [],
+      "sourceRecipe": "0c1bd69916888fd294f7589b10680f5f11b00bde55912d75d8476240800b6d62",
+      "modelInMagazine": [
+        0.04705105555817573,
+        4.801075717632635,
+        3.7365275109815737,
+        -1.4120740675842868e-06,
+        -5.809210831579363e-08,
+        6.909206816327055e-08,
+        0.999999999998999,
+        1.0000000000000002,
+        1.0000000000000002,
+        1.0000000000000002
+      ],
+      "materials": [
+        "Materials\\Shared\\DamnApocalypse\\Misc\\AntistarTapeDark.bgsm",
+        "Materials\\Weapons\\DamnApocalypse\\M107\\BarrettMetal.bgsm"
+      ]
+    }
+  ],
+  "authoring": "Reload Maker V2 native 120 Hz source exports; right operating grip; both magazine hands; exact bolt-tip triangles.",
+  "physics": "Native compound convex collision serialized with Elric; layer 4; mass is initial tuning, not measured. Thanatos 0.35 kg empty/1.5 kg full.",
+  "runtime": "Magazine carrier frame is authority. Thanatos world geometry and wrists both include the nonidentity P-Mag mount. L118 empty excludes MagHelperNode and WeaponMagazineChild1.",
+  "materials": "Original source BGSM paths retained. L118 loose rounds use standard FMJ presentation. Thanatos source magazines contain no separate cartridge meshes."
+}

@@ -4,7 +4,7 @@
 using namespace diamond;
 int main(int argc,char** argv){try{
     assert(argc==2);const std::filesystem::path root=argv[1];std::size_t total=0;
-    for(const auto& [name,count]:std::array<std::pair<const char*,std::size_t>,4>{{{"Glock",7},{"RU556",8},{"M1A",4},{"Timberwolf",2}}}) {
+    for(const auto& [name,count]:std::array<std::pair<const char*,std::size_t>,6>{{{"Glock",7},{"RU556",8},{"M1A",4},{"Timberwolf",2},{"L118A2",2},{"Thanatos",2}}}) {
         const auto pack=loadSlidePack(root/(std::string(name)+".json"));
         const auto profiles=loadSounds(root/(std::string(name)+"Sounds.json"));assert(profiles.size()==count);
         validateSoundCoverage(pack,profiles);total+=profiles.size();

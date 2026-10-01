@@ -33,7 +33,7 @@ bool uuid(std::string_view id) {
 }
 std::string_view group(Mechanism m) {
     switch(m){case Mechanism::Pistol:return "slide";case Mechanism::ChargingHandle:return "charging_handle";
-    case Mechanism::OperatingHandle:return "operating_handle";case Mechanism::ManualBolt:return "bolt";}return {};
+    case Mechanism::OperatingHandle:return "operating_handle";case Mechanism::ManualBolt:case Mechanism::ReciprocatingBolt:return "bolt";}return {};
 }
 }
 std::vector<GrabLocations> parseGrabLocations(std::string_view bytes) {

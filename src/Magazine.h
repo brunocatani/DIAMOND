@@ -7,6 +7,13 @@ namespace diamond {
         FormKey fullForm,emptyForm;
         std::string model,gripId;
         std::string fullPath{"Weapon/WeaponMagazine"},emptyPath{"Weapon/WeaponExtra3"},emptyHidePrefix;
+        std::vector<std::string> emptyHideNodes;
+        bool hasPayloadSelector() const noexcept {return !emptyHidePrefix.empty()||!emptyHideNodes.empty();}
+        bool isPayload(std::string_view name) const noexcept {
+            if(!emptyHidePrefix.empty()&&name.starts_with(emptyHidePrefix))return true;
+            for(const auto& node:emptyHideNodes)if(name==node)return true;
+            return false;
+        }
         std::uint32_t capacity{};
         bool sharedBody{}; // Exported full/empty tracks resolve to one magazine node.
         rock::api::Transform seat,handInMagazine;

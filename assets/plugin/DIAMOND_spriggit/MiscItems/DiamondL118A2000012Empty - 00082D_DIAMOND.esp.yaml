@@ -1,0 +1,13 @@
+FormKey: 00082D:DIAMOND.esp
+EditorID: DiamondL118A2000012Empty
+ObjectBounds:
+  First: -1, -4, -12
+  Second: 2, 4, 3
+Name:
+  TargetLanguage: English
+  Value: L118A2 10-round magazine (empty)
+Model:
+  File: DIAMOND\L118A2000012Empty.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.14

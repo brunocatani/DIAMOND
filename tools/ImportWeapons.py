@@ -76,12 +76,12 @@ def node_matrix(n):
     return matrix([*n.get('translation', [0]*3), *n.get('rotation', [0, 0, 0, 1]), *n.get('scale', [1]*3)])
 
 
-def geometry(model, recipe, rail, empty=False, empty_frame=None):
+def geometry(model, recipe, rail, empty=False, empty_frame=None, *, source_path=None, manual_magazine=False, model_in_magazine=None):
     """Exact rigid meshes in magazine-anchor space; materials and flags retained."""
-    path = WORK / 'exports' / (Path(model.replace('\\', '/')).stem + '.glb')
+    path = source_path or WORK / 'exports' / (Path(model.replace('\\', '/')).stem + '.glb')
     doc, binary = glb(path)
     source_nodes = doc['nodes']; tracks = recipe['tracks']; seat = matrix(tracks[rail['fullTrack']]['poses'][0])
-    timber = 'Timberwolf' in model; m1a = 'M1A' in model
+    timber = 'Timberwolf' in model or manual_magazine; m1a = 'M1A' in model
     frame = empty_frame if empty and m1a else (recipe['frames']-1 if m1a else 0)
     magazine_nodes = [i for i,n in enumerate(source_nodes) if n.get('name') == 'WeaponMagazine']
     root = magazine_nodes[0] if timber else 0
@@ -116,14 +116,15 @@ def geometry(model, recipe, rail, empty=False, empty_frame=None):
                 hidden.append(name);return
         if 'mesh' in n:
             item = {k: copy.deepcopy(v) for k,v in n.items() if k in ('name','mesh','extras')}
-            item['matrix'] = world.T.reshape(-1).tolist()
+            mesh_world = world if model_in_magazine is None else model_in_magazine @ world
+            item['matrix'] = mesh_world.T.reshape(-1).tolist()
             item['extras']['Flags'] = 14
             output_nodes.append(item)
             for prim in doc['meshes'][n['mesh']]['primitives']:
                 a = doc['accessors'][prim['attributes']['POSITION']]; v = doc['bufferViews'][a['bufferView']]
                 points = np.ndarray((a['count'], 3), dtype='<f4', buffer=binary,
                                     offset=v.get('byteOffset',0)+a.get('byteOffset',0), strides=(v.get('byteStride',12),4))
-                points = (points @ world[:3,:3].T + world[:3,3]) / METRES
+                points = (points @ mesh_world[:3,:3].T + mesh_world[:3,3]) / METRES
                 indices = doc['accessors'][prim['indices']]; view = doc['bufferViews'][indices['bufferView']]
                 idx = np.frombuffer(binary, dtype={5123:'<u2',5125:'<u4'}[indices['componentType']], count=indices['count'], offset=view.get('byteOffset',0)+indices.get('byteOffset',0))
                 clouds.append((name, points, idx.reshape(-1,3), cartridge))
