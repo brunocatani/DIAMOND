@@ -10,6 +10,7 @@ namespace diamond {
     struct PouchConfig {
         rock::api::Transform chestLocal;
         Point grabCenter{},grabHalfExtents{};
+        Point ammoHudOffset{0,0,6}; // Panel-local right, up, outward; game units.
         bool enabled{true},haptics{true},showGrabZone{true};
         float hapticIntensity{.35f},hapticInterval{.12f};
     };

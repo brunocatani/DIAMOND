@@ -29,7 +29,10 @@ namespace diamond::configuration {
         Setting{"Feedback","bHaptics","Pouch hover vibration","true",true,0,1,1},
         Setting{"Feedback","fHapticIntensity","Vibration strength","0.35",false,0,1,.01},
         Setting{"Feedback","fHapticIntervalSeconds","Vibration interval","0.12",false,.05,1,.01},
-        Setting{"Feedback","bShowGrabZone","Show grab zone boundary","true",true,0,1,1}
+        Setting{"Feedback","bShowGrabZone","Show grab zone boundary","true",true,0,1,1},
+        Setting{"AmmoHUD","fOffsetRightGame","HUD right / left","0.0",false,-30,30,.1},
+        Setting{"AmmoHUD","fOffsetUpGame","HUD up / down","0.0",false,-30,30,.1},
+        Setting{"AmmoHUD","fOffsetOutwardGame","HUD outward from palm","6.0",false,-30,30,.1}
     };
     constexpr const Setting* find(std::string_view key) noexcept {
         for(const auto& setting:kSettings)if(key==setting.key)return &setting;return nullptr;

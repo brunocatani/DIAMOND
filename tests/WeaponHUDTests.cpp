@@ -7,15 +7,25 @@
 int main() {
     using namespace diamond;using namespace rock::api;
     const auto identity=transform(Pose{});auto palm=identity;palm.translate[0]=3;
-    const auto face=weaponHudPose(identity,palm,{3,-20,0}),back=weaponHudPose(identity,palm,{3,20,0});
+    const auto face=weaponHudPose(identity,palm,{3,-20,0},{0,0,3}),back=weaponHudPose(identity,palm,{3,20,0},{0,0,3});
     assert(face.valid&&std::abs(face.opacity-.55f)<.0001f&&back.valid&&back.opacity==0);
-    const auto side=weaponHudPose(identity,palm,{30,-5,0}),faded=weaponHudPose(identity,palm,{15,-13,0});
+    const auto side=weaponHudPose(identity,palm,{30,-5,0},{0,0,3}),faded=weaponHudPose(identity,palm,{15,-13,0},{0,0,3});
     assert(side.opacity==0&&faded.opacity>0&&faded.opacity<face.opacity);
     for(int i=0;i<3;++i){assert(face.pose.front[i]==back.pose.front[i]&&face.pose.up[i]==back.pose.up[i]);}
     const auto rolled=transform({{50,60,70},{0,.70710678f,0,.70710678f},1});
-    const auto roll=weaponHudPose(rolled,palm,transformPoint(rolled,{3,-20,0}));
+    const auto roll=weaponHudPose(rolled,palm,transformPoint(rolled,{3,-20,0}),{0,0,3});
     assert(roll.valid&&std::abs(roll.opacity-.55f)<.001f&&std::abs(roll.pose.up[0])>.99f);
-    assert(!weaponHudPose(identity,palm,{std::numeric_limits<float>::quiet_NaN(),0,0}).valid);
+    assert(!weaponHudPose(identity,palm,{std::numeric_limits<float>::quiet_NaN(),0,0},{0,0,3}).valid);
+    // Offset axes stay attached to the weapon, including signed edits and roll.
+    const Point offset{2,-4,8};
+    const auto shifted=weaponHudPose(identity,palm,{5,-20,-4},offset);
+    assert(shifted.valid&&shifted.pose.center[0]==5&&shifted.pose.center[1]==-8&&shifted.pose.center[2]==-4);
+    const auto shiftedRoll=weaponHudPose(rolled,palm,transformPoint(rolled,{5,-20,-4}),offset);
+    const auto expected=transformPoint(rolled,{5,-8,-4});
+    for(int i=0;i<3;++i)assert(std::abs(shiftedRoll.pose.center[i]-expected[i])<.001f);
+    const auto flush=weaponHudPose(identity,palm,{3,-20,0},{0,0,0});assert(flush.pose.center[1]==0);
+    const auto outside=weaponHudPose(identity,palm,{3,-20,0},{0,0,6});assert(outside.pose.center[1]==-6);
+    assert(!weaponHudPose(identity,palm,{3,-20,0},{0,std::numeric_limits<float>::infinity(),6}).valid);
 
     // ROCK suppresses dominant-hand collision while the firing grip is held.
     // That does not invalidate its current palm transform for a HUD.
@@ -35,7 +45,7 @@ int main() {
     auto freeHand=palm;freeHand.translate[0]+=100;
     assert(anchor.update(41,Hand::Right,rolled,&freeHand,false)->translate[0]==seatedPose.translate[0]);
     assert(anchor.update(41,Hand::Right,rolled,nullptr,false)); // stored weapon-local anchor outlives collision filters / free-hand movement
-    const auto movedHud=weaponHudPose(rolled,*anchor.update(41,Hand::Right,rolled,nullptr,false),transformPoint(rolled,{3,-20,0}));
+    const auto movedHud=weaponHudPose(rolled,*anchor.update(41,Hand::Right,rolled,nullptr,false),transformPoint(rolled,{3,-20,0}),{0,0,3});
     assert(movedHud.valid&&std::abs(movedHud.opacity-.55f)<.001f);
     assert(!anchor.update(42,Hand::Right,rolled,nullptr,false));
     assert(!anchor.update(42,Hand::Left,rolled,&freeHand,false));

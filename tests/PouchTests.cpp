@@ -13,6 +13,7 @@ using namespace diamond;
 int main(int argc,char** argv) {
     assert(argc==2);const std::filesystem::path path=argv[1];std::filesystem::remove(path);
     const auto config=loadPouchConfig(path,true);
+    assert((config.ammoHudOffset==Point{0,0,6}));
     const auto read=[&]{std::ifstream input(path);return std::string(std::istreambuf_iterator<char>(input),{});};
     const auto created=read();assert(created.find("fUpGame = 6.7656")!=std::string::npos);
     loadPouchConfig(path,true);assert(read()==created); // Existing files are never regenerated.
@@ -46,6 +47,10 @@ int main(int argc,char** argv) {
     const auto custom=read();const auto changed=loadPouchConfig(path,true);
     assert(changed.chestLocal.translate[0]==-4.25f&&changed.chestLocal.scale==1.5f&&!changed.haptics&&validTransform(changed.chestLocal));
     assert(read()==custom);
+    assert((changed.ammoHudOffset==Point{0,0,6})); // Old INIs retain compiled HUD defaults without rewrites.
+    {std::ofstream out(path,std::ios::app);out<<"[AmmoHUD]\nfOffsetRightGame = -2.5\nfOffsetUpGame = 4\nfOffsetOutwardGame = 8.1\n";}
+    const auto withHud=loadPouchConfig(path);assert((withHud.ammoHudOffset==Point{-2.5f,4,8.1f}));
+    assert(withHud.chestLocal.translate[0]==changed.chestLocal.translate[0]);
     // PALM's settings caller and ROCK's frame callback are different threads.
     // The production mailbox publishes complete snapshots and keeps the latest.
     PouchSettingsMailbox mailbox;std::atomic_bool done{};
@@ -53,6 +58,7 @@ int main(int argc,char** argv) {
     int last=0;
     while(!done.load()){if(const auto value=mailbox.take()){assert(value->chestLocal.translate[0]==-value->grabCenter[0]);last=static_cast<int>(value->chestLocal.translate[0]);}std::this_thread::yield();}
     producer.join();if(const auto value=mailbox.take())last=static_cast<int>(value->chestLocal.translate[0]);assert(last==1000&&!mailbox.take());
+    mailbox.publish(withHud);assert(mailbox.take()->ammoHudOffset==withHud.ammoHudOffset);
     const auto lines=pouchBoundary(config,pouch,PouchHint::Ready);
     assert(lines.size()==12);
     for(const auto& line:lines)for(const auto* endpoint:{line.startGame,line.endGame}) {
@@ -68,6 +74,8 @@ int main(int argc,char** argv) {
     for(const auto invalid:{"nan","999","invalid"}) {
         {std::ofstream out(path);out<<"[Pouch]\nfScale = "<<invalid<<'\n';}
         bool rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
+        {std::ofstream out(path);out<<"[AmmoHUD]\nfOffsetOutwardGame = "<<invalid<<'\n';}
+        rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
     }
     {
     using namespace rock::api;const auto identity=transform(Pose{});

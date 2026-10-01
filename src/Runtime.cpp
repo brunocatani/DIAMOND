@@ -204,7 +204,8 @@ void Runtime::updateAmmoHUD(const rock::api::core::SnapshotV1& frame,const Point
         !(handling.runtimeFlags&static_cast<unsigned>(weapon::EquippedWeaponHandlingRuntimeFlagV1::PartCarryActive));
     const auto* anchor=hudAnchor_.update(grip.weaponGenerationKey,firing,grip.weaponWorld,hudPalms_[palm]?&*hudPalms_[palm]:nullptr,attached);
     if(!anchor){close("waiting for attached firing-palm pose; native counter retained");return;}
-    const auto pose=weaponHudPose(grip.weaponWorld,*anchor,*viewer);
+    if(!pouchConfig_){close("settings unavailable");return;}
+    const auto pose=weaponHudPose(grip.weaponWorld,*anchor,*viewer,pouchConfig_->ammoHudOffset);
     const bool replacement=ammoUI_.present(reload_.ammo(),pose);
     const bool suppression=native_ammo_hud::replace(replacement);
     report(!replacement?"replacement unavailable; native counter retained":!suppression?"replacement ready; native visibility hook unavailable":
@@ -222,9 +223,10 @@ bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     }
     if(pouchNeedsConfigure_&&pouchConfig_) {
         const auto& config=pouchConfig_;pouch_.configure(*config);pouchNeedsConfigure_=false;pouchFeedback_.reset();
-        spdlog::info("DIAMOND settings applied on frame {}: position=({:.2f},{:.2f},{:.2f}) scale={:.2f} pickupHalf=({:.2f},{:.2f},{:.2f})",frame.frameIndex,
+        spdlog::info("DIAMOND settings applied on frame {}: position=({:.2f},{:.2f},{:.2f}) scale={:.2f} pickupHalf=({:.2f},{:.2f},{:.2f}) hudRightUpOut=({:.2f},{:.2f},{:.2f})",frame.frameIndex,
             config->chestLocal.translate[0],config->chestLocal.translate[1],config->chestLocal.translate[2],config->chestLocal.scale,
-            config->grabHalfExtents[0],config->grabHalfExtents[1],config->grabHalfExtents[2]);
+            config->grabHalfExtents[0],config->grabHalfExtents[1],config->grabHalfExtents[2],
+            config->ammoHudOffset[0],config->ammoHudOffset[1],config->ammoHudOffset[2]);
     }
     pouchVisible_=pouch_.update(frame.skeletonGeneration,pouchWorld_);
     const auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
