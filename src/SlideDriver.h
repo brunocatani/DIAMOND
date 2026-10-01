@@ -2,7 +2,7 @@
 #include "SlideMotion.h"
 #include <ROCK/Core.h>
 #include <ROCK/Hands.h>
-#include <ROCK/InputV1_3.h>
+#include <ROCK/InputV1_4.h>
 #include <ROCK/Weapon.h>
 #include <ROCK/WeaponPartsV1_4.h>
 #include <ROCK/Animation.h>
@@ -16,7 +16,7 @@ namespace diamond {
         const rock::api::weaponparts::ApiV1* parts{};
         const rock::api::hands::ApiV1* hands{};
         const rock::api::weapon::ApiV1* weapon{};
-        const rock::api::input::v1_3::Api* input{};
+        const rock::api::input::v1_4::Api* input{};
         const paper::physical_reload::v2::Api* paper{};
         bool externalControl{};
         const rock::api::animation::ApiV1* animation{};

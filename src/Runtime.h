@@ -9,7 +9,7 @@
 #include "PalmSample.h"
 #include "MagazineHands.h"
 #include <ROCK/Client.h>
-#include <ROCK/InputV1_3.h>
+#include <ROCK/InputV1_4.h>
 #include <PAPERPhysicalReloadV2.h>
 #include <optional>
 
@@ -48,7 +48,7 @@ namespace diamond {
         std::array<std::optional<rock::api::Transform>,2> palms_; // right, left
         std::array<std::optional<rock::api::Transform>,2> hudPalms_;
         const rock::api::references::ApiV1* references_{};
-        const rock::api::input::v1_3::Api* input_{};
+        const rock::api::input::v1_4::Api* input_{};
         const rock::api::animation::ApiV1* animation_{};
         const rock::api::grab::v1_3::Api* grab_{};
         const rock::api::storage::ApiV1* contacts_{};

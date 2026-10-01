@@ -59,7 +59,7 @@ std::uint32_t SlideDriver::releaseControl() noexcept {
         control_=false;
     }
     if(inputGate_){
-        const auto status=api_.input->clearReloadGesture(api_.owner);
+        const auto status=api_.input->v1_3.clearReloadGesture(api_.owner);
         if(!released(status))return 0x30000u|static_cast<std::uint32_t>(status);
         inputGate_=false;
     }
@@ -115,7 +115,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     Hand firing{};if(api_.weapon->getPrimaryHandV1(api_.owner,&firing)!=Status::Ok||(firing!=Hand::Left&&firing!=Hand::Right))return clear();
     if((control_||inputGate_)&&firing!=firing_) {
         if(control_)return clear();
-        const auto status=api_.input->clearReloadGesture(api_.owner);
+        const auto status=api_.input->v1_3.clearReloadGesture(api_.owner);
         if(status!=Status::Ok)return fail("firing-hand gate transfer failed",static_cast<unsigned>(status));
         inputGate_=false;
     }
@@ -203,8 +203,8 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         input::v1_3::ReloadGestureRequest request;
         request.hand=firing_;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
         request.flags=(!persistent||motion_.active()||locked_||boltPull_>0)?1u:0u;
-        if(api_.input->v1_2.v1_1.v1.getSample(api_.owner,&request.sample)!=Status::Ok)return fail("slide trigger gate sample unavailable");
-        const auto status=api_.input->setReloadGesture(api_.owner,&request);
+        if(api_.input->v1_3.v1_2.v1_1.v1.getSample(api_.owner,&request.sample)!=Status::Ok)return fail("slide trigger gate sample unavailable");
+        const auto status=api_.input->setGameplayReloadGesture(api_.owner,&request);
         if(status!=Status::Ok)return fail("slide trigger gate declined",static_cast<unsigned>(status));
         inputGate_=true;
     }

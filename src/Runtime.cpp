@@ -235,7 +235,7 @@ bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     if(pouchHand_!=supply){pouchPress_.reset();pouchHand_=supply;}
     input::RawWandButtonStateV1 grab;grab::HandInteractionStateV1 interaction;
     const bool available=pouchVisible_&&palms_[palm]&&
-        input_->v1_2.v1_1.v1.getRawWandButtonStateV1(rock_.owner(),supply,2,&grab)==Status::Ok&&grab.available;
+        input_->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(rock_.owner(),supply,2,&grab)==Status::Ok&&grab.available;
     const bool inside=available&&insidePouch(pouch_.config(),pouchWorld_,{palms_[palm]->translate[0],palms_[palm]->translate[1],palms_[palm]->translate[2]});
     const bool free=inside&&grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),supply,&interaction)==Status::Ok&&
         interaction.worldGeneration==frame.worldGeneration&&interaction.skeletonGeneration==frame.skeletonGeneration&&interaction.providerGeneration==frame.providerGeneration&&

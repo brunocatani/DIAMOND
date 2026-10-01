@@ -184,9 +184,9 @@ int main(int argc,char** argv) {
     parts.getWeaponPartGripStateV1=&readGrip;parts.querySourcePose=&source;
     hands::ApiV1 hands{};hands.getHandFrameV1=&readHand;
     weapon::ApiV1 weapons{};weapons.getEquippedWeaponStateV1=&readWeapon;weapons.getPrimaryHandV1=&primary;
-    input::v1_3::Api input{};input.v1_2.v1_1.v1.setHandInputSuppressionV1=&suppress;input.v1_2.v1_1.v1.clearHandInputSuppressionV1=&clearGate;input.v1_2.v1_1.v1.getSample=&sample;
-    input.v1_2.v1_1.v1.getRawWandButtonStateV1=&rawButton;
-    input.setReloadGesture=&capture;input.clearReloadGesture=&clearCapture;input.getReloadGesture=&button;
+    input::v1_4::Api input{};input.v1_3.v1_2.v1_1.v1.setHandInputSuppressionV1=&suppress;input.v1_3.v1_2.v1_1.v1.clearHandInputSuppressionV1=&clearGate;input.v1_3.v1_2.v1_1.v1.getSample=&sample;
+    input.v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1=&rawButton;
+    input.setGameplayReloadGesture=&capture;input.v1_3.clearReloadGesture=&clearCapture;input.v1_3.getReloadGesture=&button;
     grab::v1_3::Api grabApi{};auto& baseGrab=grabApi.v1_2.v1_1.v1;baseGrab.getHandInteractionStateV1=&interaction;baseGrab.getSample=&sample;
     baseGrab.requestForceGrabV1=&forceGrab;baseGrab.requestForceReleaseV1=&forceRelease;baseGrab.getInteractionCommandResultV1=&result;baseGrab.cancelInteractionCommandV1=&cancel;
     grabApi.setHeldObjectTarget=&guide;grabApi.clearHeldObjectTarget=&clearGuide;

@@ -3,7 +3,7 @@
 #include "SlideDriver.h"
 #include "AmmoState.h"
 #include "ReloadSounds.h"
-#include <ROCK/InputV1_3.h>
+#include <ROCK/InputV1_4.h>
 #include <ROCK/Animation.h>
 #include <ROCK/GrabV1_3.h>
 #include <ROCK/Storage.h>
@@ -12,7 +12,7 @@
 namespace diamond {
     struct ReloadServices {
         SlideServices slide;
-        const rock::api::input::v1_3::Api* input{};
+        const rock::api::input::v1_4::Api* input{};
         const rock::api::animation::ApiV1* animation{};
         const rock::api::grab::v1_3::Api* grab{};
         const rock::api::storage::ApiV1* contacts{};

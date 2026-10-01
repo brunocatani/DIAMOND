@@ -89,8 +89,8 @@ int main(int argc,char** argv) {
     partsApi.getWeaponPartGripStateV1=&getGrip;partsApi.querySourcePose=&getSource;partsApi.copyWeaponPartDriveApplicationResultsV1=&results;
     hands::ApiV1 handsApi;handsApi.getHandFrameV1=&getHand;
     weapon::ApiV1 weaponApi;weaponApi.getEquippedWeaponStateV1=&readWeapon;weaponApi.getPrimaryHandV1=&readFiring;
-    input::v1_3::Api inputApi;inputApi.setReloadGesture=&suppress;inputApi.clearReloadGesture=&clearInput;
-    inputApi.v1_2.v1_1.v1.getSample=[](OwnerToken,SampleV1* out) noexcept { *out={};out->frameIndex=frame.frameIndex;out->worldGeneration=frame.worldGeneration;out->skeletonGeneration=frame.skeletonGeneration;out->providerGeneration=frame.providerGeneration;return Status::Ok;};
+    input::v1_4::Api inputApi;inputApi.setGameplayReloadGesture=&suppress;inputApi.v1_3.clearReloadGesture=&clearInput;
+    inputApi.v1_3.v1_2.v1_1.v1.getSample=[](OwnerToken,SampleV1* out) noexcept { *out={};out->frameIndex=frame.frameIndex;out->worldGeneration=frame.worldGeneration;out->skeletonGeneration=frame.skeletonGeneration;out->providerGeneration=frame.providerGeneration;return Status::Ok;};
     paper::physical_reload::v2::Api paperApi;paperApi.acquire=&acquire;paperApi.clear=&clearPaper;
     diamond::SlideDriver driver;driver.connect({1,2,&partsApi,&handsApi,&weaponApi,&inputApi,&paperApi});
     frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;

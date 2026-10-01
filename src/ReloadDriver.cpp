@@ -49,7 +49,7 @@ bool ReloadDriver::clear() noexcept {
         else ok=false;
     }
     if(!magazineCommand_){magazineReference_=0;releasingMagazine_=false;}
-    if(inputLease_&&cleared(api_.input->clearReloadGesture(api_.slide.owner)))inputLease_=false;
+    if(inputLease_&&cleared(api_.input->v1_3.clearReloadGesture(api_.slide.owner)))inputLease_=false;
     if(paperLease_) {
         const auto status=api_.slide.paper->clear(api_.slide.paperOwner);
         if(status==paper::api::PaperResultV1::Ok||status==paper::api::PaperResultV1::UnknownOwner)paperLease_=false;
@@ -219,10 +219,10 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     paperLease_=true;
     input::v1_3::ReloadGestureRequest capture;capture.weaponFormId=binding_.weaponForm;capture.weaponGenerationKey=binding_.generation;
     capture.hand=firing;capture.flags=(!chambered_||slide.active())?1u:0u;
-    if(api_.input->v1_2.v1_1.v1.getSample(api_.slide.owner,&capture.sample)!=Status::Ok||api_.input->setReloadGesture(api_.slide.owner,&capture)!=Status::Ok)
+    if(api_.input->v1_3.v1_2.v1_1.v1.getSample(api_.slide.owner,&capture.sample)!=Status::Ok||api_.input->setGameplayReloadGesture(api_.slide.owner,&capture)!=Status::Ok)
         return fail("firing-hand reload gesture lease unavailable",slide);
     inputLease_=true;input::v1_3::ReloadGestureState button;
-    if(api_.input->getReloadGesture(api_.slide.owner,&button)!=Status::Ok||!button.active||button.owner!=api_.slide.owner||button.hand!=capture.hand)
+    if(api_.input->v1_3.getReloadGesture(api_.slide.owner,&button)!=Status::Ok||!button.active||button.owner!=api_.slide.owner||button.hand!=capture.hand)
         return fail("firing-hand reload gesture lease lost",slide);
     // Only ROCK's completed short release requests reload. Holding A/X remains
     // the provider's scope gesture, including while the chamber is empty.
@@ -320,14 +320,14 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     }
     if(sounds_){
         input::RawWandButtonStateV1 trigger;
-        const auto status=api_.input->v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,firing,33,&trigger);
+        const auto status=api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,firing,33,&trigger);
         const bool available=status==Status::Ok&&trigger.available&&trigger.availabilityReason==input::InputAvailabilityReasonV1::Available&&trigger.sampleAgeMilliseconds<=100;
         if(!available)dryArmed_=false;
         else if(!trigger.held)dryArmed_=true;
         else if(dryArmed_){dryArmed_=false;if(!wasChambered&&!chambered_&&!slide.held()&&slide.progress()<=.001f&&slide.boltProgress()<=.001f)soundEvent(SoundTrigger::DryFire);}
     }
     capture.flags=(!chambered_||slide.active())?1u:0u;
-    if(api_.input->setReloadGesture(api_.slide.owner,&capture)!=Status::Ok)return fail("physical reload trigger gate rejected",slide);
+    if(api_.input->setGameplayReloadGesture(api_.slide.owner,&capture)!=Status::Ok)return fail("physical reload trigger gate rejected",slide);
     return update;
 }
 void ReloadDriver::soundPlay(std::size_t i) noexcept {
