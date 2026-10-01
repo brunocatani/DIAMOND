@@ -9,6 +9,20 @@
 #include <set>
 
 int main(int argc,char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="--generated") {
+        const std::filesystem::path data(argv[2]);
+        const auto catalog=diamond::loadContentCatalog(data/"F4SE/Plugins/DIAMOND/Packs",data);
+        for(const auto& issue:catalog.issues)std::cerr<<issue.packId<<": "<<issue.message<<'\n';
+        assert(catalog.issues.empty()&&catalog.weapons.size()==1&&catalog.weapons[0].magazines.size()==1);
+        const auto& magazine=catalog.weapons[0].magazines[0];
+        assert(magazine.fullForm.plugin=="diamond_generated.esp"&&magazine.emptyForm.plugin=="diamond_generated.esp");
+        assert(magazine.fullForm.localId!=magazine.emptyForm.localId);
+        assert(!magazine.expectedFullModel.empty()&&!magazine.expectedEmptyModel.empty()&&!magazine.expectedFullName.empty());
+        std::ofstream(data/"DIAMOND_Generated.esp",std::ios::binary|std::ios::app)<<'x';
+        const auto stale=diamond::loadContentCatalog(data/"F4SE/Plugins/DIAMOND/Packs",data);
+        assert(stale.weapons.empty()&&stale.issues.size()==1);
+        std::cout<<"PASS current generated magazine bindings, model identities and stale ESP rejection\n";return 0;
+    }
     assert(argc==4);
     struct Entry{diamond::ResolvedSlidePack forms;};
     Entry a{{100,200,300,{{300,400,0}}}},b=a;b.forms.variants[0].magazine=401;

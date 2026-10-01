@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <cctype>
 #include <spdlog/spdlog.h>
 
 namespace diamond {
@@ -32,6 +33,12 @@ NativeReload::NativeReload()=default;
 NativeReload::~NativeReload()=default;
 namespace {
 using namespace rock::api;
+bool modelPathMatches(std::string_view expected,std::string_view actual) noexcept {
+    if(expected.size()!=actual.size())return false;
+    const auto normalize=[](unsigned char c){return c=='\\'?'/':static_cast<char>(std::tolower(c));};
+    for(std::size_t i=0;i<expected.size();++i)if(normalize(expected[i])!=normalize(actual[i]))return false;
+    return true;
+}
 template<std::size_t N>bool verified(std::uintptr_t rva,const std::array<std::uint8_t,N>& bytes) noexcept {
     std::array<std::uint8_t,N> actual{};SIZE_T read{};
     const bool valid=ReadProcessMemory(GetCurrentProcess(),reinterpret_cast<const void*>(REL::Module::get().base()+rva),actual.data(),N,&read)&&read==N&&actual==bytes;
@@ -168,9 +175,13 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     if(!handler)return reject("native form lookup unavailable");
     s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
     s.emptyForm=loadedFormID<RE::TESForm>(*handler,p.emptyForm);s.profile=&p;s.sharedBody=p.sharedBody;
+    const auto matches=[](RE::TESObjectMISC* object,const std::string& model,const std::string& name){
+        return object&&(model.empty()||modelPathMatches(model,object->model.c_str()))&&(name.empty()||name==object->fullName.c_str());
+    };
     for(const auto formId:{s.fullForm,s.emptyForm}) {
         auto* form=RE::TESForm::GetFormByID(formId);
-        if(!form||!form->As<RE::TESObjectMISC>())return reject("DIAMOND.esp physical magazine records missing; enable the plugin in MO2");
+        const bool full=formId==s.fullForm;
+        if(!form||!matches(form->As<RE::TESObjectMISC>(),full?p.expectedFullModel:p.expectedEmptyModel,full?p.expectedFullName:p.expectedEmptyName))return reject("physical magazine record is missing or differs from its generated binding");
     }
     auto* player=RE::PlayerCharacter::GetSingleton();
     auto* root=findWeapon(player->firstPerson3D.get());

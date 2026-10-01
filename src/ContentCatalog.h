@@ -18,6 +18,6 @@ struct ContentCatalog {
     std::vector<ContentIssue> issues;
 };
 // Called during startup, before any runtime lease is acquired. Each manifest
-// owns its files and fails independently; native forms retain old save identity.
-ContentCatalog loadContentCatalog(const std::filesystem::path& directory);
+// owns its files and fails independently.
+ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot={});
 }

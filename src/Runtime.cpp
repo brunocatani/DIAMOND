@@ -23,7 +23,7 @@ bool Runtime::reloadSettings(bool createIfMissing) noexcept {
 }
 void Runtime::load(const std::filesystem::path& path) {
     catalog_.clear();pack_=nullptr;forms_=nullptr;
-    auto content=loadContentCatalog(path/"Packs");
+    auto content=loadContentCatalog(path/"Packs",path.parent_path().parent_path().parent_path());
     for(const auto& issue:content.issues)spdlog::error("Content {} rejected: {}",issue.packId,issue.message);
     for(auto& entry:content.weapons) {
         spdlog::info("Imported content {} template={} variants={} magazines={}",entry.packId,entry.templateId,entry.profile.variants.size(),entry.magazines.size());

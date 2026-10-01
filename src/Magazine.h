@@ -5,6 +5,7 @@ namespace diamond {
     struct MagazineProfile {
         FormKey record;
         FormKey fullForm,emptyForm;
+        std::string expectedFullModel,expectedEmptyModel,expectedFullName,expectedEmptyName;
         std::string model,gripId;
         std::string fullPath{"Weapon/WeaponMagazine"},emptyPath{"Weapon/WeaponExtra3"},emptyHidePrefix;
         std::vector<std::string> emptyHideNodes;

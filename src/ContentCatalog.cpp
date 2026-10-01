@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <fstream>
 #include <map>
 #include <set>
@@ -50,19 +51,62 @@ Mechanism mechanism(std::string_view id) {
     if(id=="sniper.manual-bolt-detachable.v1")return Mechanism::ManualBolt;
     throw std::runtime_error("Unsupported reload template/version");
 }
-std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintmax_t& budget) {
-    const auto root=manifest.parent_path();const auto metadata=Json::parse(read(manifest,budget));
-    require(metadata.at("format")=="diamond-native-content-pack"&&metadata.at("version")==1,"Unsupported native content manifest");
+FormKey formKey(const std::string& value) {
+    const auto colon=value.find(':');require(colon>0&&colon<255&&value.size()-colon==7&&value.find_first_of("/\\")==std::string::npos,"Invalid object FormKey");
+    FormKey result{value.substr(0,colon),0};for(auto& c:result.plugin)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    const auto converted=std::from_chars(value.data()+colon+1,value.data()+value.size(),result.localId,16);
+    require(converted.ec==std::errc{}&&converted.ptr==value.data()+value.size()&&result.localId,"Invalid object local ID");return result;
+}
+struct GeneratedObject {
+    struct Identity {FormKey form;std::string model,name;} identity;
+    std::string modelHash;
+    bool active{};
+};
+struct GeneratedBindings {
+    std::map<std::string,GeneratedObject> objects;
+    std::map<std::string,std::string> packs;
+    std::string error;
+};
+GeneratedBindings generatedBindings(const std::filesystem::path& dataRoot) {
+    GeneratedBindings bindings;
+    try {
+        require(!dataRoot.empty(),"Generated content requires the effective game Data view");
+        std::uintmax_t budget=32*1024*1024;
+        const auto metadata=Json::parse(read(dataRoot/"F4SE/Plugins/DIAMOND/Generated/objects.json",budget));
+        require(metadata.at("format")=="diamond-object-bindings"&&metadata.at("version")==1&&metadata.at("plugin")=="DIAMOND_Generated.esp","Unsupported generated object bindings");
+        require(sha256(read(dataRoot/"DIAMOND_Generated.esp",budget))==metadata.at("pluginSha256").get<std::string>(),"Generated ESP and object bindings are from different builds");
+        bindings.packs=metadata.at("packs").get<std::map<std::string,std::string>>();
+        const auto& objects=metadata.at("objects");require(objects.is_object()&&objects.size()<=8192,"Invalid generated object count");
+        std::set<std::uint32_t> ids;
+        for(const auto& [id,value]:objects.items()) {
+            require(id.size()<201&&id.find('/')!=std::string::npos,"Invalid logical object ID");
+            GeneratedObject object;object.identity.form=formKey(value.at("form"));object.identity.model=value.at("model");object.identity.name=value.at("name");
+            require(object.identity.form.plugin=="diamond_generated.esp"&&ids.insert(object.identity.form.localId).second,"Duplicate/foreign generated form");
+            require(!object.identity.name.empty()&&object.identity.name.size()<=256,"Invalid generated object name");
+            (void)filePath(dataRoot/"Meshes",object.identity.model);object.active=value.at("active").get<bool>();object.modelHash=value.at("modelSha256");
+            require(object.modelHash.size()==64,"Missing finished model digest");
+            bindings.objects.emplace(id,std::move(object));
+        }
+    }catch(const std::exception& error){bindings.objects.clear();bindings.packs.clear();bindings.error=error.what();}
+    return bindings;
+}
+std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintmax_t& budget,const GeneratedBindings& bindings,const std::filesystem::path& dataRoot) {
+    const auto root=manifest.parent_path();const auto manifestBytes=read(manifest,budget);const auto metadata=Json::parse(manifestBytes);
+    const bool generated=metadata.at("format")=="diamond-content-pack";
+    require((generated||metadata.at("format")=="diamond-native-content-pack")&&metadata.at("version")==1,"Unsupported content manifest");
     const auto id=metadata.at("id").get<std::string>();require(packId(id)&&root.filename().string()==id,"Pack identity does not match its directory");
+    if(generated){require(bindings.error.empty(),bindings.error.c_str());const auto receipt=bindings.packs.find(id);require(receipt!=bindings.packs.end()&&receipt->second==sha256(manifestBytes),"Pack and generated object bindings are from different builds");}
     const auto& files=metadata.at("files");require(files.is_object()&&!files.empty()&&files.size()<=128,"Invalid content file list");
     std::map<std::string,std::string> validated;
     for(const auto& [name,value]:files.items()) {
         const auto expected=value.get<std::string>();require(expected.size()==64&&expected.find_first_not_of("0123456789abcdef")==std::string::npos,"Invalid content digest");
-        auto bytes=read(filePath(root,name),budget);require(sha256(bytes)==expected,"Content differs from its manifest; re-export the complete pack");validated.emplace(name,std::move(bytes));
+        if(generated)require(name.starts_with("F4SE/Plugins/DIAMOND/Packs/"+id+"/")||name.starts_with("Meshes/DIAMOND/Packs/"+id+"/"),"Content file is outside its pack namespace");
+        auto bytes=read(filePath(generated?dataRoot:root,name),budget);require(sha256(bytes)==expected,"Content differs from its manifest; re-export the complete pack");validated.emplace(name,std::move(bytes));
     }
     const auto resolve=[&](const Json& field)->const std::string&{const auto found=validated.find(field.get<std::string>());require(found!=validated.end(),"Content reference has no validated digest");return found->second;};
     const auto& weapons=metadata.at("weapons");require(weapons.is_array()&&!weapons.empty()&&weapons.size()<=32,"Invalid weapon list");
     std::vector<ContentWeapon> result;
+    std::map<std::string,std::string> modelHashes;
     for(const auto& item:weapons) {
         ContentWeapon entry;entry.packId=id;entry.templateId=item.at("template");const auto expected=mechanism(entry.templateId);
         entry.profile=parseSlidePack(resolve(item.at("profiles")));
@@ -71,13 +115,32 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
         for(const auto& location:locations)if(matchesGrabSource(entry.profile,location))applicable.push_back(location);
         applyGrabLocations(entry.profile,applicable);
         entry.magazines=parseMagazines(resolve(item.at("magazines")));validateMagazineCoverage(entry.profile,entry.magazines);
+        if(generated) {
+            const auto& assignments=item.at("magazineObjects");require(assignments.is_array()&&assignments.size()==entry.magazines.size(),"Incomplete logical magazine assignments");
+            std::set<std::pair<std::string,std::uint32_t>> assigned;
+            for(const auto& assignment:assignments) {
+                const auto source=formKey(assignment.at("record"));
+                require(assigned.emplace(source.plugin,source.localId).second,"Duplicate logical magazine assignment");
+                const auto magazine=std::find_if(entry.magazines.begin(),entry.magazines.end(),[&](const auto& value){return value.record==source;});
+                require(magazine!=entry.magazines.end(),"Object assignment has no authored magazine");
+                for(const auto full:{true,false}) {
+                    const auto key=assignment.at(full?"full":"empty").get<std::string>();require(key.starts_with(id+"/"),"Logical object belongs to another pack");
+                    const auto found=bindings.objects.find(key);require(found!=bindings.objects.end()&&found->second.active,"Logical magazine object is not active in the generated ESP");
+                    const auto& object=found->second;
+                    if(!modelHashes.contains(object.identity.model))modelHashes[object.identity.model]=sha256(read(filePath(dataRoot/"Meshes",object.identity.model),budget));
+                    require(modelHashes[object.identity.model]==object.modelHash,"Finished magazine model differs from its binding");
+                    if(full){magazine->fullForm=object.identity.form;magazine->expectedFullModel=object.identity.model;magazine->expectedFullName=object.identity.name;}
+                    else {magazine->emptyForm=object.identity.form;magazine->expectedEmptyModel=object.identity.model;magazine->expectedEmptyName=object.identity.name;}
+                }
+            }
+        }
         if(item.contains("sounds")){entry.sounds=parseSounds(resolve(item.at("sounds")));validateSoundCoverage(entry.profile,entry.sounds);}
         result.push_back(std::move(entry));
     }
     return result;
 }
 }
-ContentCatalog loadContentCatalog(const std::filesystem::path& directory) {
+ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot) {
     ContentCatalog result;std::vector<std::filesystem::path> manifests;
     try {
         if(!std::filesystem::exists(directory))return result;
@@ -86,11 +149,12 @@ ContentCatalog loadContentCatalog(const std::filesystem::path& directory) {
         }
         std::sort(manifests.begin(),manifests.end());
     }catch(const std::exception& error){result.issues.push_back({"catalog",error.what()});return result;}
+    const auto bindings=generatedBindings(dataRoot);
     std::uintmax_t budget=maxCatalogBytes;std::size_t worldObjects=0;
     for(const auto& manifest:manifests) {
         try {
             const auto available=std::min(budget,std::uintmax_t{64*1024*1024});auto remaining=available;
-            auto entries=load(manifest,remaining);std::size_t objects=0;for(const auto& entry:entries)objects+=entry.magazines.size()*2;
+            auto entries=load(manifest,remaining,bindings,dataRoot);std::size_t objects=0;for(const auto& entry:entries)objects+=entry.magazines.size()*2;
             require(worldObjects+objects<=512,"World magazine catalog capacity exceeded; pack was not activated");
             budget-=available-remaining;
             worldObjects+=objects;
