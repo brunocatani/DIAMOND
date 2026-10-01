@@ -1,0 +1,13 @@
+FormKey: 000878:DIAMOND.esp
+EditorID: DiamondMK18Empire00465FFull
+ObjectBounds:
+  First: -2, -3, -13
+  Second: 2, 5, 4
+Name:
+  TargetLanguage: English
+  Value: MK18Empire 10-round magazine (full)
+Model:
+  File: DIAMOND\MK1800465EFull.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.26

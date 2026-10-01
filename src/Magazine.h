@@ -8,6 +8,7 @@ namespace diamond {
         std::string model,gripId;
         std::string fullPath{"Weapon/WeaponMagazine"},emptyPath{"Weapon/WeaponExtra3"},emptyHidePrefix;
         std::vector<std::string> emptyHideNodes;
+        std::string parkedMagazinePath; // Native reload spare, never the supplied physical magazine.
         bool hasPayloadSelector() const noexcept {return !emptyHidePrefix.empty()||!emptyHideNodes.empty();}
         bool isPayload(std::string_view name) const noexcept {
             if(!emptyHidePrefix.empty()&&name.starts_with(emptyHidePrefix))return true;

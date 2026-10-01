@@ -75,6 +75,11 @@ std::vector<GrabLocations> loadGrabLocations(const std::filesystem::path& path) 
     std::ifstream input(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(input.read(bytes.data(),static_cast<std::streamsize>(size))),"Could not read grab locations");return parseGrabLocations(bytes);
 }
+bool matchesGrabSource(const SlidePack& pack,const GrabLocations& g) {
+    if(g.weapon!=pack.weapon)return false;
+    return std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){const auto& p=v.profile;const auto& input=p.tracks.at(p.slideTrack);
+        return g.group==group(p.mechanism)&&g.model==normalized(input.model)&&g.path==normalized(input.path)&&g.name==input.name;});
+}
 std::size_t applyGrabLocations(SlidePack& pack,std::span<const GrabLocations> records) {
     std::size_t total=0;
     // Validate every match before changing any variant.

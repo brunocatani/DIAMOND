@@ -7,7 +7,7 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
     std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries) noexcept {
     if(!pack.weapon||state.weaponFormId!=pack.weapon||!state.weaponGenerationKey||state.entryCount!=entries.size()||
         entries.size()>64)return -1;
-    std::uint32_t magazine{},receiver{};bool ambiguousReceiver=false;
+    std::uint32_t magazine{},receiver{},operatingPart{};bool ambiguousReceiver=false;
     constexpr auto active=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Active);
     constexpr auto disabled=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Disabled);
     constexpr auto resolvedPoint=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::AttachPointResolved);
@@ -20,18 +20,24 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
             if(magazine&&magazine!=entry.omodFormId)return -1;
             magazine=entry.omodFormId;
         }
+        if(pack.operatingAttachPoint) {
+            const bool known=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.operatingPart&&v.operatingPart==entry.omodFormId;});
+            if((entry.flags&resolvedPoint)&&entry.attachPointFormId==pack.operatingAttachPoint&&!known)return -1;
+            if(known){if(operatingPart&&operatingPart!=entry.omodFormId)return -1;operatingPart=entry.omodFormId;}
+        }
         if(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==entry.omodFormId;})) {
             if(receiver&&receiver!=entry.omodFormId)ambiguousReceiver=true;
             receiver=entry.omodFormId;
         }
     }
-    if(!magazine)return -1;
+    if(!magazine||(pack.operatingAttachPoint&&!operatingPart))return -1;
     if(!receiver||ambiguousReceiver)receiver=pack.standardReceiver;
     int fallback=-1;
     for(std::size_t i=0;i<pack.variants.size();++i) {
         const auto& v=pack.variants[i];
         if(!v.receiver||!v.magazine)continue;
         if(v.magazine!=magazine)continue;
+        if(v.operatingPart!=operatingPart)continue;
         if(v.receiver==receiver)return static_cast<int>(i);
         if(v.receiver==pack.standardReceiver)fallback=static_cast<int>(i);
     }
@@ -53,6 +59,9 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
         if(value=="WEAPON")return true; // Native receiver-model wrapper, beneath the animated Weapon frame.
         if(value=="P-Receiver")return true;
         if(value=="P-Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
+        // MK18 mounts these separate NIF roots beneath the receiver's WEAPON.
+        if(value=="Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
+        if(value=="ChargingHandle")return childBone=="WeaponExtra1";
         if(!value.starts_with("Weapon  (")||value.size()!=18||value.back()!=')')return false;
         std::uint32_t form{};const auto* first=value.data()+9;const auto* last=value.data()+17;
         const auto parsed=std::from_chars(first,last,form,16);

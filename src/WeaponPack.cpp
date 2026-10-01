@@ -48,17 +48,24 @@ Pose sample(const std::vector<Pose>& p,const std::vector<float>& keys,float u) {
 SlidePack parseWeaponPack(std::string_view bytes) {
     const auto j=Json::parse(bytes);require(j.at("version")==1,"Unsupported weapon pack version");
     SlidePack pack;pack.weapon=key(j.at("weapon"));pack.standardReceiver=key(j.at("standardReceiver"));
+    if(j.contains("magazineAttachPoint"))pack.magazineAttachPoint=key(j.at("magazineAttachPoint"));
+    if(j.contains("operatingAttachPoint"))pack.operatingAttachPoint=key(j.at("operatingAttachPoint"));
+    if(j.contains("sourceOverride")){pack.overrideMarker=key(j.at("sourceOverride").at("marker"));pack.requiresOverride=j.at("sourceOverride").at("present").get<bool>();}
     for(const auto& s:j.at("slots")) {
         ConfigurationSlot slot;slot.name=s.at("name");
-        require(slot.name=="Receiver"||slot.name=="Magazine","Unexpected mechanism selector");
+        require(slot.name=="Receiver"||slot.name=="Magazine"||slot.name=="OperatingPart","Unexpected mechanism selector");
+        require(std::none_of(pack.slots.begin(),pack.slots.end(),[&](const auto& s){return s.name==slot.name;}),"Duplicate mechanism selector");
         for(const auto& r:s.at("records"))slot.records.push_back(key(r));
-        require(!slot.records.empty()&&slot.records.size()<=64,"Invalid mechanism selector count");pack.slots.push_back(std::move(slot));
+        require(!slot.records.empty()&&slot.records.size()<=128,"Invalid mechanism selector count");pack.slots.push_back(std::move(slot));
     }
-    require(pack.slots.size()==2,"Missing mechanism selectors");
-    const auto& entries=j.at("profiles");require(entries.is_array()&&!entries.empty()&&entries.size()<=64,"Invalid weapon variants");
+    require(pack.slots.size()==(pack.operatingAttachPoint.localId?3:2),"Missing mechanism selectors");
+    const auto& entries=j.at("profiles");require(entries.is_array()&&!entries.empty()&&entries.size()<=512,"Invalid weapon variants");
     for(const auto& v:entries) {
         SlideVariant variant;variant.receiver=pack.standardReceiver;variant.magazine=key(v.at("magazine"));auto& p=variant.profile;
-        require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& x){return x.magazine==variant.magazine;}),"Duplicate weapon magazine variant");
+        if(pack.operatingAttachPoint.localId)variant.operatingPart=key(v.at("operatingPart"));
+        for(const auto& s:pack.slots){const auto& selected=s.name=="Receiver"?variant.receiver:s.name=="Magazine"?variant.magazine:variant.operatingPart;
+            require(std::find(s.records.begin(),s.records.end(),selected)!=s.records.end(),"Variant is outside its selector catalog");}
+        require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& x){return x.magazine==variant.magazine&&x.operatingPart==variant.operatingPart;}),"Duplicate weapon magazine/operating variant");
         p.weapon=pack.weapon;p.mods={variant.receiver,variant.magazine};p.recipeId=v.at("recipeId");p.animation=v.at("animation");p.animationHash=v.at("animationSha256");
         require(p.animationHash.size()==64&&p.animationHash.find_first_not_of("0123456789abcdefABCDEF")==std::string::npos,"Invalid animation digest");
         const std::string type=j.at("mechanism");
@@ -69,6 +76,8 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         p.springReturn=p.mechanism!=Mechanism::ManualBolt;p.framePath="Weapon";
         for(const auto& t:v.at("tracks")) {
             Track track;track.name=t.at("name");track.path=track.runtimePath="Weapon/"+track.name;track.record=variant.receiver;track.model=t.at("model");
+            if(t.contains("sourcePath")){track.path=t.at("sourcePath");require(!track.path.empty()&&track.path.size()<=1024,"Invalid source part path");}
+            if(t.contains("record"))track.record=key(t.at("record"));
             require(!track.name.empty()&&track.name.size()<64&&track.name.find('/')==std::string::npos,"Invalid operating part name");
             track.poses=poses(t.at("poses"));
             track.payload=t.value("payload",false);

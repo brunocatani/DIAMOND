@@ -13,4 +13,5 @@ namespace diamond {
     // Startup only. Matches authored input-part identity, not recipe indices,
     // which change when native tracks are reduced into runtime follower packs.
     std::size_t applyGrabLocations(SlidePack&,std::span<const GrabLocations>);
+    bool matchesGrabSource(const SlidePack&,const GrabLocations&);
 }

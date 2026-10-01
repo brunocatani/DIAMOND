@@ -8,13 +8,15 @@ int main(int argc,char** argv) {
     if(argc!=2&&!(argc==4&&std::string_view(argv[1])=="--grab-locations")){std::cerr<<"Usage: DiamondProfileCheck <weapon profile.json> | --grab-locations <locations.json> <profile directory>\n";return 2;}
     try {
         if(argc==4){
-            const auto records=diamond::loadGrabLocations(argv[2]);std::vector<diamond::FormKey> weapons;std::size_t variants=0;
-            for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos"}){
+            const auto records=diamond::loadGrabLocations(argv[2]);std::vector<bool> accepted(records.size());std::size_t variants=0;
+            for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos","MK18","MK18Empire"}){
                 auto pack=diamond::loadSlidePack(std::filesystem::path(argv[3])/(std::string(name)+".json"));
-                weapons.push_back(pack.weapon);const auto matches=diamond::applyGrabLocations(pack,records);variants+=matches;
+                std::vector<diamond::GrabLocations> applicable;
+                for(std::size_t i=0;i<records.size();++i)if(diamond::matchesGrabSource(pack,records[i])){accepted[i]=true;applicable.push_back(records[i]);}
+                const auto matches=diamond::applyGrabLocations(pack,applicable);variants+=matches;
                 std::cout<<name<<": "<<matches<<" variants with authored grab locations\n";
             }
-            for(const auto& r:records)if(std::find(weapons.begin(),weapons.end(),r.weapon)==weapons.end())throw std::runtime_error("Grab locations name an unsupported weapon");
+            if(std::find(accepted.begin(),accepted.end(),false)!=accepted.end())throw std::runtime_error("Grab locations name an unsupported operating source");
             std::cout<<"Validated "<<records.size()<<" operating-part policies across "<<variants<<" variants\n";return 0;
         }
         const auto pack=diamond::loadSlidePack(argv[1]);

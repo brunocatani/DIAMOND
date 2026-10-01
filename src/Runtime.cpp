@@ -19,36 +19,36 @@ bool Runtime::reloadSettings(bool createIfMissing) noexcept {
     catch(...){return false;}
 }
 void Runtime::load(const std::filesystem::path& path) {
-    sounds_.clear();
-    catalog_.clear();magazines_.clear();pack_=nullptr;forms_=nullptr;
+    catalog_.clear();pack_=nullptr;forms_=nullptr;
     std::vector<GrabLocations> locations;
     try {
         const auto file=path.parent_path()/"GrabLocations.json";
         locations=loadGrabLocations(file);
         spdlog::info("Imported authored operating grab policies={}",locations.size());
     }catch(const std::exception& error){spdlog::error("Physical reload disabled: invalid grab locations: {}",error.what());return;}
-    for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos"}) {
+    for(const auto* name:{"Glock","RU556","M1A","Timberwolf","L118A2","Thanatos","MK18","MK18Empire"}) {
         const auto profilePath=path.parent_path()/(std::string(name)+".json");
         try {
             auto pack=loadSlidePack(profilePath);
-            const auto pointed=applyGrabLocations(pack,locations);
+            std::vector<GrabLocations> applicable;
+            for(const auto& location:locations)if(matchesGrabSource(pack,location))applicable.push_back(location);
+            const auto pointed=applyGrabLocations(pack,applicable);
             if(pointed)spdlog::info("{} point-only operating acquisition configured for {} variants",name,pointed);
             auto magazines=loadMagazines(path.parent_path()/(std::string(name)+"Magazines.json"));
             validateMagazineCoverage(pack,magazines);
             spdlog::info("Imported {}: variants={} magazines={}",name,pack.variants.size(),magazines.size());
+            std::vector<SoundProfile> sounds;
             try {
-                auto sounds=loadSounds(path.parent_path()/(std::string(name)+"Sounds.json"));
+                sounds=loadSounds(path.parent_path()/(std::string(name)+"Sounds.json"));
                 validateSoundCoverage(pack,sounds);
                 spdlog::info("Imported {} physical sound profiles={}",name,sounds.size());
-                for(auto& sound:sounds)sounds_.push_back(std::move(sound));
-            }catch(const std::exception& error){spdlog::warn("{} physical sounds unavailable: {}",name,error.what());}
-            catalog_.push_back({std::move(pack),{}});
-            for(auto& magazine:magazines)magazines_.push_back(std::move(magazine));
+            }catch(const std::exception& error){sounds.clear();spdlog::warn("{} physical sounds unavailable: {}",name,error.what());}
+            catalog_.push_back({std::move(pack),{},std::move(magazines),std::move(sounds)});
         }catch(const std::exception& error){spdlog::error("{} disabled: {}",name,error.what());}
     }
-    for(const auto& location:locations)if(std::none_of(catalog_.begin(),catalog_.end(),[&](const auto& entry){return entry.pack.weapon==location.weapon;})){
+    for(const auto& location:locations)if(std::none_of(catalog_.begin(),catalog_.end(),[&](const auto& entry){return matchesGrabSource(entry.pack,location);})){
         spdlog::error("Physical reload disabled: authored grab policy has no valid weapon pack: {}:{:06X}",location.weapon.plugin,location.weapon.localId);
-        catalog_.clear();magazines_.clear();sounds_.clear();return;
+        catalog_.clear();return;
     }
 }
 
@@ -106,15 +106,20 @@ void Runtime::resolveForms() {
     const auto resolve=[&](const FormKey& key){return handler->LookupFormID(key.localId,key.plugin);};
     for(auto& entry:catalog_) {
         entry.forms={};auto& forms=entry.forms;
-        forms.weapon=resolve(entry.pack.weapon);
-        forms.magazineAttachPoint=handler->LookupFormID(0x5d4d7,"Fallout4.esm");
+        const bool matchesOverride=!entry.pack.overrideMarker.localId||((resolve(entry.pack.overrideMarker)!=0)==entry.pack.requiresOverride);
+        forms.weapon=matchesOverride?resolve(entry.pack.weapon):0;
+        forms.magazineAttachPoint=resolve(entry.pack.magazineAttachPoint);
+        if(entry.pack.operatingAttachPoint.localId)forms.operatingAttachPoint=resolve(entry.pack.operatingAttachPoint);
+        if(!forms.magazineAttachPoint||(entry.pack.operatingAttachPoint.localId&&!forms.operatingAttachPoint))forms.weapon=0;
         forms.standardReceiver=resolve(entry.pack.standardReceiver);
-        for(const auto& v:entry.pack.variants)forms.variants.push_back({resolve(v.receiver),resolve(v.magazine)});
+        for(const auto& v:entry.pack.variants)forms.variants.push_back({resolve(v.receiver),resolve(v.magazine),v.operatingPart.localId?resolve(v.operatingPart):0});
         spdlog::info("Resolved {} {:06X}: liveWeapon={:08X} variants={}",entry.pack.weapon.plugin,entry.pack.weapon.localId,forms.weapon,forms.variants.size());
     }
-    std::array<WorldMagazineGrip,128> grips{};std::size_t gripCount{};
-    for(const auto& magazine:magazines_)for(const auto& form:{magazine.fullForm,magazine.emptyForm})
-        if(gripCount<grips.size())grips[gripCount++]={resolve(form),&magazine};
+    std::array<WorldMagazineGrip,MagazineHands::kMaxProfiles> grips{};std::size_t gripCount{};
+    for(const auto& entry:catalog_)for(const auto& magazine:entry.magazines)for(const auto& form:{magazine.fullForm,magazine.emptyForm}) {
+        if(gripCount==grips.size()){magazineHands_.profiles({});spdlog::error("World magazine catalog exceeds its bounded capacity");return;}
+        grips[gripCount++]={resolve(form),&magazine};
+    }
     magazineHands_.profiles(std::span(grips).first(gripCount));
     if(const auto config=pouchSettings_.take())pouchConfig_=config;
     if(pouchConfig_&&!pouch_.prepare(*pouchConfig_))spdlog::error("Ammo pouch model preparation failed; pouch supply disabled");
@@ -341,10 +346,11 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     }
     if(!accepted){clearMechanisms();report(12,"ROCK did not grant every slide grab target");return;}
     const auto& magazineRecord=pack_->variants[static_cast<std::size_t>(selected)].magazine;
-    const auto magazine=std::find_if(magazines_.begin(),magazines_.end(),[&](const auto& value){return value.record==magazineRecord;});
-    if(magazine!=magazines_.end()) {
-        const auto sound=std::find_if(sounds_.begin(),sounds_.end(),[&](const auto& value){return value.weapon==pack_->weapon&&value.magazine==magazineRecord;});
-        if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds_.end()?nullptr:&*sound)) {
+    const auto& magazines=selectedWeapon->magazines;const auto& sounds=selectedWeapon->sounds;
+    const auto magazine=std::find_if(magazines.begin(),magazines.end(),[&](const auto& value){return value.record==magazineRecord;});
+    if(magazine!=magazines.end()) {
+        const auto sound=std::find_if(sounds.begin(),sounds.end(),[&](const auto& value){return value.weapon==pack_->weapon&&value.magazine==magazineRecord;});
+        if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds.end()?nullptr:&*sound)) {
             clearMechanisms();report(13,"reload scene/native binding failed; no physical reload authority acquired");return;
         }
         slide_.externalControl(true);

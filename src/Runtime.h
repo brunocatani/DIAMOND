@@ -33,7 +33,7 @@ namespace diamond {
         bool pouchInput(const rock::api::core::SnapshotV1&);
         void samplePalms(const rock::api::core::SnapshotV1&);
         void updateAmmoHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
-        struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;};
+        struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;};
         std::vector<WeaponEntry> catalog_;
         const SlidePack* pack_{};
         const Profile* profile_{};
@@ -64,8 +64,6 @@ namespace diamond {
         bool resetPending_{};
         SlideDriver slide_;
         ReloadDriver reload_;
-        std::vector<MagazineProfile> magazines_;
-        std::vector<SoundProfile> sounds_;
         AmmoPouch pouch_;
         std::optional<PouchConfig> pouchConfig_;
         PouchPress pouchPress_;

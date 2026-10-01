@@ -62,13 +62,17 @@ namespace diamond {
         // Absent retains legacy acquisition; present but empty disables grabs.
         std::optional<std::vector<GrabPoint>> grabPoints;
     };
-    struct SlideVariant {FormKey receiver,magazine;Profile profile;};
+    struct SlideVariant {FormKey receiver,magazine;Profile profile;FormKey operatingPart;};
     struct ConfigurationSlot {std::string name;std::vector<FormKey> records;};
     struct SlidePack {
         FormKey weapon;
         std::vector<ConfigurationSlot> slots;
         std::vector<SlideVariant> variants;
         FormKey standardReceiver{"glock19x.esp",0xfaf};
+        FormKey magazineAttachPoint{"fallout4.esm",0x5d4d7},operatingAttachPoint;
+        // Mutually exclusive source overrides for the same weapon record.
+        FormKey overrideMarker;
+        bool requiresOverride{};
     };
     SlidePack parseSlidePack(std::string_view json);
     // One bounded startup read. Never call from a provider/frame callback.

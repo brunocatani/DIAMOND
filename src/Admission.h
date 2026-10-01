@@ -8,8 +8,9 @@ namespace diamond {
     struct ResolvedSlidePack {
         std::uint32_t weapon{};
         std::uint32_t magazineAttachPoint{},standardReceiver{};
-        struct Variant {std::uint32_t receiver{},magazine{};};
+        struct Variant {std::uint32_t receiver{},magazine{},operatingPart{};};
         std::vector<Variant> variants;
+        std::uint32_t operatingAttachPoint{};
     };
     // Only magazine compatibility gates admission. Prefer a known receiver's
     // complete curve; otherwise use the tested standard curve for that magazine.

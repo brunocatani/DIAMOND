@@ -1,0 +1,13 @@
+FormKey: 00088B:DIAMOND.esp
+EditorID: DiamondMK18Empire00CF04Empty
+ObjectBounds:
+  First: -2, -3, -15
+  Second: 2, 6, 3
+Name:
+  TargetLanguage: English
+  Value: MK18Empire 60-round magazine (empty)
+Model:
+  File: DIAMOND\MK18Empire00CF04Empty.nif
+  Data: 0x0400000000000000000000000000000000000000
+Value: 0
+Weight: 0.24

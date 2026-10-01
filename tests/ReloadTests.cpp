@@ -26,6 +26,7 @@ grab::InteractionCommandResultV1 command;
 unsigned commandWait{},dropFrames{};
 bool guideLease{},blocked{},contactLease{},denyContacts{};
 bool installedCollisionSuppressed{},denyInstalledCollision{};
+bool parkedMagazineExpected{};
 std::uint64_t installedCollisionExpiry{};
 std::uint64_t contactExpiry{};
 std::uint32_t staleHeldReference{};
@@ -105,10 +106,13 @@ Status ROCK_CALL suppressContacts(OwnerToken owner,const storage::TargetV1* requ
 Status ROCK_CALL clearContacts(OwnerToken) noexcept {contactLease=false;return Status::Ok;}
 Status ROCK_CALL suppressInstalledCollision(OwnerToken owner,const weaponparts::v1_2::CollisionSuppression* request) noexcept {
     assert(owner==1&&request->weaponGenerationKey==weapon.weaponGenerationKey&&request->sample.frameIndex==frame.frameIndex);
-    assert(request->sourceCount>=1&&request->sourceCount<=2&&request->sourceKeys[0]==800);
+    assert(request->sourceCount>=1&&request->sourceCount<=2);
+    bool physical=false,parked=false;
+    for(unsigned i=0;i<request->sourceCount;++i){assert(request->sourceKeys[i]==800||request->sourceKeys[i]==801);physical|=request->sourceKeys[i]==800;parked|=request->sourceKeys[i]==801;}
+    assert(parkedMagazineExpected?parked:physical);
     if(request->sourceCount==2)assert(request->sourceKeys[1]==801);
     if(denyInstalledCollision)return Status::TargetUnavailable;
-    installedCollisionSuppressed=true;installedCollisionExpiry=frame.frameIndex+request->leaseFrames;return Status::Ok;
+    installedCollisionSuppressed=physical;installedCollisionExpiry=frame.frameIndex+request->leaseFrames;return Status::Ok;
 }
 Status ROCK_CALL clearInstalledCollision(OwnerToken) noexcept {installedCollisionSuppressed=false;return Status::Ok;}
 Status ROCK_CALL physicalPose(OwnerToken,Hand hand,grab::v1_3::HeldObjectPose* pose) noexcept {
@@ -165,10 +169,13 @@ void NativeReload::clear() noexcept{test::absent=false;test::dropFrames=0;}
 int main(int argc,char** argv) {
     using namespace diamond;using namespace test;
     spdlog::set_level(spdlog::level::off);assert(argc>=3&&argc<=5);
-    auto pack=loadSlidePack(argv[1]);applyGrabLocations(pack,loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE));const auto magazines=loadMagazines(argv[2]);
+    auto pack=loadSlidePack(argv[1]);std::vector<GrabLocations> applicable;
+    for(const auto& g:loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE))if(matchesGrabSource(pack,g))applicable.push_back(g);
+    applyGrabLocations(pack,applicable);const auto magazines=loadMagazines(argv[2]);
     const auto magazineId=argc>=4?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
     const auto& profile=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==pack.standardReceiver&&v.magazine.localId==magazineId;})->profile;
     const auto& mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
+    parkedMagazineExpected=!mag.parkedMagazinePath.empty();
     const auto soundPack=argc==5?loadSounds(argv[4]):std::vector<SoundProfile>{};
     const SoundProfile* soundProfile=nullptr;for(const auto& s:soundPack)if(s.magazine==mag.record)soundProfile=&s;
     if(argc==5)assert(soundProfile);

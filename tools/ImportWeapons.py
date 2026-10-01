@@ -76,7 +76,7 @@ def node_matrix(n):
     return matrix([*n.get('translation', [0]*3), *n.get('rotation', [0, 0, 0, 1]), *n.get('scale', [1]*3)])
 
 
-def geometry(model, recipe, rail, empty=False, empty_frame=None, *, source_path=None, manual_magazine=False, model_in_magazine=None):
+def geometry(model, recipe, rail, empty=False, empty_frame=None, *, source_path=None, manual_magazine=False, model_in_magazine=None, source_root_name=None, cartridge_material_prefix=None):
     """Exact rigid meshes in magazine-anchor space; materials and flags retained."""
     path = source_path or WORK / 'exports' / (Path(model.replace('\\', '/')).stem + '.glb')
     doc, binary = glb(path)
@@ -85,6 +85,10 @@ def geometry(model, recipe, rail, empty=False, empty_frame=None, *, source_path=
     frame = empty_frame if empty and m1a else (recipe['frames']-1 if m1a else 0)
     magazine_nodes = [i for i,n in enumerate(source_nodes) if n.get('name') == 'WeaponMagazine']
     root = magazine_nodes[0] if timber else 0
+    if source_root_name:
+        roots=[i for i,n in enumerate(source_nodes) if n.get('name')==source_root_name]
+        assert len(roots)==1, (model,source_root_name,roots)
+        root=roots[0]
     track_map = {t['anchor']['name']: t for t in tracks if t['anchor']['name'].startswith('WeaponMagazineChild')}
     output_nodes = []; clouds = []; hidden = []
     def visit(i, parent, names, root_node=False):
@@ -104,6 +108,8 @@ def geometry(model, recipe, rail, empty=False, empty_frame=None, *, source_path=
         if n.get('extras', {}).get('Flags', 14) & 1:
             hidden.append(name); return
         cartridge = name.startswith('MagBullet:') or (m1a and name.startswith('Bullet:')) or (timber and ('MagHelperNode' in names or 'WeaponMagazineChild1' in names))
+        if cartridge_material_prefix:
+            cartridge |= n.get('extras',{}).get('Material Path','').replace('\\','/').lower().startswith(cartridge_material_prefix)
         if empty and cartridge:
             hidden.append(name); return
         if timber and 'mesh' in n:

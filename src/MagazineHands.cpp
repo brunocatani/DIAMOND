@@ -4,7 +4,7 @@
 namespace diamond {
 using namespace rock::api;
 void MagazineHands::profiles(std::span<const WorldMagazineGrip> values) noexcept {
-    profiles_={};std::copy_n(values.begin(),std::min(values.size(),profiles_.size()),profiles_.begin());
+    profiles_={};if(values.size()<=profiles_.size())std::copy(values.begin(),values.end(),profiles_.begin());
 }
 bool MagazineHands::clear() noexcept {const bool left=clearHand(Hand::Left),right=clearHand(Hand::Right);return left&&right;}
 bool MagazineHands::clearHand(Hand side) noexcept {

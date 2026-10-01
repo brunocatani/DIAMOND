@@ -49,7 +49,7 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
     require(root.at("magazines").is_array()&&root.at("magazines").size()<=64,"Invalid magazine catalog");
     for(const auto& j:root.at("magazines")) {
         MagazineProfile p;const auto record=j.at("record").get<std::string>();
-        p.record=form(j.at("record"));require(p.record.plugin==weapon.plugin&&std::none_of(result.begin(),result.end(),[&](const auto& m){return m.record==p.record;}),"Duplicate/mismatched magazine");
+        p.record=form(j.at("record"));require((!legacy||p.record.plugin==weapon.plugin)&&std::none_of(result.begin(),result.end(),[&](const auto& m){return m.record==p.record;}),"Duplicate/mismatched magazine");
         if(legacy) {
             constexpr std::array<unsigned,7> capacities{17,22,24,29,33,38,50};
             const auto capacity=j.at("capacity").get<unsigned>();const auto found=std::find(capacities.begin(),capacities.end(),capacity);
@@ -64,6 +64,7 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
                 p.emptyHideNodes.push_back(std::move(name));
             }
         }
+        if(j.contains("parkedMagazinePath")){p.parkedMagazinePath=j.at("parkedMagazinePath");require(!legacy&&p.parkedMagazinePath=="Weapon/WeaponExtra3","Unsupported parked magazine root");}
         p.model=j.at("model").get<std::string>();p.capacity=j.at("capacity").get<std::uint32_t>();require(p.capacity>0&&p.capacity<=65535,"Invalid capacity");
         p.sharedBody=j.at("rail").value("sharedBody",false);
         require(j.at("fullName")=="WeaponMagazine"&&j.at("emptyName")== (p.sharedBody?"WeaponMagazine":"WeaponExtra3"),"Unsupported magazine roots");

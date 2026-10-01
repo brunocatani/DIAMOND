@@ -17,6 +17,8 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
     magazineSources_[0]=resolveSource(profile.fullPath,binding.weaponForm,binding.generation,sources);
     magazineSources_[1]=profile.sharedBody?magazineSources_[0]:resolveSource(profile.emptyPath,binding.weaponForm,binding.generation,sources);
     if(!magazineSources_[0]||!magazineSources_[1])return false;
+    parkedMagazineSource_=profile.parkedMagazinePath.empty()?0:resolveSource(profile.parkedMagazinePath,binding.weaponForm,binding.generation,sources);
+    if(!profile.parkedMagazinePath.empty()&&!parkedMagazineSource_)return false;
     std::uint32_t count{};
     if(!native_.count(binding.weaponForm,count)||!native_.bindMagazine(profile,api_.slide.owner,*api_.slide.parts,binding.weaponForm,binding.generation,sources))return false;
     profile_=&profile;binding_=binding;lastCount_=count;chambered_=count>0;
@@ -296,11 +298,11 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         feedOnClose_=cycleArmed_=false;if(!spentCase_)slide.cocked();
     }
     const bool absent=magazine_.phase()!=MagazinePhase::Seated;
-    if(absent) {
+    if(absent||parkedMagazineSource_) {
         weaponparts::v1_2::CollisionSuppression request;
         request.weaponGenerationKey=binding_.generation;
-        request.sourceCount=magazineSources_[0]==magazineSources_[1]?1u:2u;
-        std::copy_n(magazineSources_.begin(),request.sourceCount,request.sourceKeys);
+        if(absent){request.sourceCount=magazineSources_[0]==magazineSources_[1]?1u:2u;std::copy_n(magazineSources_.begin(),request.sourceCount,request.sourceKeys);}
+        if(parkedMagazineSource_)request.sourceKeys[request.sourceCount++]=parkedMagazineSource_;
         if(api_.slide.parts->getSample(api_.slide.owner,&request.sample)!=Status::Ok)return fail("magazine collision sample unavailable",slide);
         const auto status=api_.partCollision->setCollisionSuppression(api_.slide.owner,&request);
         if(status!=Status::Ok)return fail("installed magazine collision suppression rejected",slide,static_cast<std::uint32_t>(status));
