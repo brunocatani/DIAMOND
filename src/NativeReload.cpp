@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "LoadedFormID.h"
 #include "NativeReload.h"
 #include "Admission.h"
 #include <RE/NetImmerse/NiCloningProcess.h>
@@ -165,8 +166,8 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     const auto reject=[&](const char* stage){spdlog::warn("Magazine scene binding failed: {}",stage);clear();return false;};
     auto* handler=RE::TESDataHandler::GetSingleton();
     if(!handler)return reject("native form lookup unavailable");
-    s.fullForm=handler->LookupFormID(p.fullForm.localId,p.fullForm.plugin);
-    s.emptyForm=handler->LookupFormID(p.emptyForm.localId,p.emptyForm.plugin);s.profile=&p;s.sharedBody=p.sharedBody;
+    s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
+    s.emptyForm=loadedFormID<RE::TESForm>(*handler,p.emptyForm);s.profile=&p;s.sharedBody=p.sharedBody;
     for(const auto formId:{s.fullForm,s.emptyForm}) {
         auto* form=RE::TESForm::GetFormByID(formId);
         if(!form||!form->As<RE::TESObjectMISC>())return reject("DIAMOND.esp physical magazine records missing; enable the plugin in MO2");
@@ -355,7 +356,9 @@ float NativeReload::extractionProgress() const noexcept {
     const float t=std::clamp(scene_->dropElapsed/scene_->profile->dropSeconds,0.f,1.f);return t*t*(3-2*t);
 }
 std::uint32_t NativeReload::soundForm(const FormKey& key) const noexcept {
-    auto* data=RE::TESDataHandler::GetSingleton();auto* form=data?data->LookupForm(key.localId,key.plugin):nullptr;
+    auto* data=RE::TESDataHandler::GetSingleton();
+    const auto id=data?loadedFormID<RE::TESForm>(*data,key):0;
+    auto* form=id?RE::TESForm::GetFormByID(id):nullptr;
     return form&&form->formType==RE::ENUM_FORM_ID::kSNDR?form->formID:0;
 }
 bool NativeReload::playSound(std::uint32_t descriptor,float gain) noexcept {

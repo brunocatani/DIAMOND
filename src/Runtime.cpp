@@ -3,6 +3,7 @@
 #include "NativeAmmoHUD.h"
 #include "NativeCasing.h"
 #include "GrabLocations.h"
+#include "LoadedFormID.h"
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include <cstring>
@@ -103,7 +104,7 @@ bool Runtime::connect() {
 void Runtime::resolveForms() {
     forms_=nullptr;pack_=nullptr;reset();
     auto* handler=RE::TESDataHandler::GetSingleton();if(!handler)return;
-    const auto resolve=[&](const FormKey& key){return handler->LookupFormID(key.localId,key.plugin);};
+    const auto resolve=[&](const FormKey& key){return loadedFormID<RE::TESForm>(*handler,key);};
     for(auto& entry:catalog_) {
         entry.forms={};auto& forms=entry.forms;
         const bool matchesOverride=!entry.pack.overrideMarker.localId||((resolve(entry.pack.overrideMarker)!=0)==entry.pack.requiresOverride);
