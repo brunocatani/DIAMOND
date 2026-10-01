@@ -32,8 +32,11 @@ struct WeaponHudPose {rpsui::sdk::PanelPoseV1 pose;float opacity{};bool valid{};
 inline WeaponHudPose weaponHudPose(const rock::api::Transform& weapon,const rock::api::Transform& palmInWeapon,const Point& head,const Point& offset) noexcept {
     if(!validTransform(weapon)||!validTransform(palmInWeapon))return {};
     for(const auto value:offset)if(!std::isfinite(value))return {};
-    const auto seat=compose(weapon,palmInWeapon);Point marker{seat.translate[0],seat.translate[1],seat.translate[2]};
-    const Point side{-seat.rotate[3],-seat.rotate[4],-seat.rotate[5]},weaponUp{weapon.rotate[6],weapon.rotate[7],weapon.rotate[8]};
+    auto marker=transformPoint(weapon,{palmInWeapon.translate[0],palmInWeapon.translate[1],palmInWeapon.translate[2]});
+    // Weapon geometry is +Y muzzle-forward, +X right, +Z up. The firing palm
+    // supplies only the position: its authored wrist tilt must never rotate
+    // the left-side display, its offset axes, or its inspection visibility gate.
+    const Point side{-weapon.rotate[0],-weapon.rotate[1],-weapon.rotate[2]},weaponUp{weapon.rotate[6],weapon.rotate[7],weapon.rotate[8]};
     const auto normalize=[](Point& p){const auto length=std::hypot(p[0],p[1],p[2]);if(!std::isfinite(length)||length<.0001f)return false;for(auto& v:p)v/=length;return true;};
     const auto cross=[](const Point& a,const Point& b)->Point{return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};};
     auto right=cross(weaponUp,side);if(!normalize(right))return {};auto up=cross(side,right);if(!normalize(up))return {};

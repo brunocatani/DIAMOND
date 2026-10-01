@@ -25,7 +25,7 @@ int main(int argc,char** argv) {
     rpsui::sdk::ApiV1 api;api.isFrameworkReady=&ready;api.registerConsumer=&consumer;api.submitPanelPresentation=&submit;
     rpsui::sdk::PassivePanelApiV1 passive;passive.registerPanel=&panel;
     AmmoUI ui;ui.connect(&api,&passive);const auto identity=transform(Pose{});
-    const auto facing=weaponHudPose(identity,identity,{0,-20,0},{0,0,6});
+    const auto facing=weaponHudPose(identity,identity,{-20,0,0},{0,0,6});
     assert(ui.present({17,true,true,true},facing)&&presentation.open);
     assert(std::abs(presentation.pose.physicalWidth/presentation.pose.physicalHeight-float(registration.pixelWidth)/registration.pixelHeight)<.001f);
     ComPtr<ID3D11Device> device;ComPtr<ID3D11DeviceContext> context;D3D_FEATURE_LEVEL level;
@@ -58,7 +58,7 @@ int main(int argc,char** argv) {
     const auto filled=capture("chamber-loaded.bmp");
     assert(ui.present({17,false,true,true},facing));const auto hollow=capture("chamber-empty.bmp");assert(filled>hollow*3&&hollow>0);
     assert(ui.present({0,true,false,true},facing));capture("magazine-removed.bmp");
-    const auto away=weaponHudPose(identity,identity,{0,20,0},{0,0,6});assert(ui.present({0,true,false,true},away)&&!presentation.open);
+    const auto away=weaponHudPose(identity,identity,{20,0,0},{0,0,6});assert(ui.present({0,true,false,true},away)&&!presentation.open);
     // Intentional facing fade keeps ownership; unsupported/stale data and UI
     // loss relinquish it so the caller restores the original native counter.
     assert(!ui.present({},facing)&&!presentation.open);
