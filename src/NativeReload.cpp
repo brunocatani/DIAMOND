@@ -23,6 +23,9 @@ struct NativeReload::Scene {
     std::array<RE::NiAVObject*,128> payloadNodes{};
     std::array<bool,128> payloadCulled{};
     std::size_t payloadCount{};
+    std::array<RE::NiAVObject*,256> excludedNodes{}; // borrowed from retained full/empty roots
+    std::array<bool,256> excludedCulled{};
+    std::size_t excludedCount{};
     bool fullCulled{},emptyCulled{},hidden{},sharedBody{};
     const MagazineProfile* profile{};
     std::uint32_t fullForm{},emptyForm{};
@@ -123,6 +126,21 @@ RE::NiAVObject* sourceNode(RE::NiNode* root,OwnerToken owner,const weaponparts::
     }
     return object;
 }
+RE::NiAVObject* magazinePiece(RE::NiAVObject* root,std::string_view path) noexcept {
+    // The profile parser validates the root name. Cloning can rename that root;
+    // every descendant component must still match uniquely in either tree.
+    path.remove_prefix(path.find('/')+1);auto* object=root;unsigned depth=0;
+    while(!path.empty()&&++depth<64) {
+        const auto slash=path.find('/');const auto part=path.substr(0,slash);auto* parent=object?object->IsNode():nullptr;
+        if(!parent||parent->children.size()>8192)return nullptr;object=nullptr;
+        for(const auto& child:parent->children)if(child&&child->name.c_str()&&part==child->name.c_str()) {
+            if(object||child->parent!=parent)return nullptr;object=child.get();
+        }
+        if(slash==std::string_view::npos)return object&&object->IsTriShape()?object:nullptr;
+        path.remove_prefix(slash+1);
+    }
+    return nullptr;
+}
 }
 bool NativeReload::initialize() noexcept {
     (void)sound_.initialize();
@@ -211,6 +229,12 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     // Exact catalog ancestry, not a guessed name-based sibling search.
     s.weaponRoot.reset(root);s.worldRoot.reset(world);s.full.reset(full);s.empty.reset(empty);
     s.fullCulled=full->GetAppCulled();s.emptyCulled=empty->GetAppCulled();
+    for(bool fullBody:{true,false})for(const auto& path:fullBody?p.excludedFullPieces:p.excludedEmptyPieces) {
+        auto* node=magazinePiece(fullBody?full:empty,path);if(!node)return reject("excluded magazine piece is absent, ambiguous or not a rigid surface");
+        if(std::find(s.excludedNodes.begin(),s.excludedNodes.begin()+s.excludedCount,node)!=s.excludedNodes.begin()+s.excludedCount)continue;
+        if(s.excludedCount==s.excludedNodes.size())return reject("too many excluded magazine pieces");
+        s.excludedNodes[s.excludedCount]=node;s.excludedCulled[s.excludedCount++]=node->GetAppCulled();
+    }
     if(!p.parkedMagazinePath.empty()) {
         const auto key=resolveSource(p.parkedMagazinePath,weapon,generation,sources);
         auto* parked=key?sourceNode(root,owner,api,generation,key,rootKey):nullptr;
@@ -287,6 +311,9 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         else current->world=copy(compose(copy(current->parent->world),copy(current->local)));
     }
     spdlog::info("Magazine native clone prepared: nodes={} parts={}; initializing VR visibility",s.cloneCount,p.parts.size());
+    for(bool fullBody:{true,false})for(const auto& path:fullBody?p.excludedFullPieces:p.excludedEmptyPieces) {
+        auto* node=magazinePiece(fullBody?s.clone.get():s.emptyClone.get(),path);if(!node)return reject("excluded magazine piece is missing from extraction clone");setCull(node,true);
+    }
     setCull(s.clone.get(),true);
     setCull(s.emptyClone.get(),true);
     spdlog::info("Magazine native admission complete: VR visibility initialized");
@@ -323,6 +350,7 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     if(absent){setCull(s.full.get(),true);if(!s.sharedBody)setCull(s.empty.get(),true);s.hidden=true;}
     else if(s.hidden){setCull(s.full.get(),s.fullCulled);if(!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);s.hidden=false;}
     if(s.parked)setCull(s.parked.get(),true);
+    for(std::size_t i=0;i<s.excludedCount;++i)setCull(s.excludedNodes[i],true);
     if(!s.dropping){setCull(s.clone.get(),true);setCull(s.emptyClone.get(),true);return true;}
     const auto parent=copy(s.worldRoot->world);
     if(!validTransform(world)||!validTransform(parent)||!std::isfinite(delta)||delta<0)return false;
@@ -357,6 +385,7 @@ void NativeReload::clear() noexcept {
     if(!scene_)return;
     auto& s=*scene_;
     for(std::size_t i=0;i<s.payloadCount;++i)setCull(s.payloadNodes[i],s.payloadCulled[i]);
+    for(std::size_t i=0;i<s.excludedCount;++i)setCull(s.excludedNodes[i],s.excludedCulled[i]);
     if(s.parked)setCull(s.parked.get(),s.parkedCulled);
     if(s.hidden){if(s.full)setCull(s.full.get(),s.fullCulled);if(s.empty&&!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);}
     if(s.clone&&s.worldRoot&&s.clone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.clone.get(),detached);}

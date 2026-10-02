@@ -84,8 +84,17 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes,bool requireL
         require(validSourcePath(p.fullPath)&&validSourcePath(p.emptyPath)&&
             sourceLeaf(p.fullPath)==j.at("fullName").get<std::string>()&&sourceLeaf(p.emptyPath)==j.at("emptyName").get<std::string>(),"Invalid magazine native paths");
         require((p.fullPath==p.emptyPath)==p.sharedBody,"Inconsistent magazine root paths");
+        require(p.sharedBody||(!p.fullPath.starts_with(p.emptyPath+"/")&&!p.emptyPath.starts_with(p.fullPath+"/")),"Separate magazine carriers must be independent branches");
         require(p.parkedMagazinePath.empty()||(p.parkedMagazinePath!=p.fullPath&&p.parkedMagazinePath!=p.emptyPath),"Parked magazine aliases active body");
         require(!p.isPayload(sourceLeaf(p.fullPath)),"Payload selector hides magazine body");
+        for(const auto* field:{"excludedFullPieces","excludedEmptyPieces"})if(j.contains(field)) {
+            const bool full=std::string_view(field)=="excludedFullPieces";auto& list=full?p.excludedFullPieces:p.excludedEmptyPieces;
+            const auto& paths=j.at(field);require(logical&&paths.is_array()&&paths.size()<=256,"Invalid magazine piece exclusions");
+            const auto root=std::string(sourceLeaf(full?p.fullPath:p.emptyPath))+"/";
+            for(const auto& entry:paths){auto path=entry.get<std::string>();require(path.starts_with(root)&&validSourcePath("Weapon/"+path)&&std::find(list.begin(),list.end(),path)==list.end(),"Invalid magazine piece path");list.push_back(std::move(path));}
+        }
+        require(p.excludedFullPieces.size()+p.excludedEmptyPieces.size()<=256,"Too many magazine piece exclusions");
+        require(!p.sharedBody||std::is_permutation(p.excludedFullPieces.begin(),p.excludedFullPieces.end(),p.excludedEmptyPieces.begin(),p.excludedEmptyPieces.end()),"Shared magazine body must use the same excluded pieces in both states");
         if(legacy)require(p.sharedBody==(p.record.localId==0x2e6c),"Unexpected shared-body magazine identity");
         require((j.at("rail").at("fullTrack")==j.at("rail").at("emptyTrack"))==p.sharedBody,"Inconsistent magazine body tracks");
         p.seat=pose(j.at("seat"));

@@ -53,6 +53,13 @@ int main(int argc,char** argv) {
     }
     auto hidden=named;hidden["magazines"][0]["emptyHideNodes"]={"LoadedBody"};assert(rejects(hidden));
     auto alias=named;alias["magazines"][0]["parkedMagazinePath"]=alias["magazines"][0]["fullPath"];assert(rejects(alias));
+    auto nested=named;nested["magazines"][0]["emptyPath"]="Weapon/Receiver/MagMount/LoadedBody/EmptyBody";assert(rejects(nested));
+    auto pieces=named;pieces["magazines"][0]["excludedFullPieces"]={"LoadedBody/AlternativeBullet:0"};
+    assert(parseMagazines(pieces.dump())[0].excludedFullPieces==std::vector<std::string>{"LoadedBody/AlternativeBullet:0"});
+    for(const auto* path:{"LoadedBody","Other/Bullet","LoadedBody/../Bullet","LoadedBody//Bullet"}) {
+        auto bad=pieces;bad["magazines"][0]["excludedFullPieces"]={path};assert(rejects(bad));
+    }
+    auto duplicatePiece=pieces;duplicatePiece["magazines"][0]["excludedFullPieces"].push_back("LoadedBody/AlternativeBullet:0");assert(rejects(duplicatePiece));
     for(std::size_t i=0;i<profiles.size();++i){near(logicalProfiles[i].handInMagazine,profiles[i].handInMagazine);for(int finger=0;finger<15;++finger)near(logicalProfiles[i].fingers[finger],profiles[i].fingers[finger]);}
     auto malformed=logical;malformed["magazines"][0]["grip"]["placement"]["anchorName"]="";bool badAnchor=false;
     try{(void)parseMagazines(malformed.dump());}catch(const std::exception&){badAnchor=true;}assert(badAnchor);
