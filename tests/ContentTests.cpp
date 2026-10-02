@@ -80,6 +80,8 @@ int main(int argc,char** argv) {
     const auto first=diamond::loadContentCatalog(scratch);
     for(const auto& issue:first.issues)std::cerr<<issue.packId<<": "<<issue.message<<'\n';
     assert(first.issues.empty()&&first.weapons.size()==12);
+    const auto runtime=diamond::loadContentCatalog(source,original);
+    assert(runtime.weapons.empty()&&runtime.issues.size()==12);
     const auto allPoints=diamond::loadGrabLocations(original/"GrabLocations.json");
     std::size_t variants=0,magazines=0;
     for(const auto& entry:first.weapons) {

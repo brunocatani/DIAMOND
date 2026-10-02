@@ -84,6 +84,9 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
     const auto root=manifest.parent_path();const auto manifestBytes=read(manifest,budget);const auto metadata=Json::parse(manifestBytes);
     const bool generated=metadata.at("format")=="diamond-content-pack";
     require((generated||metadata.at("format")=="diamond-native-content-pack")&&metadata.at("version")==1,"Unsupported content manifest");
+    // Native-form packs remain offline preservation fixtures. A live Data view
+    // uses only generated identities, without recognition of old saved objects.
+    require(generated||dataRoot.empty(),"Development native-form content cannot run in a game Data catalog; install a finished generated pack");
     const auto id=metadata.at("id").get<std::string>();require(packId(id)&&root.filename().string()==id,"Pack identity does not match its directory");
     if(generated){require(bindings.error.empty(),bindings.error.c_str());const auto receipt=bindings.packs.find(id);require(receipt!=bindings.packs.end()&&receipt->second==contentSha256(manifestBytes),"Pack and generated object bindings are from different builds");}
     const auto& files=metadata.at("files");require(files.is_object()&&!files.empty()&&files.size()<=128,"Invalid content file list");

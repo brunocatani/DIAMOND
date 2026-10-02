@@ -40,7 +40,6 @@ target_link_libraries(DiamondUI PUBLIC DiamondProfile PRIVATE spdlog::spdlog d3d
 
 add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeAmmoHUD.cpp src/NativeCasing.cpp src/NativeResources.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/exports.def)
 target_compile_features(DIAMOND PRIVATE cxx_std_23)
-add_dependencies(DIAMOND DiamondNativeContent)
 target_compile_definitions(DIAMOND PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 target_include_directories(DIAMOND PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
 target_include_directories(DIAMOND PRIVATE "${WORKSPACE_ROOT}/main_projects/ROCK/third_party/openvr")
@@ -51,7 +50,7 @@ target_compile_options(DIAMOND PRIVATE /W4 /permissive- /utf-8 /Zi /EHsc /extern
 target_link_options(DIAMOND PRIVATE /DEF:${CMAKE_CURRENT_SOURCE_DIR}/src/exports.def
   "$<$<CONFIG:Release>:/DEBUG:FULL;/INCREMENTAL:NO;/OPT:REF;/OPT:ICF>")
 
-# The test build deploys DLL/PDB and the validated Glock slide variant pack.
+# Framework builds deploy DLL/PDB only. Content is exported and built by Maker.
 # MO2 enablement remains a user action.
 option(POST_BUILD_COPY_PLUGIN "Deploy DIAMOND DLL/PDB" OFF)
 set(COPY_PLUGIN_BASE_PATH "" CACHE PATH "DIAMOND mod directory")
@@ -63,8 +62,6 @@ if(POST_BUILD_COPY_PLUGIN)
     COMMAND ${CMAKE_COMMAND} -E make_directory "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:DIAMOND>" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_PDB_FILE:DIAMOND>" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets/package" "${COPY_PLUGIN_BASE_PATH}"
-    COMMAND ${CMAKE_COMMAND} -E copy_directory "${DIAMOND_NATIVE_PACKS}" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/Packs"
     COMMENT "Deploying DIAMOND to ${COPY_PLUGIN_BASE_PATH}")
 endif()
 
@@ -165,20 +162,11 @@ if(POST_BUILD_COPY_PLUGIN)
   add_custom_target(DiamondTestProfile
     COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json"
     COMMAND $<TARGET_FILE:DiamondProfileCheck> --grab-locations "${CMAKE_CURRENT_SOURCE_DIR}/data/GrabLocations.json" "${CMAKE_CURRENT_SOURCE_DIR}/data"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/Glock.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/Glock.json"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockMagazines.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/GlockMagazines.json"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/GlockSounds.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/GlockSounds.json"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/GrabLocations.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/GrabLocations.json"
-    COMMAND ${CMAKE_COMMAND} -E rm -f "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/AmmoPouch.json"
     DEPENDS DIAMOND DiamondProfileCheck
-    COMMENT "Validating and deploying authored reload profiles")
+    COMMENT "Validating authored development fixtures without installing content")
   foreach(weapon IN ITEMS RU556 M1A Timberwolf L118A2 Thanatos MK18 MK18Empire SREPService SREPHoneyBadger SREPAR10 SREPXM16E1)
     add_custom_command(TARGET DiamondTestProfile POST_BUILD
-      COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json"
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}.json"
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Magazines.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}Magazines.json"
-      COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}Sounds.json" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/DIAMOND/${weapon}Sounds.json")
+      COMMAND $<TARGET_FILE:DiamondProfileCheck> "${CMAKE_CURRENT_SOURCE_DIR}/data/${weapon}.json")
   endforeach()
 endif()
 
