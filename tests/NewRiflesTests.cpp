@@ -89,6 +89,26 @@ int main(int argc,char** argv) {
     const auto points=loadGrabLocations(data/"GrabLocations.json");
     for(const auto* name:{"L118A2","Thanatos"}) {
         auto pack=loadSlidePack(data/(std::string(name)+".json"));
+        // Explicit role indices and complete paths, rather than one conventional
+        // bone name, identify a user-authored operating group.
+        std::ifstream source(data/(std::string(name)+".json"));Json authored;source>>authored;
+        for(auto& variant:authored["profiles"]) {
+            auto& bolt=variant["tracks"][variant["boltTrack"].get<std::size_t>()];
+            bolt["name"]="AuthoredBolt";bolt["runtimePath"]="Weapon/Receiver/Action/AuthoredBolt";
+        }
+        const auto renamed=parseSlidePack(authored.dump());assert(renamed.variants.size()==pack.variants.size());
+        for(std::size_t i=0;i<pack.variants.size();++i) {
+            const auto& a=renamed.variants[i].profile;const auto& b=pack.variants[i].profile;
+            assert(a.tracks[a.boltTrack].runtimePath=="Weapon/Receiver/Action/AuthoredBolt");
+            for(float u:{0.f,.25f,.5f,1.f})for(bool closing:{false,true}) {
+                const auto p=sampleMechanism(a,a.boltTrack,u,closing,false,-1),q=sampleMechanism(b,b.boltTrack,u,closing,false,-1);
+                assert(p.position==q.position&&p.quaternion==q.quaternion&&p.scale==q.scale);
+            }
+        }
+        for(const auto* path:{"Weapon/../AuthoredBolt","Weapon//AuthoredBolt","Weapon/Other","Other/AuthoredBolt","Weapon/AuthoredBolt/"}) {
+            auto bad=authored;auto& v=bad["profiles"][0];v["tracks"][v["boltTrack"].get<std::size_t>()]["runtimePath"]=path;
+            bool rejected=false;try{parseSlidePack(bad.dump());}catch(const std::exception&){rejected=true;}assert(rejected);
+        }
         const auto mags=loadMagazines(data/(std::string(name)+"Magazines.json"));
         assert(mags.size()==2&&pack.variants.size()==2);validateMagazineCoverage(pack,mags);
         if(std::string_view(name)=="Thanatos")verifyThanatosComposition(pack,data);

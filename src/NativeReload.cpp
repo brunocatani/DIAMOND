@@ -2,6 +2,7 @@
 #include "LoadedFormID.h"
 #include "NativeReload.h"
 #include "Admission.h"
+#include "SourcePath.h"
 #include <RE/NetImmerse/NiCloningProcess.h>
 #include <Windows.h>
 #include <algorithm>
@@ -193,7 +194,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     if(!rootKey||!fullKey||!emptyKey)return reject("native magazine source keys unavailable or ambiguous");
     auto* full=sourceNode(root,owner,api,generation,fullKey,rootKey);
     auto* empty=sourceNode(root,owner,api,generation,emptyKey,rootKey);
-    if(!full||!empty||!full->IsNode()||!full->name.c_str()||!empty->name.c_str()||std::strcmp(full->name.c_str(),"WeaponMagazine")||std::strcmp(empty->name.c_str(),p.sharedBody?"WeaponMagazine":"WeaponExtra3"))return reject("catalog child path does not match native magazine scene");
+    if(!full||!empty||!full->IsNode()||!empty->IsNode()||!full->name.c_str()||!empty->name.c_str()||sourceLeaf(p.fullPath)!=full->name.c_str()||sourceLeaf(p.emptyPath)!=empty->name.c_str())return reject("catalog child path does not match native magazine scene");
     if(p.hasPayloadSelector()) {
         std::array<RE::NiAVObject*,256> nodes{};nodes[0]=full;std::size_t count=1;
         for(std::size_t i=0;i<count;++i) {
@@ -268,7 +269,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         auto* current=s.cloneNodes[i];current->collisionObject.reset();current->controllers.reset();
         if(p.sharedBody&&current!=emptyNode&&current->name.c_str()) {
             const std::string_view name=current->name.c_str();
-            const bool cartridge=p.hasPayloadSelector()?p.isPayload(name):std::any_of(p.parts.begin(),p.parts.end(),[&](const auto& part){return part.name!="WeaponMagazine"&&part.name==name;});
+            const bool cartridge=p.hasPayloadSelector()?p.isPayload(name):std::any_of(p.parts.begin(),p.parts.end(),[&](const auto& part){return part.name!=sourceLeaf(p.fullPath)&&part.name==name;});
             if(cartridge)setCull(current,true);
         }
         if(auto* shape=current->IsTriShape();shape&&shape->skinInstance)return reject("empty extraction clone is skinned");

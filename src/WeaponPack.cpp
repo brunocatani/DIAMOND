@@ -1,6 +1,7 @@
 #include "Profile.h"
 #include "SlideMotion.h"
 #include "OperatingFingers.h"
+#include "SourcePath.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <charconv>
@@ -105,6 +106,9 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             track.payload=t.value("payload",false);
             track.boltFollower=t.value("boltFollower",false);
             if(track.payload){track.runtimePath="Weapon/WeaponMagazine/"+track.name;track.loadedRest=pose(t.at("loadedRest"));track.emptyRest=pose(t.at("emptyRest"));}
+            if(t.contains("runtimePath"))track.runtimePath=t.at("runtimePath");
+            require(validSourcePath(track.runtimePath)&&sourceLeaf(track.runtimePath)==track.name,"Invalid operating native path");
+            require(std::none_of(p.tracks.begin(),p.tracks.end(),[&](const auto& previous){return previous.runtimePath==track.runtimePath;}),"Duplicate operating native path");
             if(!p.springReturn){track.opening=poses(t.at("opening"));track.closing=poses(t.at("closing"));track.firedRest=pose(t.at("firedRest"));}
             p.slideTracks.push_back(static_cast<unsigned>(p.tracks.size()));p.tracks.push_back(std::move(track));
         }
@@ -112,7 +116,9 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         p.frames=static_cast<unsigned>(p.tracks.front().poses.size());p.openFrame=0;p.closedFrame=p.frames-1;p.duration=v.at("duration");
         for(const auto& t:p.tracks)require(t.poses.size()==p.frames,"Mechanism track length mismatch");
         p.slideTrack=v.at("slideTrack");p.boltTrack=v.at("boltTrack");
-        require(p.slideTrack<p.tracks.size()&&p.boltTrack<p.tracks.size()&&p.tracks[p.boltTrack].name=="WeaponBolt","Invalid operating tracks");
+        require(p.slideTrack<p.tracks.size()&&p.boltTrack<p.tracks.size()&&!p.tracks[p.slideTrack].payload&&!p.tracks[p.boltTrack].payload,"Invalid operating tracks");
+        require(p.mechanism!=Mechanism::ChargingHandle||p.slideTrack!=p.boltTrack,"Charging handle must be independent from bolt");
+        require(std::isfinite(p.duration)&&p.duration>0&&p.duration<=120,"Invalid operating duration");
         for(std::size_t i=0;i<p.tracks.size();++i)if(p.tracks[i].boltFollower)
             require(p.mechanism==Mechanism::ChargingHandle&&i!=p.slideTrack&&i!=p.boltTrack&&!p.tracks[i].payload,"Invalid independent bolt follower");
         if(p.springReturn) {

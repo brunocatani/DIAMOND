@@ -1,4 +1,5 @@
 #include "Magazine.h"
+#include "SourcePath.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <charconv>
@@ -74,12 +75,18 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes,bool requireL
                 p.emptyHideNodes.push_back(std::move(name));
             }
         }
-        if(j.contains("parkedMagazinePath")){p.parkedMagazinePath=j.at("parkedMagazinePath");require(!legacy&&(p.parkedMagazinePath=="Weapon/WeaponExtra3"||p.parkedMagazinePath=="Weapon/WeaponOptics2/MagHelperRotate/MagHelper"),"Unsupported parked magazine root");}
+        if(j.contains("parkedMagazinePath")){p.parkedMagazinePath=j.at("parkedMagazinePath");require(!legacy&&validSourcePath(p.parkedMagazinePath),"Invalid parked magazine root");}
         p.model=j.at("model").get<std::string>();p.capacity=j.at("capacity").get<std::uint32_t>();require(p.capacity>0&&p.capacity<=65535,"Invalid capacity");
         p.sharedBody=j.at("rail").value("sharedBody",false);
-        require(j.at("fullName")=="WeaponMagazine"&&j.at("emptyName")== (p.sharedBody?"WeaponMagazine":"WeaponExtra3"),"Unsupported magazine roots");
+        if(j.contains("fullPath"))p.fullPath=j.at("fullPath");
+        if(j.contains("emptyPath"))p.emptyPath=j.at("emptyPath");
+        else if(p.sharedBody)p.emptyPath=p.fullPath;
+        require(validSourcePath(p.fullPath)&&validSourcePath(p.emptyPath)&&
+            sourceLeaf(p.fullPath)==j.at("fullName").get<std::string>()&&sourceLeaf(p.emptyPath)==j.at("emptyName").get<std::string>(),"Invalid magazine native paths");
+        require((p.fullPath==p.emptyPath)==p.sharedBody,"Inconsistent magazine root paths");
+        require(p.parkedMagazinePath.empty()||(p.parkedMagazinePath!=p.fullPath&&p.parkedMagazinePath!=p.emptyPath),"Parked magazine aliases active body");
+        require(!p.isPayload(sourceLeaf(p.fullPath)),"Payload selector hides magazine body");
         if(legacy)require(p.sharedBody==(p.record.localId==0x2e6c),"Unexpected shared-body magazine identity");
-        if(p.sharedBody)p.emptyPath=p.fullPath;
         require((j.at("rail").at("fullTrack")==j.at("rail").at("emptyTrack"))==p.sharedBody,"Inconsistent magazine body tracks");
         p.seat=pose(j.at("seat"));
         const auto& rail=j.at("rail");require((rail.at("version")==1||rail.at("version")==3)&&rail.at("connectionName")=="P-Mag","Invalid rail source");

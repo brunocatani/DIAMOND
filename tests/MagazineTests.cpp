@@ -39,6 +39,20 @@ int main(int argc,char** argv) {
     auto logical=exported;logical["version"]=3;
     for(auto& magazine:logical["magazines"]){magazine["emptyHidePrefix"]=magazine["rail"].value("sharedBody",false)?"WeaponMagazineChild":"";magazine["motion"]=nlohmann::json::array();magazine["grip"]["placement"]["anchorName"]="AuthoredMagazineGripRoot";}
     const auto logicalProfiles=parseMagazines(logical.dump());assert(logicalProfiles.size()==profiles.size());
+    auto named=logical;
+    for(auto& mag:named["magazines"]) {
+        mag["fullName"]="LoadedBody";mag["fullPath"]="Weapon/Receiver/MagMount/LoadedBody";
+        const bool shared=mag["rail"].value("sharedBody",false);
+        mag["emptyName"]=shared?"LoadedBody":"EmptyBody";mag["emptyPath"]=shared?"Weapon/Receiver/MagMount/LoadedBody":"Weapon/Receiver/MagMount/EmptyBody";
+    }
+    const auto namedProfiles=parseMagazines(named.dump());
+    for(std::size_t i=0;i<profiles.size();++i){assert(namedProfiles[i].fullPath=="Weapon/Receiver/MagMount/LoadedBody");near(namedProfiles[i].handInMagazine,profiles[i].handInMagazine);}
+    const auto rejects=[](const auto& value){try{parseMagazines(value.dump());return false;}catch(const std::exception&){return true;}};
+    for(const auto* path:{"Weapon/../LoadedBody","Weapon//LoadedBody","Weapon/Other","Other/LoadedBody","Weapon/LoadedBody/"}) {
+        auto bad=named;bad["magazines"][0]["fullPath"]=path;assert(rejects(bad));
+    }
+    auto hidden=named;hidden["magazines"][0]["emptyHideNodes"]={"LoadedBody"};assert(rejects(hidden));
+    auto alias=named;alias["magazines"][0]["parkedMagazinePath"]=alias["magazines"][0]["fullPath"];assert(rejects(alias));
     for(std::size_t i=0;i<profiles.size();++i){near(logicalProfiles[i].handInMagazine,profiles[i].handInMagazine);for(int finger=0;finger<15;++finger)near(logicalProfiles[i].fingers[finger],profiles[i].fingers[finger]);}
     auto malformed=logical;malformed["magazines"][0]["grip"]["placement"]["anchorName"]="";bool badAnchor=false;
     try{(void)parseMagazines(malformed.dump());}catch(const std::exception&){badAnchor=true;}assert(badAnchor);
