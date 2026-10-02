@@ -1,7 +1,6 @@
 """Exercise Maker's complete exporter/builder on all current authored testbeds."""
 import argparse
 import asyncio
-import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -12,17 +11,12 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 
 
-async def run(maker,prepared=None):
+async def run(maker,projects):
     sys.path.insert(0, str(maker/'tools'))
     from product_backend import Backends
     from product_export import export_pack, inspect_project
     from product_packs import build, read, digest, write
     work = ROOT/'local/published-packs'/uuid.uuid4().hex
-    projects = prepared or maker/'workspace/packs'/('verified-'+work.name)
-    if prepared is None:
-        spec = importlib.util.spec_from_file_location('prepare', ROOT/'tools/PrepareAuthoredPackProjects.py')
-        prepare = importlib.util.module_from_spec(spec);spec.loader.exec_module(prepare)
-        prepare.prepare(projects)
     backend = Backends(maker/'build-fast/dist/ReloadMakerV2', work)
     published = []
     for item in read(projects/'projects.json'):
@@ -41,7 +35,7 @@ async def run(maker,prepared=None):
     data = work/'Data'
     for pack in published:shutil.copytree(pack, data, dirs_exist_ok=True)
     shutil.copytree(result['output'], data, dirs_exist_ok=True)
-    process = subprocess.run([str(ROOT/'build-fast/Release/DiamondContentTests.exe'), '--published', str(data), str(ROOT/'data')],
+    process = subprocess.run([str(ROOT/'build-fast/Release/DiamondContentTests.exe'), '--published', str(data), str(ROOT/'tests/fixtures/testbeds')],
                              capture_output=True, text=True, timeout=90)
     (work/'runtime-validation.log').write_text(process.stdout+process.stderr)
     assert process.returncode == 0, process.stdout+process.stderr
@@ -81,5 +75,5 @@ async def run(maker,prepared=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--maker', type=Path, required=True)
-    parser.add_argument('--projects', type=Path)
-    args=parser.parse_args();asyncio.run(run(args.maker.resolve(),args.projects.resolve() if args.projects else None))
+    parser.add_argument('--projects', type=Path, required=True)
+    args=parser.parse_args();asyncio.run(run(args.maker.resolve(),args.projects.resolve()))

@@ -20,6 +20,7 @@ struct ContentCatalog {
     std::vector<ContentIssue> issues;
 };
 // Called during startup, before any runtime lease is acquired. Each manifest
-// owns its files and fails independently.
-ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot={});
+// owns its files and fails independently. dataRoot is the effective Data view
+// holding the generated ESP, its object bindings and finished models.
+ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot);
 }

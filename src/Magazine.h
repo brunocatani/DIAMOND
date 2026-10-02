@@ -32,7 +32,7 @@ namespace diamond {
         float travel{},captureRadius{},releaseMargin{},dropSeconds{};
     };
     std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path);
-    std::vector<MagazineProfile> parseMagazines(std::string_view bytes,bool requireLogical=false);
+    std::vector<MagazineProfile> parseMagazines(std::string_view bytes);
     void validateMagazineCoverage(const SlidePack&,std::span<const MagazineProfile>);
     rock::api::Transform magazineRailPose(const MagazineProfile&,float distance);
     inline const rock::api::Transform& magazineHand(const MagazineProfile& p,rock::api::Hand hand) noexcept {return hand==rock::api::Hand::Right?p.rightGrip.placement:p.handInMagazine;}

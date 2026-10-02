@@ -64,7 +64,7 @@ namespace diamond {
         std::uint32_t fireOpen{};
         std::array<float,3> inputAxis{};
         std::vector<float> openingProgress,closingProgress;
-        // Absent retains legacy acquisition; present but empty disables grabs.
+        // Absent keeps ROCK's default part acquisition; present but empty disables grabs.
         std::optional<std::vector<GrabPoint>> grabPoints;
         // No wrist placement: the live ROCK grab owns position and approach.
         std::array<OperatingFingers,2> operatingFingers;
@@ -75,7 +75,7 @@ namespace diamond {
         FormKey weapon;
         std::vector<ConfigurationSlot> slots;
         std::vector<SlideVariant> variants;
-        FormKey standardReceiver{"glock19x.esp",0xfaf};
+        FormKey standardReceiver;
         FormKey magazineAttachPoint{"fallout4.esm",0x5d4d7},operatingAttachPoint;
         // Mutually exclusive source overrides for the same weapon record.
         FormKey overrideMarker;

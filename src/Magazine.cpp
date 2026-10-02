@@ -46,36 +46,27 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
     std::ifstream input(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(input.read(bytes.data(),static_cast<std::streamsize>(size))),"Incomplete magazine file");return parseMagazines(bytes);
 }
-std::vector<MagazineProfile> parseMagazines(std::string_view bytes,bool requireLogical) {
+std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
     require(!bytes.empty()&&bytes.size()<=8*1024*1024,"Magazine data too large or empty");const auto root=Json::parse(bytes);
-    require(root.at("format")=="diamond-magazine-profiles"&&(root.at("version")==1||root.at("version")==2||root.at("version")==3),"Unsupported magazine pack");
-    const bool logical=root.at("version")==3;
-    require(!requireLogical||logical,"Generated packs require logical magazine records");
-    const bool legacy=root.at("version")==1;const auto weapon=form(root.at("weapon"));
+    require(root.at("format")=="diamond-magazine-profiles"&&root.at("version")==3,"Unsupported magazine pack");
+    (void)form(root.at("weapon"));
     std::vector<MagazineProfile> result;
     require(root.at("magazines").is_array()&&root.at("magazines").size()<=64,"Invalid magazine catalog");
     for(const auto& j:root.at("magazines")) {
         MagazineProfile p;const auto record=j.at("record").get<std::string>();
-        p.record=form(j.at("record"));require((!legacy||p.record.plugin==weapon.plugin)&&std::none_of(result.begin(),result.end(),[&](const auto& m){return m.record==p.record;}),"Duplicate/mismatched magazine");
-        if(legacy) {
-            constexpr std::array<unsigned,7> capacities{17,22,24,29,33,38,50};
-            const auto capacity=j.at("capacity").get<unsigned>();const auto found=std::find(capacities.begin(),capacities.end(),capacity);
-            require(found!=capacities.end(),"Invalid legacy magazine capacity");
-            p.fullForm={"diamond.esp",0x800u+2u*static_cast<unsigned>(found-capacities.begin())};p.emptyForm={"diamond.esp",p.fullForm.localId+1};
-        }else {
-            if(!logical){p.fullForm=form(j.at("worldFull"));p.emptyForm=form(j.at("worldEmpty"));}
-            else require(!j.contains("worldFull")&&!j.contains("worldEmpty"),"Logical magazines cannot embed installation FormIDs");
-            p.emptyHidePrefix=j.at("emptyHidePrefix");
-        }
+        p.record=form(j.at("record"));require(std::none_of(result.begin(),result.end(),[&](const auto& m){return m.record==p.record;}),"Duplicate magazine");
+        // World objects come only from the generated ESP's bindings.
+        require(!j.contains("worldFull")&&!j.contains("worldEmpty"),"Logical magazines cannot embed installation FormIDs");
+        p.emptyHidePrefix=j.at("emptyHidePrefix");
         if(j.contains("emptyHideNodes")) {
-            require(!legacy&&j.at("emptyHideNodes").is_array()&&j.at("emptyHideNodes").size()<=16,"Invalid magazine payload selectors");
+            require(j.at("emptyHideNodes").is_array()&&j.at("emptyHideNodes").size()<=16,"Invalid magazine payload selectors");
             for(const auto& node:j.at("emptyHideNodes")) {
                 auto name=node.get<std::string>();
                 require(!name.empty()&&name.size()<128&&name!="WeaponMagazine"&&std::find(p.emptyHideNodes.begin(),p.emptyHideNodes.end(),name)==p.emptyHideNodes.end(),"Invalid magazine payload node");
                 p.emptyHideNodes.push_back(std::move(name));
             }
         }
-        if(j.contains("parkedMagazinePath")){p.parkedMagazinePath=j.at("parkedMagazinePath");require(!legacy&&validSourcePath(p.parkedMagazinePath),"Invalid parked magazine root");}
+        if(j.contains("parkedMagazinePath")){p.parkedMagazinePath=j.at("parkedMagazinePath");require(validSourcePath(p.parkedMagazinePath),"Invalid parked magazine root");}
         p.model=j.at("model").get<std::string>();p.capacity=j.at("capacity").get<std::uint32_t>();require(p.capacity>0&&p.capacity<=65535,"Invalid capacity");
         p.sharedBody=j.at("rail").value("sharedBody",false);
         if(j.contains("fullPath"))p.fullPath=j.at("fullPath");
@@ -89,19 +80,17 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes,bool requireL
         require(!p.isPayload(sourceLeaf(p.fullPath)),"Payload selector hides magazine body");
         for(const auto* field:{"excludedFullPieces","excludedEmptyPieces"})if(j.contains(field)) {
             const bool full=std::string_view(field)=="excludedFullPieces";auto& list=full?p.excludedFullPieces:p.excludedEmptyPieces;
-            const auto& paths=j.at(field);require(logical&&paths.is_array()&&paths.size()<=256,"Invalid magazine piece exclusions");
+            const auto& paths=j.at(field);require(paths.is_array()&&paths.size()<=256,"Invalid magazine piece exclusions");
             const auto root=std::string(sourceLeaf(full?p.fullPath:p.emptyPath))+"/";
             for(const auto& entry:paths){auto path=entry.get<std::string>();require(path.starts_with(root)&&validSourcePath("Weapon/"+path)&&std::find(list.begin(),list.end(),path)==list.end(),"Invalid magazine piece path");list.push_back(std::move(path));}
         }
         require(p.excludedFullPieces.size()+p.excludedEmptyPieces.size()<=256,"Too many magazine piece exclusions");
         require(!p.sharedBody||std::is_permutation(p.excludedFullPieces.begin(),p.excludedFullPieces.end(),p.excludedEmptyPieces.begin(),p.excludedEmptyPieces.end()),"Shared magazine body must use the same excluded pieces in both states");
-        if(legacy)require(p.sharedBody==(p.record.localId==0x2e6c),"Unexpected shared-body magazine identity");
         require((j.at("rail").at("fullTrack")==j.at("rail").at("emptyTrack"))==p.sharedBody,"Inconsistent magazine body tracks");
         p.seat=pose(j.at("seat"));
         const auto& rail=j.at("rail");const auto connectionName=rail.at("connectionName").get<std::string>();
         require((rail.at("version")==1||rail.at("version")==3)&&!connectionName.empty()&&connectionName.size()<128,"Invalid rail source");
         if(j.contains("capturePointInMagazine")) {
-            require(logical,"Authored capture points require a logical magazine profile");
             p.capturePointInMagazine=j.at("capturePointInMagazine").get<Point>();
             for(float component:p.capturePointInMagazine)require(std::isfinite(component)&&std::abs(component)<1000,"Invalid magazine capture point");
         }
@@ -111,24 +100,23 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes,bool requireL
             std::isfinite(p.captureRadius)&&p.captureRadius>0&&p.captureRadius<p.travel&&std::isfinite(p.releaseMargin)&&p.releaseMargin>0,"Invalid insertion rail");
         const auto& grip=j.at("grip");const auto& placement=grip.at("placement");
         const auto anchorName=placement.at("anchorName").get<std::string>();
-        const bool authoredAnchor=logical&&!anchorName.empty()&&anchorName.size()<128&&anchorName.find_first_of("/\\")==std::string::npos;
         require(grip.at("hand")=="left"&&grip.at("convention")=="fallout4-first-person-native-parent-local-v1"&&
             grip.at("rotationLayout")=="row-major-3x3"&&grip.at("units")=="fallout4-game-units"&&
-            placement.at("ownerRecord")==record&&placement.at("ownerModel")==p.model&&(authoredAnchor||placement.at("anchorName")=="WeaponMagazine"||(!legacy&&(placement.at("anchorName")=="Mag"||placement.at("anchorName")=="M82Mag10Rd")))&&
+            placement.at("ownerRecord")==record&&placement.at("ownerModel")==p.model&&
+            !anchorName.empty()&&anchorName.size()<128&&anchorName.find_first_of("/\\")==std::string::npos&&
             grip.at("fingerLocalTransformMask")==32767,"Magazine grip identity mismatch");
         p.gripId=grip.at("id").get<std::string>();p.handInMagazine=authoringMatrix(placement.at("handInAnchor"));
         // World geometry uses the animated carrier frame. Some installed
         // magazines have a nonidentity P-Mag connection inside that carrier.
         // Keep Maker's original wrist data and convert it exactly once here.
         const auto modelInMagazine=j.contains("modelInMagazine")?pose(j.at("modelInMagazine")):transform(Pose{});
-        require(!legacy||!j.contains("modelInMagazine"),"Legacy magazine cannot change its model frame");
         p.handInMagazine=compose(modelInMagazine,p.handInMagazine);
         const auto& fingers=grip.at("fingerLocalTransforms");require(fingers.size()==15,"Incomplete finger pose");
         for(std::size_t i=0;i<15;++i) {
             const auto name="LArm_Finger"+std::to_string(i/3+1)+std::to_string(i%3+1);
             require(fingers[i].at("bone")==name,"Incorrect finger order");p.fingers[i]=authoringMatrix(fingers[i]);
         }
-        if(!legacy&&(!logical||j.contains("rightGrip"))) {
+        if(j.contains("rightGrip")) {
             const auto& right=j.at("rightGrip");require(right.at("hand")=="right"&&right.at("placement").at("ownerRecord")==record&&right.at("fingerLocalTransformMask")==32767,"Right magazine grip identity mismatch");
             p.rightGrip.hand=rock::api::Hand::Right;p.rightGrip.placement=authoringMatrix(right.at("placement").at("handInAnchor"));
             require(right.at("placement").at("ownerModel")==p.model&&right.at("placement").at("anchorName")==placement.at("anchorName"),"Right magazine anchor mismatch");
@@ -136,14 +124,12 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes,bool requireL
             const auto& joints=right.at("fingerLocalTransforms");require(joints.size()==15,"Incomplete right fingers");
             for(std::size_t i=0;i<15;++i){require(joints[i].at("bone")=="RArm_Finger"+std::to_string(i/3+1)+std::to_string(i%3+1),"Invalid right finger order");p.rightGrip.fingers[i]=authoringMatrix(joints[i]);}
         }
-        if(!legacy) {
-            const auto& motion=j.at("motion");require(motion.is_array()&&motion.size()<=8192,"Invalid magazine motion count");
-            for(const auto& key:motion){const auto values=key.at("pose").get<std::array<float,10>>();pose(key.at("pose"));const float u=key.at("progress");
-                require(std::isfinite(u)&&u>=0&&u<=1&&(p.motion.empty()||u>p.motion.back().progress),"Invalid magazine progress");
-                p.motion.push_back({u,{{values[0],values[1],values[2]},{values[3],values[4],values[5],values[6]},values[7]}});
-            }
-            require(p.motion.empty()||(p.motion.size()>=2&&p.motion.front().progress==0&&p.motion.back().progress==1),"Incomplete magazine path");
+        const auto& motion=j.at("motion");require(motion.is_array()&&motion.size()<=8192,"Invalid magazine motion count");
+        for(const auto& key:motion){const auto values=key.at("pose").get<std::array<float,10>>();pose(key.at("pose"));const float u=key.at("progress");
+            require(std::isfinite(u)&&u>=0&&u<=1&&(p.motion.empty()||u>p.motion.back().progress),"Invalid magazine progress");
+            p.motion.push_back({u,{{values[0],values[1],values[2]},{values[3],values[4],values[5],values[6]},values[7]}});
         }
+        require(p.motion.empty()||(p.motion.size()>=2&&p.motion.front().progress==0&&p.motion.back().progress==1),"Incomplete magazine path");
         require(j.at("parts").is_array()&&!j.at("parts").empty()&&j.at("parts").size()<=16,"Missing magazine part poses");
         for(const auto& part:j.at("parts"))p.parts.push_back({part.at("name").get<std::string>(),pose(part.at("pose"))});
         if(j.contains("emptyParts"))for(const auto& part:j.at("emptyParts"))p.emptyParts.push_back({part.at("name").get<std::string>(),pose(part.at("pose"))});

@@ -11,7 +11,7 @@ using namespace diamond;
 using Json=nlohmann::json;
 namespace {
 void verifyThanatosComposition(const SlidePack& pack,const std::filesystem::path& data) {
-    std::ifstream input(data.parent_path()/"tests/fixtures/thanatos-native-composition.json");Json capture;input>>capture;
+    std::ifstream input(data.parent_path()/"thanatos-native-composition.json");Json capture;input>>capture;
     assert((pack.magazineCollections==std::vector<FormKey>{{"diarifles.esp",0x67b}}));
     for(const auto prefix:{0xfe00b000u,0xfe021000u}) {
         const auto resolve=[&](const FormKey& key){return key.plugin==pack.weapon.plugin?prefix|key.localId:key.localId;};
@@ -86,7 +86,6 @@ void verify(const MagazineProfile& runtime,const Json& saved) {
 }
 int main(int argc,char** argv) {
     assert(argc==3);const std::filesystem::path data=argv[1],scratch=argv[2];
-    const auto points=loadGrabLocations(data/"GrabLocations.json");
     for(const auto* name:{"L118A2","Thanatos"}) {
         auto pack=loadSlidePack(data/(std::string(name)+".json"));
         // Explicit role indices and complete paths, rather than one conventional
@@ -112,7 +111,7 @@ int main(int argc,char** argv) {
         const auto mags=loadMagazines(data/(std::string(name)+"Magazines.json"));
         assert(mags.size()==2&&pack.variants.size()==2);validateMagazineCoverage(pack,mags);
         if(std::string_view(name)=="Thanatos")verifyThanatosComposition(pack,data);
-        assert(applyGrabLocations(pack,points)==2);
+        assert(applyGrabLocations(pack,loadGrabLocations(data/(std::string(name)+"Grabs.json")))==2);
         std::ifstream file(data/(std::string(name)+"Magazines.json"));Json saved;file>>saved;
         for(std::size_t i=0;i<mags.size();++i) {
             const auto& profile=pack.variants[i].profile;verify(mags[i],saved["magazines"][i]);

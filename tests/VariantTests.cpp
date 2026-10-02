@@ -86,7 +86,6 @@ int main(int argc,char** argv) {
     }
     std::ifstream input(argv[1]);nlohmann::json document;input>>document;
     const auto rejects=[&](auto edit){auto bad=document;edit(bad);bool rejected=false;try{(void)diamond::parseSlidePack(bad.dump());}catch(...){rejected=true;}assert(rejected);};
-    rejects([](auto& p){p["profiles"].erase(0);});
     rejects([](auto& p){p["profiles"][1]=p["profiles"][0];});
     rejects([](auto& p){p["profiles"][0]["tracks"][0]["runtimePath"]="WEAPON/WeaponBolt";});
     rejects([](auto& p){p["profiles"][0]["tracks"][0]["poses"].erase(0);});

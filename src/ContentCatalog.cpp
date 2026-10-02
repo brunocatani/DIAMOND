@@ -82,19 +82,16 @@ GeneratedBindings generatedBindings(const std::filesystem::path& dataRoot) {
 }
 std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintmax_t& budget,const GeneratedBindings& bindings,const std::filesystem::path& dataRoot) {
     const auto root=manifest.parent_path();const auto manifestBytes=read(manifest,budget);const auto metadata=Json::parse(manifestBytes);
-    const bool generated=metadata.at("format")=="diamond-content-pack";
-    require((generated||metadata.at("format")=="diamond-native-content-pack")&&metadata.at("version")==1,"Unsupported content manifest");
-    // Native-form packs remain offline preservation fixtures. A live Data view
-    // uses only generated identities, without recognition of old saved objects.
-    require(generated||dataRoot.empty(),"Development native-form content cannot run in a game Data catalog; install a finished generated pack");
+    require(metadata.at("format")=="diamond-content-pack"&&metadata.at("version")==1,"Unsupported content manifest");
     const auto id=metadata.at("id").get<std::string>();require(packId(id)&&root.filename().string()==id,"Pack identity does not match its directory");
-    if(generated){require(bindings.error.empty(),bindings.error.c_str());const auto receipt=bindings.packs.find(id);require(receipt!=bindings.packs.end()&&receipt->second==contentSha256(manifestBytes),"Pack and generated object bindings are from different builds");}
+    require(bindings.error.empty(),bindings.error.c_str());
+    const auto receipt=bindings.packs.find(id);require(receipt!=bindings.packs.end()&&receipt->second==contentSha256(manifestBytes),"Pack and generated object bindings are from different builds");
     const auto& files=metadata.at("files");require(files.is_object()&&!files.empty()&&files.size()<=128,"Invalid content file list");
     std::map<std::string,std::string> validated;
     for(const auto& [name,value]:files.items()) {
         const auto expected=value.get<std::string>();require(expected.size()==64&&expected.find_first_not_of("0123456789abcdef")==std::string::npos,"Invalid content digest");
-        if(generated)require(name.starts_with("F4SE/Plugins/DIAMOND/Packs/"+id+"/")||name.starts_with("Meshes/DIAMOND/Packs/"+id+"/"),"Content file is outside its pack namespace");
-        auto bytes=read(filePath(generated?dataRoot:root,name),budget);require(contentSha256(bytes)==expected,"Content differs from its manifest; re-export the complete pack");validated.emplace(name,std::move(bytes));
+        require(name.starts_with("F4SE/Plugins/DIAMOND/Packs/"+id+"/")||name.starts_with("Meshes/DIAMOND/Packs/"+id+"/"),"Content file is outside its pack namespace");
+        auto bytes=read(filePath(dataRoot,name),budget);require(contentSha256(bytes)==expected,"Content differs from its manifest; re-export the complete pack");validated.emplace(name,std::move(bytes));
     }
     const auto resolve=[&](const Json& field)->const std::string&{const auto found=validated.find(field.get<std::string>());require(found!=validated.end(),"Content reference has no validated digest");return found->second;};
     const auto& weapons=metadata.at("weapons");require(weapons.is_array()&&!weapons.empty()&&weapons.size()<=content_limits::weaponsPerPack,"Invalid weapon list");
@@ -108,38 +105,36 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
         const auto locations=parseGrabLocations(resolve(item.at("grabs")));std::vector<GrabLocations> applicable;
         for(const auto& location:locations)if(matchesGrabSource(entry.profile,location))applicable.push_back(location);
         applyGrabLocations(entry.profile,applicable);
-        entry.magazines=parseMagazines(resolve(item.at("magazines")),generated);validateMagazineCoverage(entry.profile,entry.magazines);
-        if(generated) {
-            const auto& requirements=item.at("sourceRequirements");require(requirements.is_array()&&requirements.size()==entry.profile.variants.size(),"Missing configuration source requirements");
-            entry.variantSources.resize(entry.profile.variants.size());
-            for(const auto& requirement:requirements){const auto receiver=formKey(requirement.at("receiver")),magazine=formKey(requirement.at("magazine"));
-                const auto operating=requirement.contains("operatingPart")?formKey(requirement.at("operatingPart")):FormKey{};
-                const auto variant=std::find_if(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& v){return v.receiver==receiver&&v.magazine==magazine&&v.operatingPart==operating;});
-                require(variant!=entry.profile.variants.end(),"Source requirements name an unknown configuration");
-                auto& decoded=entry.variantSources[static_cast<std::size_t>(variant-entry.profile.variants.begin())];require(decoded.empty(),"Duplicate configuration source requirements");
-                const auto& resources=requirement.at("resources");require(resources.is_array()&&!resources.empty()&&resources.size()<=512,"Invalid source resource budget");
-                std::set<std::string> paths;for(const auto& source:resources){ContentSource value{source.at("path"),source.at("sha256")};
-                    require(validContentSource(value)&&paths.insert(value.path).second,"Invalid or duplicate source fingerprint");decoded.push_back(std::move(value));}
-                auto path=variant->profile.animation;std::replace(path.begin(),path.end(),'\\','/');
-                std::transform(path.begin(),path.end(),path.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
-                require(std::any_of(decoded.begin(),decoded.end(),[&](const auto& s){return s.path==path&&s.digest==variant->profile.animationHash;}),"Authored animation is absent from source requirements");}
-            const auto& assignments=item.at("magazineObjects");require(assignments.is_array()&&assignments.size()==entry.magazines.size(),"Incomplete logical magazine assignments");
-            std::set<std::pair<std::string,std::uint32_t>> assigned;
-            for(const auto& assignment:assignments) {
-                const auto source=formKey(assignment.at("record"));
-                require(assigned.emplace(source.plugin,source.localId).second,"Duplicate logical magazine assignment");
-                const auto magazine=std::find_if(entry.magazines.begin(),entry.magazines.end(),[&](const auto& value){return value.record==source;});
-                require(magazine!=entry.magazines.end(),"Object assignment has no authored magazine");
-                for(const auto full:{true,false}) {
-                    const auto key=assignment.at(full?"full":"empty").get<std::string>();require(key.starts_with(id+"/"),"Logical object belongs to another pack");
-                    require(usedObjects.insert(key).second,"Different authored fits cannot share one world object identity");
-                    const auto found=bindings.objects.find(key);require(found!=bindings.objects.end()&&found->second.active,"Logical magazine object is not active in the generated ESP");
-                    const auto& object=found->second;
-                    if(!modelHashes.contains(object.identity.model))modelHashes[object.identity.model]=contentSha256(read(filePath(dataRoot/"Meshes",object.identity.model),budget));
-                    require(modelHashes[object.identity.model]==object.modelHash,"Finished magazine model differs from its binding");
-                    if(full){magazine->fullForm=object.identity.form;magazine->expectedFullModel=object.identity.model;magazine->expectedFullName=object.identity.name;}
-                    else {magazine->emptyForm=object.identity.form;magazine->expectedEmptyModel=object.identity.model;magazine->expectedEmptyName=object.identity.name;}
-                }
+        entry.magazines=parseMagazines(resolve(item.at("magazines")));validateMagazineCoverage(entry.profile,entry.magazines);
+        const auto& requirements=item.at("sourceRequirements");require(requirements.is_array()&&requirements.size()==entry.profile.variants.size(),"Missing configuration source requirements");
+        entry.variantSources.resize(entry.profile.variants.size());
+        for(const auto& requirement:requirements){const auto receiver=formKey(requirement.at("receiver")),magazine=formKey(requirement.at("magazine"));
+            const auto operating=requirement.contains("operatingPart")?formKey(requirement.at("operatingPart")):FormKey{};
+            const auto variant=std::find_if(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& v){return v.receiver==receiver&&v.magazine==magazine&&v.operatingPart==operating;});
+            require(variant!=entry.profile.variants.end(),"Source requirements name an unknown configuration");
+            auto& decoded=entry.variantSources[static_cast<std::size_t>(variant-entry.profile.variants.begin())];require(decoded.empty(),"Duplicate configuration source requirements");
+            const auto& resources=requirement.at("resources");require(resources.is_array()&&!resources.empty()&&resources.size()<=512,"Invalid source resource budget");
+            std::set<std::string> paths;for(const auto& source:resources){ContentSource value{source.at("path"),source.at("sha256")};
+                require(validContentSource(value)&&paths.insert(value.path).second,"Invalid or duplicate source fingerprint");decoded.push_back(std::move(value));}
+            auto path=variant->profile.animation;std::replace(path.begin(),path.end(),'\\','/');
+            std::transform(path.begin(),path.end(),path.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+            require(std::any_of(decoded.begin(),decoded.end(),[&](const auto& s){return s.path==path&&s.digest==variant->profile.animationHash;}),"Authored animation is absent from source requirements");}
+        const auto& assignments=item.at("magazineObjects");require(assignments.is_array()&&assignments.size()==entry.magazines.size(),"Incomplete logical magazine assignments");
+        std::set<std::pair<std::string,std::uint32_t>> assigned;
+        for(const auto& assignment:assignments) {
+            const auto source=formKey(assignment.at("record"));
+            require(assigned.emplace(source.plugin,source.localId).second,"Duplicate logical magazine assignment");
+            const auto magazine=std::find_if(entry.magazines.begin(),entry.magazines.end(),[&](const auto& value){return value.record==source;});
+            require(magazine!=entry.magazines.end(),"Object assignment has no authored magazine");
+            for(const auto full:{true,false}) {
+                const auto key=assignment.at(full?"full":"empty").get<std::string>();require(key.starts_with(id+"/"),"Logical object belongs to another pack");
+                require(usedObjects.insert(key).second,"Different authored fits cannot share one world object identity");
+                const auto found=bindings.objects.find(key);require(found!=bindings.objects.end()&&found->second.active,"Logical magazine object is not active in the generated ESP");
+                const auto& object=found->second;
+                if(!modelHashes.contains(object.identity.model))modelHashes[object.identity.model]=contentSha256(read(filePath(dataRoot/"Meshes",object.identity.model),budget));
+                require(modelHashes[object.identity.model]==object.modelHash,"Finished magazine model differs from its binding");
+                if(full){magazine->fullForm=object.identity.form;magazine->expectedFullModel=object.identity.model;magazine->expectedFullName=object.identity.name;}
+                else {magazine->emptyForm=object.identity.form;magazine->expectedEmptyModel=object.identity.model;magazine->expectedEmptyName=object.identity.name;}
             }
         }
         if(item.contains("sounds")){entry.sounds=parseSounds(resolve(item.at("sounds")));validateSoundCoverage(entry.profile,entry.sounds);}

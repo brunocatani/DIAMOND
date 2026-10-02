@@ -4,21 +4,18 @@
 #include "ReloadSounds.h"
 #include <cassert>
 #include <cmath>
-#include <set>
 
 using namespace diamond;
 using namespace rock::api;
 int main(int argc,char** argv) {
     assert(argc==2);const std::filesystem::path root=argv[1];
-    const auto locations=loadGrabLocations(root/"GrabLocations.json");
-    std::set<std::uint32_t> worlds;
     for(const auto* name:{"SREPService","SREPHoneyBadger","SREPAR10","SREPXM16E1"}) {
         auto pack=loadSlidePack(root/(std::string(name)+".json"));
         const auto mags=loadMagazines(root/(std::string(name)+"Magazines.json"));
         const auto sounds=loadSounds(root/(std::string(name)+"Sounds.json"));
         validateMagazineCoverage(pack,mags);validateSoundCoverage(pack,sounds);
         std::vector<GrabLocations> applicable;
-        for(const auto& g:locations)if(matchesGrabSource(pack,g))applicable.push_back(g);
+        for(const auto& g:loadGrabLocations(root/(std::string(name)+"Grabs.json")))if(matchesGrabSource(pack,g))applicable.push_back(g);
         assert(applyGrabLocations(pack,applicable)==pack.variants.size());
         const auto form=[](const FormKey& key){return key.localId?0x18000000u|key.localId:0u;};
         ResolvedSlidePack resolved;resolved.weapon=form(pack.weapon);resolved.standardReceiver=form(pack.standardReceiver);
@@ -60,7 +57,6 @@ int main(int argc,char** argv) {
             assert(m.parts.size()==1&&m.parts.front().name=="WeaponMagazine");
             if(std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),m.record)!=pack.embeddedMagazineReceivers.end())
                 assert(m.parkedMagazinePath=="Weapon/WeaponOptics2/MagHelperRotate/MagHelper");
-            assert(worlds.insert(m.fullForm.localId).second&&worlds.insert(m.emptyForm.localId).second);
             assert(m.rightGrip.hand==Hand::Right&&m.handInMagazine.scale>0&&m.rightGrip.placement.scale>0);
         }
         // An embedded SMG body takes authority over an unequipped legacy mag
@@ -73,5 +69,4 @@ int main(int argc,char** argv) {
             const auto found=selectSlideVariant(resolved,state,entries);assert(found>=0&&resolved.variants[found].magazine==receiver);
         }
     }
-    assert(worlds.size()==72);
 }

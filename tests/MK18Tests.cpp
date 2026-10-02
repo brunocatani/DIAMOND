@@ -7,15 +7,12 @@
 #include <cmath>
 #include <cstring>
 #include <fstream>
-#include <set>
 
 using namespace diamond;
 using namespace rock::api;
 int main(int argc,char** argv) {
     assert(argc==3);const std::filesystem::path root=argv[1];
     std::ifstream capture(argv[2]);nlohmann::json evidence;capture>>evidence;assert(evidence["snapshots"].size()==2);
-    const auto allPoints=loadGrabLocations(root/"GrabLocations.json");
-    std::set<std::uint32_t> worldForms;
     for(const auto* name:{"MK18","MK18Empire"}) {
         const bool empire=std::string_view(name)=="MK18Empire";
         auto pack=loadSlidePack(root/(std::string(name)+".json"));
@@ -26,7 +23,7 @@ int main(int argc,char** argv) {
         assert(pack.requiresOverride==empire&&pack.overrideMarker==FormKey({"mk18attachmentoverhaul.esp",0x19e}));
         assert(pack.magazineAttachPoint==FormKey({"mk18.esp",0xfa7})&&pack.operatingAttachPoint==FormKey({"mk18.esp",0x4600}));
         std::vector<GrabLocations> points;
-        for(const auto& g:allPoints)if(matchesGrabSource(pack,g))points.push_back(g);
+        for(const auto& g:loadGrabLocations(root/(std::string(name)+"Grabs.json")))if(matchesGrabSource(pack,g))points.push_back(g);
         assert(applyGrabLocations(pack,points)==pack.variants.size());
         for(const auto& snapshot:evidence["snapshots"]) {
             std::vector<weaponparts::SourceV1> observed;
@@ -70,7 +67,7 @@ int main(int argc,char** argv) {
             entries[0].omodFormId=0xfe00aaaa;assert(selectSlideVariant(resolved,state,entries)==static_cast<int>(i));
             entries[2].omodFormId=0xfe00bbbb;assert(selectSlideVariant(resolved,state,entries)==-1);
         }
-        for(const auto& m:mags){assert(worldForms.insert(m.fullForm.localId).second&&worldForms.insert(m.emptyForm.localId).second);assert(m.fullForm.localId>=0x832&&m.rightGrip.hand==Hand::Right);
+        for(const auto& m:mags){assert(m.rightGrip.hand==Hand::Right);
             assert(m.parts.size()==1&&m.parts.front().name=="WeaponMagazine"); // Other captured tracks have no geometry.
         }
         // The independent handle NIF and magazine root are exact allowed
@@ -85,5 +82,4 @@ int main(int argc,char** argv) {
         auto invalid=points;invalid[0].model="unsupported.nif";bool rejected=false;
         try{applyGrabLocations(pack,invalid);}catch(...){rejected=true;}assert(rejected);
     }
-    assert(worldForms.size()==148);
 }

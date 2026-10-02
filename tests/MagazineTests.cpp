@@ -36,8 +36,8 @@ void nearPoint(const Point& runtime,const Point& authoring) {
 int main(int argc,char** argv) {
     assert(argc==2);const auto profiles=loadMagazines(argv[1]);assert(profiles.size()==7);
     std::ifstream input(argv[1]);nlohmann::json exported;input>>exported;
-    auto logical=exported;logical["version"]=3;
-    for(auto& magazine:logical["magazines"]){magazine["emptyHidePrefix"]=magazine["rail"].value("sharedBody",false)?"WeaponMagazineChild":"";magazine["motion"]=nlohmann::json::array();magazine["grip"]["placement"]["anchorName"]="AuthoredMagazineGripRoot";}
+    auto logical=exported;
+    for(auto& magazine:logical["magazines"])magazine["grip"]["placement"]["anchorName"]="AuthoredMagazineGripRoot";
     const auto logicalProfiles=parseMagazines(logical.dump());assert(logicalProfiles.size()==profiles.size());
     auto named=logical;
     for(auto& mag:named["magazines"]) {
