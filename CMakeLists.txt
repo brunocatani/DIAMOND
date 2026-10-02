@@ -69,7 +69,7 @@ if(POST_BUILD_COPY_PLUGIN)
 endif()
 
 add_executable(DiamondProfileCheck tools/ProfileCheck.cpp)
-target_link_libraries(DiamondProfileCheck PRIVATE DiamondProfile)
+target_link_libraries(DiamondProfileCheck PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
 enable_testing()
 add_executable(DiamondContentSourceTests tests/ContentSourceTests.cpp)
 target_link_libraries(DiamondContentSourceTests PRIVATE DiamondProfile)

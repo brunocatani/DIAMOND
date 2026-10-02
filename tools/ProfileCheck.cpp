@@ -2,9 +2,27 @@
 #include "Magazine.h"
 #include "ReloadSounds.h"
 #include "GrabLocations.h"
+#include "ContentCatalog.h"
+#include "ContentLimits.h"
+#include <nlohmann/json.hpp>
 #include <algorithm>
 #include <iostream>
 int main(int argc,char** argv) {
+    if(argc==2&&std::string_view(argv[1])=="--capabilities") {
+        using namespace diamond::content_limits;
+        std::cout<<nlohmann::json{{"format","diamond-content-validator"},{"version",1},{"catalog",true},
+            {"limits",{{"packs",packs},{"worldObjects",worldObjects},{"weaponsPerPack",weaponsPerPack},
+                {"variantsPerWeapon",variantsPerWeapon},{"fileBytes",fileBytes},{"packBytes",packBytes},{"catalogBytes",catalogBytes}}}}.dump()<<'\n';return 0;
+    }
+    if(argc==3&&std::string_view(argv[1])=="--catalog") {
+        const std::filesystem::path data(argv[2]);
+        const auto catalog=diamond::loadContentCatalog(data/"F4SE/Plugins/DIAMOND/Packs",data);
+        nlohmann::json issues=nlohmann::json::array();std::size_t objects=0,variants=0;
+        for(const auto& issue:catalog.issues)issues.push_back({{"pack",issue.packId},{"reason",issue.message}});
+        for(const auto& weapon:catalog.weapons){objects+=weapon.magazines.size()*2;variants+=weapon.profile.variants.size();}
+        const bool valid=issues.empty()&&!catalog.weapons.empty();
+        std::cout<<nlohmann::json{{"ok",valid},{"weapons",catalog.weapons.size()},{"variants",variants},{"objects",objects},{"issues",issues}}.dump()<<'\n';return valid?0:1;
+    }
     const bool authored=argc==6&&std::string_view(argv[1])=="--authored";
     if(argc!=2&&!authored&&!(argc==4&&std::string_view(argv[1])=="--grab-locations")){std::cerr<<"Usage: DiamondProfileCheck <weapon profile.json> | --authored <profiles> <magazines> <sounds> <grabs> | --grab-locations <locations.json> <profile directory>\n";return 2;}
     try {

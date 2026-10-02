@@ -1,4 +1,5 @@
 #include "ContentCatalog.h"
+#include "ContentLimits.h"
 #include "GrabLocations.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
@@ -12,7 +13,7 @@
 namespace diamond {
 namespace {
 using Json=nlohmann::json;
-constexpr std::uintmax_t maxFileBytes=16*1024*1024,maxCatalogBytes=256*1024*1024;
+constexpr auto maxFileBytes=content_limits::fileBytes,maxCatalogBytes=content_limits::catalogBytes;
 void require(bool ok,const char* reason){if(!ok)throw std::runtime_error(reason);}
 bool packId(std::string_view id) {
     return !id.empty()&&id.size()<=128&&id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-_")==std::string_view::npos&&id.find("..") == std::string_view::npos;
@@ -24,9 +25,12 @@ std::filesystem::path filePath(const std::filesystem::path& root,const std::stri
     return root/relative;
 }
 std::string read(const std::filesystem::path& file,std::uintmax_t& budget) {
-    const auto size=std::filesystem::file_size(file);
+    // Extended Windows paths do not normalize forward slashes. Pack manifests
+    // use portable '/' paths, including in deeply nested creator workspaces.
+    auto native=file;native.make_preferred();
+    const auto size=std::filesystem::file_size(native);
     require(size>0&&size<=maxFileBytes&&size<=budget,"Content file/catalog exceeds its startup budget");budget-=size;
-    std::ifstream stream(file,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
+    std::ifstream stream(native,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(stream.read(bytes.data(),static_cast<std::streamsize>(size))),"Incomplete content file read");return bytes;
 }
 Mechanism mechanism(std::string_view id) {
@@ -90,7 +94,7 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
         auto bytes=read(filePath(generated?dataRoot:root,name),budget);require(contentSha256(bytes)==expected,"Content differs from its manifest; re-export the complete pack");validated.emplace(name,std::move(bytes));
     }
     const auto resolve=[&](const Json& field)->const std::string&{const auto found=validated.find(field.get<std::string>());require(found!=validated.end(),"Content reference has no validated digest");return found->second;};
-    const auto& weapons=metadata.at("weapons");require(weapons.is_array()&&!weapons.empty()&&weapons.size()<=32,"Invalid weapon list");
+    const auto& weapons=metadata.at("weapons");require(weapons.is_array()&&!weapons.empty()&&weapons.size()<=content_limits::weaponsPerPack,"Invalid weapon list");
     std::vector<ContentWeapon> result;
     std::map<std::string,std::string> modelHashes;
     std::set<std::string> usedObjects;
@@ -144,9 +148,10 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
 ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot) {
     ContentCatalog result;std::vector<std::filesystem::path> manifests;
     try {
-        if(!std::filesystem::exists(directory))return result;
-        for(const auto& entry:std::filesystem::directory_iterator(directory))if(entry.is_directory()&&std::filesystem::is_regular_file(entry.path()/"manifest.json")) {
-            require(manifests.size()<256,"Too many installed content packs; maximum is 256");manifests.push_back(entry.path()/"manifest.json");
+        auto native=directory;native.make_preferred();
+        if(!std::filesystem::exists(native))return result;
+        for(const auto& entry:std::filesystem::directory_iterator(native))if(entry.is_directory()&&std::filesystem::is_regular_file(entry.path()/"manifest.json")) {
+            require(manifests.size()<content_limits::packs,"Too many installed content packs; maximum is 256");manifests.push_back(entry.path()/"manifest.json");
         }
         std::sort(manifests.begin(),manifests.end());
     }catch(const std::exception& error){result.issues.push_back({"catalog",error.what()});return result;}
@@ -154,9 +159,9 @@ ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const s
     std::uintmax_t budget=maxCatalogBytes;std::size_t worldObjects=0;
     for(const auto& manifest:manifests) {
         try {
-            const auto available=std::min(budget,std::uintmax_t{64*1024*1024});auto remaining=available;
+            const auto available=std::min(budget,content_limits::packBytes);auto remaining=available;
             auto entries=load(manifest,remaining,bindings,dataRoot);std::size_t objects=0;for(const auto& entry:entries)objects+=entry.magazines.size()*2;
-            require(worldObjects+objects<=512,"World magazine catalog capacity exceeded; pack was not activated");
+            require(worldObjects+objects<=content_limits::worldObjects,"World magazine catalog capacity exceeded; pack was not activated");
             budget-=available-remaining;
             worldObjects+=objects;
             for(auto& entry:entries)result.weapons.push_back(std::move(entry));
