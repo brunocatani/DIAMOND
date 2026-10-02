@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "LoadedFormID.h"
 #include "NativeReload.h"
+#include "NativeCasing.h"
 #include "Admission.h"
 #include "SourcePath.h"
 #include <RE/NetImmerse/NiCloningProcess.h>
@@ -286,7 +287,7 @@ bool NativeReload::fill(std::uint32_t weapon,std::uint32_t amount) const noexcep
     reinterpret_cast<Set>(REL::Module::get().base()+0xEC4B90)(RE::PlayerCharacter::GetSingleton()->currentProcess,0,amount);
     std::uint32_t actual{};return count(weapon,actual)&&actual==amount;
 }
-bool NativeReload::ejectShell(std::uint32_t weapon) const noexcept {
+bool NativeReload::ejectChamber(std::uint32_t weapon,ChamberEjection kind) const noexcept {
     if(!ready_||!equipped(weapon))return false;
     struct Instance {
         RE::TESForm* object{};RE::TBO_InstanceData* data{};
@@ -294,11 +295,10 @@ bool NativeReload::ejectShell(std::uint32_t weapon) const noexcept {
     } raw;
     static_assert(sizeof(Instance)==0x10);
     using Get=Instance*(*)(RE::Actor*,Instance*,std::uint32_t);
-    using Eject=void(*)(RE::TESObjectREFR*,const void*,std::uint32_t);
     auto* player=RE::PlayerCharacter::GetSingleton();
     reinterpret_cast<Get>(REL::Module::get().base()+0xE50DA0)(player,&raw,0);
     if(!raw.object||raw.object->formID!=weapon)return false;
-    reinterpret_cast<Eject>(REL::Module::get().base()+0x330C80)(player,&raw,0);return true;
+    return native_casing::eject(player,&raw,kind);
 }
 bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const weaponparts::ApiV1& api,
     std::uint32_t weapon,std::uint64_t generation,std::span<const weaponparts::SourceV1> sources) {

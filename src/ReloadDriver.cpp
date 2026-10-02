@@ -322,10 +322,11 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     if(!slide.bound())return fail("slide control interrupted physical reload",slide);
     const bool rack=slide.takeRack(),eject=slide.takeEject();
     if((manualBolt?eject:rack)&&(chambered_||spentCase_)) {
-        if(!native_.count(binding_.weaponForm,count)||!native_.ejectShell(binding_.weaponForm))return fail("manual shell ejection failed",slide);
+        const auto kind=chambered_?ChamberEjection::LiveRound:ChamberEjection::SpentCase;
+        if(!native_.count(binding_.weaponForm,count)||(chambered_&&!count)||!native_.ejectChamber(binding_.weaponForm,kind))return fail("manual chamber ejection failed",slide);
         if(chambered_) {if(!count||!native_.fill(binding_.weaponForm,count-1))return fail("manual live-round removal failed",slide);lastCount_=count-1;}
         chambered_=false;spentCase_=false;
-        spdlog::info("Reload: manual ejection at authored progress; rounds={}",lastCount_);
+        spdlog::info("Reload: ejected {} at authored progress; rounds={}",kind==ChamberEjection::LiveRound?"live cartridge":"spent case",lastCount_);
     }
     if(rack) {
         cycleArmed_=true;feedOnClose_=magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;

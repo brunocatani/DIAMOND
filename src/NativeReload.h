@@ -2,6 +2,7 @@
 #include "Magazine.h"
 #include "NativeSound.h"
 #include "MagazineAmmo.h"
+#include "ChamberEjection.h"
 #include <ROCK/WeaponParts.h>
 #include <memory>
 
@@ -25,7 +26,7 @@ namespace diamond {
         static bool worldMagazine(std::uint32_t reference,std::uint32_t& base,rock::api::Transform& world,Point& center,float& radius) noexcept;
         bool count(std::uint32_t weapon,std::uint32_t& output) const noexcept;
         bool fill(std::uint32_t weapon,std::uint32_t count) const noexcept;
-        bool ejectShell(std::uint32_t weapon) const noexcept;
+        bool ejectChamber(std::uint32_t weapon,ChamberEjection) const noexcept;
         bool bindMagazine(const MagazineProfile&,rock::api::OwnerToken,
             const rock::api::weaponparts::ApiV1&,std::uint32_t weapon,std::uint64_t generation,
             std::span<const rock::api::weaponparts::SourceV1>);

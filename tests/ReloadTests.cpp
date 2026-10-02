@@ -16,6 +16,8 @@ weapon::EquippedWeaponStateV1 weapon;
 Transform hand;
 std::uint64_t gripSequence=1;
 std::uint32_t rounds=2,shells{},drives{};
+std::uint32_t liveRounds{},spentCases{};
+bool failEject{},restoreSpent{};
 bool busy{},grip{},paperLease{},inputLease{},leftGate{},rightGate{},reservation{},poseLease{},absent{},carried{},failFill{};
 bool reloadHeld{},leftHeld{},rawAvailable=true;
 bool tapArmed{},tapHeld{};float tapSeconds{};std::uint64_t taps{};
@@ -157,9 +159,14 @@ NativeReload::~NativeReload()=default;
 bool NativeReload::initialize() noexcept{return true;}
 bool NativeReload::count(std::uint32_t,std::uint32_t& out) const noexcept{out=test::rounds;return true;}
 bool NativeReload::fill(std::uint32_t,std::uint32_t n) const noexcept{if(test::failFill)return false;test::rounds=n;return true;}
-bool NativeReload::ejectShell(std::uint32_t) const noexcept{++test::shells;return true;}
+bool NativeReload::ejectChamber(std::uint32_t,ChamberEjection kind) const noexcept {
+    if(test::failEject)return false;
+    ++test::shells;
+    if(kind==ChamberEjection::LiveRound)++test::liveRounds;else {assert(kind==ChamberEjection::SpentCase);++test::spentCases;}
+    return true;
+}
 bool NativeReload::bindMagazine(const MagazineProfile& p,rock::api::OwnerToken,const rock::api::weaponparts::ApiV1&,std::uint32_t,std::uint64_t,std::span<const rock::api::weaponparts::SourceV1>){test::boundMagazine=&p;return true;}
-bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& state) noexcept {state={};state.capacity=test::boundMagazine->capacity;state.rounds=loaded?loaded-1:0;state.flags=Installed|(loaded?Chamber:0u);return true;}
+bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& state) noexcept {state={};state.capacity=test::boundMagazine->capacity;state.rounds=test::restoreSpent?loaded:loaded?loaded-1:0;state.flags=Installed|(test::restoreSpent?SpentCase:loaded?Chamber:0u);return true;}
 bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags) noexcept {test::savedRounds=rounds;test::savedFlags=flags;return true;}
 bool NativeReload::ammunitionBound() const noexcept {return true;}
 bool NativeReload::countForSave(std::uint32_t& out) const noexcept {out=test::rounds;return true;}
@@ -184,7 +191,8 @@ int main(int argc,char** argv) {
     for(const auto& g:loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE))if(matchesGrabSource(pack,g))applicable.push_back(g);
     applyGrabLocations(pack,applicable);const auto magazines=loadMagazines(argv[2]);
     const bool ammoTest=argc==4&&std::string_view(argv[3])=="--magazine-ammo";
-    const auto magazineId=argc>=4&&!ammoTest?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
+    const bool ejectionTest=argc==4&&std::string_view(argv[3])=="--chamber-ejection";
+    const auto magazineId=argc>=4&&!ammoTest&&!ejectionTest?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
     const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine.localId==magazineId&&
         (v.receiver==pack.standardReceiver||std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.receiver)!=pack.embeddedMagazineReceivers.end());});
     assert(variant!=pack.variants.end());const auto& profile=variant->profile;
@@ -246,6 +254,41 @@ int main(int argc,char** argv) {
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
+    if(ejectionTest) {
+        const bool manual=profile.mechanism==Mechanism::ManualBolt;
+        const auto repeat=[&](int n){for(int i=0;i<n;++i)step();};
+        const auto pull=[&](float u){
+            if(manual){hand=transform(Pose{});for(int i=0;i<3;++i)hand.translate[i]=profile.inputAxis[i]*profile.inputTravel*u;}
+            else hand=transform(sampleSlide(profile,profile.slideTrack,u));
+        };
+        const auto open=[&]{++gripSequence;grip=true;pull(0);step();pull(1);repeat(60);};
+        const auto close=[&]{if(manual){pull(0);repeat(60);}grip=false;repeat(60);};
+        for(int scenario=0;scenario<(manual?3:2);++scenario) {
+            // Fresh live chamber, then a fired shot, then a saved fired case.
+            rounds=3;restoreSpent=scenario==2;bind();step();
+            if(scenario==1){--rounds;step();repeat(30);}
+            const auto before=rounds,oldLive=liveRounds,oldSpent=spentCases;
+            const bool live=!(manual&&scenario!=0);
+            open();
+            assert(liveRounds==oldLive+(live?1:0)&&spentCases==oldSpent+(live?0:1));
+            assert(rounds==before-(live?1:0)&&!reload.ammo().chambered);
+            repeat(60);assert(liveRounds+spentCases==oldLive+oldSpent+1); // holding rearward never ejects twice
+            close();assert(rounds==before-(live?1:0)&&reload.ammo().chambered);
+            assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
+        }
+        restoreSpent=false;rounds=0;bind();step();
+        const auto oldEjections=liveRounds+spentCases;
+        open();grip=false;repeat(60);assert(liveRounds+spentCases==oldEjections&&rounds==0);
+        assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
+        // A rejected native visual must not consume the chambered round.
+        rounds=3;bind();step();failEject=true;++gripSequence;grip=true;pull(0);step();pull(1);
+        bool failed=false;
+        for(int i=0;i<90&&!failed;++i){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;failed=reload.update(frame,test::paper,slide,false).event==SlideEvent::Failed;}
+        assert(failed&&rounds==3&&liveRounds+spentCases==oldEjections);
+        grip=false;failEject=false;assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
+        std::cout<<"PASS: live/spent/empty chamber ejection, one object per pull, conserved ammunition, restored spent case and native failure\n";
+        return 0;
+    }
     if(ammoTest) {
         // A full magazine plus the separately retained chamber: three shots
         // leave capacity-3 in the physical magazine, never a fresh full load.
