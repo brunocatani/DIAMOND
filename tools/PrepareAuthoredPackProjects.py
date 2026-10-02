@@ -88,7 +88,7 @@ def prepare(destination):
                     source=dict(path=target.relative_to(folder).as_posix(), sha256=digest(target))))
             assignments.append(assignment)
             magazine.pop('worldFull', None);magazine.pop('worldEmpty', None)
-            magazine.setdefault('emptyHidePrefix', '')
+            magazine.setdefault('emptyHidePrefix', 'WeaponMagazineChild' if magazine['rail'].get('sharedBody') else '')
             magazine.setdefault('motion', [])
         magazines['version'] = 3
         weapon = dict(record=profile['weapon'], name=file.stem,
