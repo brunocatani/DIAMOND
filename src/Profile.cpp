@@ -76,9 +76,11 @@ SlidePack parseSlidePack(std::string_view bytes) {
     require(!bytes.empty()&&bytes.size()<=maximumBytes,"Slide pack exceeds 16 MiB or is empty");
     const auto root=Json::parse(bytes);
     if(root.at("format")=="diamond-weapon-pack")return parseWeaponPack(bytes);
-    require(root.at("format")=="reload-maker-glock-slide-pack"&&root.at("version")==1,"Expected native Glock slide pack version 1");
+    const bool authored=root.at("format")=="diamond-pistol-pack";
+    require((authored||root.at("format")=="reload-maker-glock-slide-pack")&&root.at("version")==1,"Expected native pistol pack version 1");
     SlidePack pack;pack.weapon=form(root.at("weapon"));
-    require(pack.weapon==FormKey{"glock19x.esp",0xf9b},"Only Glock 19X is supported");
+    if(authored){pack.standardReceiver=form(root.at("standardReceiver"));pack.strictReceiver=root.value("strictReceiver",true);pack.magazineAttachPoint=form(root.at("magazineAttachPoint"));}
+    else require(pack.weapon==FormKey{"glock19x.esp",0xf9b},"Only Glock 19X is supported by this development format");
     const auto& slots=root.at("slots");require(slots.is_array()&&!slots.empty()&&slots.size()<=64,"Invalid slot catalog");
     std::vector<FormKey> catalog;
     for(const auto& slot:slots) {
@@ -96,7 +98,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
     require(std::count_if(pack.slots.begin(),pack.slots.end(),[](const auto& s){return s.name=="Receiver";})==1&&
         std::count_if(pack.slots.begin(),pack.slots.end(),[](const auto& s){return s.name=="Magazine";})==1,"Ambiguous receiver/magazine slots");
     const auto& variants=root.at("profiles");
-    require(variants.is_array()&&!variants.empty()&&variants.size()<=512&&variants.size()==receiver->records.size()*magazine->records.size(),"Incomplete or oversized receiver/magazine matrix");
+    require(variants.is_array()&&!variants.empty()&&variants.size()<=512&&(authored||variants.size()==receiver->records.size()*magazine->records.size()),"Incomplete or oversized receiver/magazine matrix");
     for(const auto& data:variants) {
         require(data.at("format")=="reload-maker-slide-profile"&&data.at("version")==1&&data.at("space")=="weapon-local","Invalid slide profile format/space");
         SlideVariant variant;variant.receiver=form(data.at("receiver"));variant.magazine=form(data.at("magazine"));
@@ -118,7 +120,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
         p.duration=number(data.at("duration"));require(p.duration>0&&p.duration<=120,"Invalid stroke duration");
         p.springReturn=data.at("springReturn").get<bool>();require(p.springReturn,"Slide return is disabled");
         p.framePath=text(data.at("framePath"));require(p.framePath=="Weapon","Expected native Weapon coordinate frame");
-        const auto& tracks=data.at("tracks");require(tracks.is_array()&&tracks.size()>=2&&tracks.size()<=64,"Invalid follower group");
+        const auto& tracks=data.at("tracks");require(tracks.is_array()&&tracks.size()>=(authored?1:2)&&tracks.size()<=64,"Invalid follower group");
         for(const auto& track:tracks) {
             auto decoded=decodeTrack(track,p);decoded.runtimePath=text(track.at("runtimePath"));
             require(decoded.runtimePath.starts_with(p.framePath+"/")&&decoded.runtimePath.ends_with("/"+decoded.name),"Invalid native rig path");
@@ -127,8 +129,8 @@ SlidePack parseSlidePack(std::string_view bytes) {
             p.slideTracks.push_back(static_cast<std::uint32_t>(p.tracks.size()));p.tracks.push_back(std::move(decoded));
         }
         p.slideTrack=integer(data.at("slideTrack"),static_cast<std::uint32_t>(p.tracks.size()-1));
-        require(p.tracks[p.slideTrack].name=="WeaponBolt","Missing primary slide");
-        require(std::any_of(p.tracks.begin(),p.tracks.end(),[](const auto& t){return t.name=="WeaponExtra1";}),"Missing barrel follower");
+        if(!authored){require(p.tracks[p.slideTrack].name=="WeaponBolt","Missing primary slide");
+            require(std::any_of(p.tracks.begin(),p.tracks.end(),[](const auto& t){return t.name=="WeaponExtra1";}),"Missing barrel follower");}
         const auto& slide=p.tracks[p.slideTrack];float travel=0;
         for(int i=0;i<3;++i){const auto d=slide.poses.front().position[i]-slide.poses.back().position[i];travel+=d*d;}
         require(travel>.0001f,"No authored slide travel");readOperatingFingers(data,p);pack.variants.push_back(std::move(variant));

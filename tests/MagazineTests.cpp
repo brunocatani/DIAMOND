@@ -36,6 +36,12 @@ void nearPoint(const Point& runtime,const Point& authoring) {
 int main(int argc,char** argv) {
     assert(argc==2);const auto profiles=loadMagazines(argv[1]);assert(profiles.size()==7);
     std::ifstream input(argv[1]);nlohmann::json exported;input>>exported;
+    auto logical=exported;logical["version"]=3;
+    for(auto& magazine:logical["magazines"]){magazine["emptyHidePrefix"]=magazine["rail"].value("sharedBody",false)?"WeaponMagazineChild":"";magazine["motion"]=nlohmann::json::array();magazine["grip"]["placement"]["anchorName"]="AuthoredMagazineGripRoot";}
+    const auto logicalProfiles=parseMagazines(logical.dump());assert(logicalProfiles.size()==profiles.size());
+    for(std::size_t i=0;i<profiles.size();++i){near(logicalProfiles[i].handInMagazine,profiles[i].handInMagazine);for(int finger=0;finger<15;++finger)near(logicalProfiles[i].fingers[finger],profiles[i].fingers[finger]);}
+    auto malformed=logical;malformed["magazines"][0]["grip"]["placement"]["anchorName"]="";bool badAnchor=false;
+    try{(void)parseMagazines(malformed.dump());}catch(const std::exception&){badAnchor=true;}assert(badAnchor);
     const auto slides=loadSlidePack(std::filesystem::path(argv[1]).parent_path()/"Glock.json");
     validateMagazineCoverage(slides,profiles);
     // Runtime selects by the complete canonical FormKey, not local ID alone.

@@ -87,9 +87,11 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
         require(std::abs(dot(p.outward,p.outward)-1)<.001f&&std::isfinite(p.travel)&&p.travel>0&&p.travel<1000&&
             std::isfinite(p.captureRadius)&&p.captureRadius>0&&p.captureRadius<p.travel&&std::isfinite(p.releaseMargin)&&p.releaseMargin>0,"Invalid insertion rail");
         const auto& grip=j.at("grip");const auto& placement=grip.at("placement");
+        const auto anchorName=placement.at("anchorName").get<std::string>();
+        const bool authoredAnchor=logical&&!anchorName.empty()&&anchorName.size()<128&&anchorName.find_first_of("/\\")==std::string::npos;
         require(grip.at("hand")=="left"&&grip.at("convention")=="fallout4-first-person-native-parent-local-v1"&&
             grip.at("rotationLayout")=="row-major-3x3"&&grip.at("units")=="fallout4-game-units"&&
-            placement.at("ownerRecord")==record&&placement.at("ownerModel")==p.model&&(placement.at("anchorName")=="WeaponMagazine"||(!legacy&&(placement.at("anchorName")=="Mag"||placement.at("anchorName")=="M82Mag10Rd")))&&
+            placement.at("ownerRecord")==record&&placement.at("ownerModel")==p.model&&(authoredAnchor||placement.at("anchorName")=="WeaponMagazine"||(!legacy&&(placement.at("anchorName")=="Mag"||placement.at("anchorName")=="M82Mag10Rd")))&&
             grip.at("fingerLocalTransformMask")==32767,"Magazine grip identity mismatch");
         p.gripId=grip.at("id").get<std::string>();p.handInMagazine=authoringMatrix(placement.at("handInAnchor"));
         // World geometry uses the animated carrier frame. Some installed

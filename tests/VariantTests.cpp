@@ -23,6 +23,10 @@ int main(int argc,char** argv) {
     weapon::WeaponCompositionStateV1 observedState;observedState.weaponFormId=resolved.weapon;observedState.weaponGenerationKey=123;observedState.entryCount=static_cast<std::uint32_t>(observed.size());
     const auto observedVariant=diamond::selectSlideVariant(resolved,observedState,observed);assert(observedVariant>=0);
     assert(resolved.variants[observedVariant].receiver==0x1c000fa8&&resolved.variants[observedVariant].magazine==0x1c000fa5);
+    auto sparse=resolved;sparse.strictReceiver=true;sparse.variants={resolved.variants[observedVariant]};
+    assert(diamond::selectSlideVariant(sparse,observedState,observed)==0);
+    auto unconfigured=observed;unconfigured[1].omodFormId=sparse.standardReceiver;
+    assert(diamond::selectSlideVariant(sparse,observedState,unconfigured)==-1);
     observed[5].omodFormId=0xfe00dfffu;assert(diamond::selectSlideVariant(resolved,observedState,observed)==observedVariant);
     observed[1].omodFormId=0xfe00dff0u;
     const auto standard=diamond::selectSlideVariant(resolved,observedState,observed);assert(standard>=0);

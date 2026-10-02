@@ -15,6 +15,14 @@ int main(int argc,char** argv) {
         if(slot["name"]=="Magazine")slot["records"]=nlohmann::json::array({first["magazine"]});
     }
     const auto pack=diamond::parseSlidePack(data.dump());assert(pack.variants.size()==1);
+    auto generic=data;generic["format"]="diamond-pistol-pack";generic["weapon"]="IndependentPistol.esp:001234";
+    generic["profiles"][0]["source"]["weaponRecord"]=generic["weapon"];
+    generic["standardReceiver"]=first["receiver"];generic["strictReceiver"]=true;generic["magazineAttachPoint"]="Fallout4.esm:05d4d7";
+    for(auto& slot:generic["slots"])if(slot["name"]=="Receiver")slot["records"].push_back("IndependentPistol.esp:001235");
+    const auto independent=diamond::parseSlidePack(generic.dump());assert(independent.variants.size()==1&&independent.strictReceiver);
+    assert(independent.weapon.plugin=="independentpistol.esp"&&independent.variants[0].profile.tracks.size()==pack.variants[0].profile.tracks.size());
+    for(std::size_t i=0;i<pack.variants[0].profile.tracks.size();++i)for(float progress:{0.f,.2f,.7f,1.f})
+        assert(diamond::sampleSlide(independent.variants[0].profile,static_cast<unsigned>(i),progress).position==diamond::sampleSlide(pack.variants[0].profile,static_cast<unsigned>(i),progress).position);
     const auto& profile=pack.variants[0].profile;
     assert(profile.weapon.localId==0xf9b&&profile.framePath=="Weapon");
     for(const auto track:profile.slideTracks) {
