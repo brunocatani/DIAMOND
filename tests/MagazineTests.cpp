@@ -48,6 +48,15 @@ int main(int argc,char** argv) {
     const auto namedProfiles=parseMagazines(named.dump());
     for(std::size_t i=0;i<profiles.size();++i){assert(namedProfiles[i].fullPath=="Weapon/Receiver/MagMount/LoadedBody");near(namedProfiles[i].handInMagazine,profiles[i].handInMagazine);}
     const auto rejects=[](const auto& value){try{parseMagazines(value.dump());return false;}catch(const std::exception&){return true;}};
+    auto authoredConnection=logical;authoredConnection["magazines"][0]["rail"]["connectionName"]="Selected carrier frame";
+    authoredConnection["magazines"][0]["capturePointInMagazine"]={2,0,0};
+    assert(parseMagazines(authoredConnection.dump())[0].capturePointInMagazine[0]==2);
+    auto badPoint=authoredConnection;badPoint["magazines"][0]["capturePointInMagazine"]={1001,0,0};assert(rejects(badPoint));
+    MagazineProfile customPoint;customPoint.seat=customPoint.handInMagazine=transform(Pose{});customPoint.capturePointInMagazine={2,0,0};customPoint.outward={0,0,1};customPoint.travel=10;customPoint.captureRadius=.2f;customPoint.releaseMargin=1;
+    auto approach=customPoint.seat;approach.rotate[0]=approach.rotate[4]=-1;approach.translate[0]=4;approach.translate[2]=5;
+    MagazineMotion pointMotion;assert(pointMotion.eject());pointMotion.supply(customPoint,approach);pointMotion.move(customPoint,approach);
+    assert(pointMotion.phase()==MagazinePhase::Rail); // Carrier origin is four units away, authored point is on the guide.
+    auto unconfigured=customPoint;unconfigured.capturePointInMagazine={};MagazineMotion originMotion;assert(originMotion.eject());originMotion.supply(unconfigured,approach);originMotion.move(unconfigured,approach);assert(originMotion.phase()==MagazinePhase::Free);
     for(const auto* path:{"Weapon/../LoadedBody","Weapon//LoadedBody","Weapon/Other","Other/LoadedBody","Weapon/LoadedBody/"}) {
         auto bad=named;bad["magazines"][0]["fullPath"]=path;assert(rejects(bad));
     }

@@ -98,7 +98,13 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes,bool requireL
         if(legacy)require(p.sharedBody==(p.record.localId==0x2e6c),"Unexpected shared-body magazine identity");
         require((j.at("rail").at("fullTrack")==j.at("rail").at("emptyTrack"))==p.sharedBody,"Inconsistent magazine body tracks");
         p.seat=pose(j.at("seat"));
-        const auto& rail=j.at("rail");require((rail.at("version")==1||rail.at("version")==3)&&rail.at("connectionName")=="P-Mag","Invalid rail source");
+        const auto& rail=j.at("rail");const auto connectionName=rail.at("connectionName").get<std::string>();
+        require((rail.at("version")==1||rail.at("version")==3)&&!connectionName.empty()&&connectionName.size()<128,"Invalid rail source");
+        if(j.contains("capturePointInMagazine")) {
+            require(logical,"Authored capture points require a logical magazine profile");
+            p.capturePointInMagazine=j.at("capturePointInMagazine").get<Point>();
+            for(float component:p.capturePointInMagazine)require(std::isfinite(component)&&std::abs(component)<1000,"Invalid magazine capture point");
+        }
         p.outward=rail.at("outwardInWeapon").get<Point>();p.travel=rail.at("travel");p.captureRadius=rail.at("captureRadius");p.releaseMargin=rail.at("releaseMargin");
         p.dropSeconds=rail.at("animationSeconds");require(std::isfinite(p.dropSeconds)&&p.dropSeconds>0&&p.dropSeconds<=2,"Invalid magazine extraction duration");
         require(std::abs(dot(p.outward,p.outward)-1)<.001f&&std::isfinite(p.travel)&&p.travel>0&&p.travel<1000&&
@@ -168,11 +174,12 @@ bool MagazineMotion::eject() noexcept {
 }
 void MagazineMotion::supply(const MagazineProfile& p,const rock::api::Transform& hand,rock::api::Hand side) noexcept {
     if(phase_!=MagazinePhase::Waiting)return;
-    hand_=side;pose_=compose(hand,inverse(magazineHand(p,hand_)));previous_=subtract(position(pose_),position(p.seat));phase_=MagazinePhase::Free;waitingForPhysicalExit_=false;
+    hand_=side;pose_=compose(hand,inverse(magazineHand(p,hand_)));previous_=subtract(transformPoint(pose_,p.capturePointInMagazine),transformPoint(p.seat,p.capturePointInMagazine));phase_=MagazinePhase::Free;waitingForPhysicalExit_=false;
 }
 void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& hand,const rock::api::Transform* physical,bool captureEnabled) noexcept {
     if(!carried()||!validTransform(hand))return;
-    const auto freePose=compose(hand,inverse(magazineHand(p,hand_)));const auto offset=subtract(position(physical?*physical:freePose),position(p.seat));
+    const auto freePose=compose(hand,inverse(magazineHand(p,hand_)));
+    const auto offset=subtract(transformPoint(physical?*physical:freePose,p.capturePointInMagazine),transformPoint(p.seat,p.capturePointInMagazine));
     if(phase_==MagazinePhase::Free) {
         if(waitingForPhysicalExit_) {
             // The solved body trails the wrist. After withdrawal, do not let
