@@ -43,6 +43,11 @@ bool Runtime::connect() {
     const auto query=reinterpret_cast<QueryInterfaceV1>(GetProcAddress(rockModule,"ROCKAPI_QueryInterfaceV1"));
     const auto physicalQuery=reinterpret_cast<paper::physical_reload::v2::Query>(GetProcAddress(paperModule,paper::physical_reload::v2::kExport));
     const auto contactsQuery=reinterpret_cast<storage::Query>(GetProcAddress(rockModule,storage::kExport));
+    const auto restQuery=reinterpret_cast<object_rest::Query>(GetProcAddress(rockModule,object_rest::kExport));
+    objectRest_=restQuery?restQuery(1,sizeof(object_rest::ApiV1)):nullptr;
+    if(!objectRest_||objectRest_->version!=1||objectRest_->size<sizeof(*objectRest_)||!objectRest_->watch||!objectRest_->cancel) {
+        spdlog::error("ROCK ObjectRest 1.0 is required for physical magazine retirement; install the matching ROCK build");return false;
+    }
     if(!query||!physicalQuery||!contactsQuery||paper::api::PaperApi::initialize()!=0)return false;
     contacts_=contactsQuery(1,sizeof(storage::ApiV1));
     if(!contacts_||contacts_->version!=1||contacts_->size<sizeof(*contacts_)||
@@ -123,6 +128,7 @@ void Runtime::resolveForms() {
 
 }
 void Runtime::reset() noexcept {
+    magazineRest_.reset();
     checkedWeapon_=checkedComposition_=0;checkedCollision_=0;profile_=nullptr;world_=skeleton_=provider_=0;reported_=-1;faulted_=false;resetPending_=true;
 }
 void Runtime::report(int state,const char* message) {
@@ -150,7 +156,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
     runtime.magazinePersistence_.applyIdentityEvents();
     if(runtime.reload_.bound()&&!runtime.reload_.ammunitionBound())runtime.reset();
     if(runtime.magazineEpoch_!=runtime.magazinePersistence_.epoch()){runtime.magazineEpoch_=runtime.magazinePersistence_.epoch();runtime.reset();}
-    if(runtime.faulted_){native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.hideMagazineHUD();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
+    if(runtime.faulted_){runtime.magazineRest_.suspend(runtime.objectRest_,runtime.rock_.owner());native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.hideMagazineHUD();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
     try {
         runtime.samplePalms(*snapshot);
         runtime.pouchGrab_=runtime.pouchInput(*snapshot);
@@ -169,6 +175,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
         if(headValid)std::copy_n(head.transform.translate,3,viewer.begin());
         runtime.updateAmmoHUD(*snapshot,headValid?&viewer:nullptr);
         runtime.updateMagazineHUD(*snapshot,headValid?&viewer:nullptr);
+        runtime.updateMagazineRest(*snapshot);
         if(runtime.pouchVisible_) {
             const auto hint=snapshot->menuBlocking||snapshot->configBlocking?PouchHint::Paused:
                 !runtime.reload_.canSupplyMagazine()?PouchHint::Unavailable:
@@ -178,7 +185,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
         const bool failed=!runtime.magazineHands_.update(*snapshot,runtime.reload_.ownsMagazineHand()?runtime.reload_.supplyHand():rock::api::Hand::None,runtime.slide_.operatingHand());
         if(failed&&!runtime.magazineGripFailed_)spdlog::warn("Saved world-magazine grip rejected; released its visual/drive leases");
         runtime.magazineGripFailed_=failed;
-    }catch(...){native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.hideMagazineHUD();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
+    }catch(...){runtime.magazineRest_.suspend(runtime.objectRest_,runtime.rock_.owner());native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.hideMagazineHUD();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
 }
 void Runtime::prepareSave() {
     auto lock=magazinePersistence_.pauseFrames();
@@ -188,6 +195,26 @@ void Runtime::prepareLoad() {auto lock=magazinePersistence_.pauseFrames();reset(
 void Runtime::hideMagazineHUD() noexcept {
     for(unsigned i=0;i<2;++i){magazineUI_[i].hide();native_magazine_hud::replace(i,0,false);}
 }
+void Runtime::updateMagazineRest(const rock::api::core::SnapshotV1& frame) {
+    using namespace rock::api;
+    if(!magazinePersistence_.ready()||!nativeReady_||!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||
+       !(frame.lifecycleFlags&static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed))){magazineRest_.suspend(objectRest_,rock_.owner());return;}
+    std::array<std::uint32_t,2> held{};
+    for(unsigned i=0;i<2;++i){const auto side=i?Hand::Left:Hand::Right;grab::HandInteractionStateV1 state;
+        if(grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),side,&state)==Status::Ok)held[i]=heldMagazineReference(frame,side,state);
+        // Recovering a previously unseen magazine must not depend on the HUD
+        // being visible or the viewer/head pose being available.
+        std::uint32_t base{},rounds{};Transform world;Point center{};float radius{};
+        if(held[i]&&NativeReload::worldMagazine(held[i],base,world,center,radius)) {
+            const auto end=magazineTypes_.begin()+magazineTypeCount_;
+            const auto type=std::find_if(magazineTypes_.begin(),end,[&](const auto& value){return value.base==base;});
+            if(type!=end)NativeReload::worldRounds(magazinePersistence_.ammo(),held[i],type->full,type->empty,type->capacity,rounds);
+        }
+    }
+    const auto result=magazineRest_.update(objectRest_,rock_.owner(),frame,magazinePersistence_.ammo().world(),held);
+    if(result!=Status::Ok&&result!=restIssue_)spdlog::warn("Magazine rest registration pending: ROCK status={}",static_cast<unsigned>(result));
+    restIssue_=result;
+}
 void Runtime::updateMagazineHUD(const rock::api::core::SnapshotV1& frame,const Point* viewer) {
     using namespace rock::api;
     constexpr auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
@@ -196,11 +223,10 @@ void Runtime::updateMagazineHUD(const rock::api::core::SnapshotV1& frame,const P
     const auto nativeTargets=native_magazine_hud::targets();std::uint32_t first{};bool firstHealthy{};
     for(unsigned i=0;i<2;++i) {
         grab::HandInteractionStateV1 held;
-        const bool holding=grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),i?Hand::Left:Hand::Right,&held)==Status::Ok&&
-            (held.flags&9)==9&&held.frameIndex<=frame.frameIndex&&frame.frameIndex-held.frameIndex<=1&&
-            held.worldGeneration==frame.worldGeneration&&held.skeletonGeneration==frame.skeletonGeneration&&held.providerGeneration==frame.providerGeneration;
+        const auto side=i?Hand::Left:Hand::Right;
+        const auto heldReference=grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),side,&held)==Status::Ok?heldMagazineReference(frame,side,held):0;
         std::uint32_t chosen{},rounds{};const MagazineType* type{};Transform world;Point center{};float radius{};
-        for(const auto reference:{nativeTargets[i].reference,holding?held.targetFormId:0u}) {
+        for(const auto reference:{heldReference}) {
             std::uint32_t base{};
             if(!reference||!NativeReload::worldMagazine(reference,base,world,center,radius))continue;
             const auto end=magazineTypes_.begin()+magazineTypeCount_;
@@ -212,7 +238,12 @@ void Runtime::updateMagazineHUD(const rock::api::core::SnapshotV1& frame,const P
         if(!chosen)magazineUI_[i].hide();
         else if(i&&chosen==first){magazineUI_[i].hide();healthy=firstHealthy;}
         else healthy=magazineUI_[i].present({rounds,false,true,true,type->capacity},looseMagazineHudPose(center,radius,*viewer));
-        native_magazine_hud::replace(i,nativeTargets[i].handle,healthy&&chosen==nativeTargets[i].reference);
+        // Ground magazines have no label. Suppress only their exact native
+        // rollover; no custom panel or ammo-ledger entry is created by aiming.
+        std::uint32_t aimedBase{};Transform aimedWorld;Point aimedCenter{};float aimedRadius{};
+        const bool aimedMagazine=nativeTargets[i].reference&&NativeReload::worldMagazine(nativeTargets[i].reference,aimedBase,aimedWorld,aimedCenter,aimedRadius)&&
+            std::any_of(magazineTypes_.begin(),magazineTypes_.begin()+magazineTypeCount_,[&](const auto& value){return value.base==aimedBase;});
+        native_magazine_hud::replace(i,nativeTargets[i].handle,aimedMagazine&&(nativeTargets[i].reference!=heldReference||healthy));
         if(!i){first=chosen;firstHealthy=healthy;}
     }
 }

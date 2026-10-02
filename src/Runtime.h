@@ -10,6 +10,7 @@
 #include "MagazineHands.h"
 #include "ContentSources.h"
 #include "MagazinePersistence.h"
+#include "MagazineRest.h"
 #include <ROCK/Client.h>
 #include <ROCK/InputV1_4.h>
 #include <PAPERPhysicalReloadV2.h>
@@ -41,6 +42,7 @@ namespace diamond {
         void updateAmmoHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
         void updateMagazineHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
         void hideMagazineHUD() noexcept;
+        void updateMagazineRest(const rock::api::core::SnapshotV1&);
         struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;std::vector<std::vector<ContentSource>> variantSources;};
         std::vector<WeaponEntry> catalog_;
         const SlidePack* pack_{};
@@ -60,6 +62,7 @@ namespace diamond {
         const rock::api::animation::ApiV1* animation_{};
         const rock::api::grab::v1_3::Api* grab_{};
         const rock::api::storage::ApiV1* contacts_{};
+        const rock::api::object_rest::ApiV1* objectRest_{};
         const paper::physical_reload::v2::Api* physical_{};
         const paper::api::PaperProviderApiV1* paper_{};
         std::uint64_t callback_{},paperOwner_{};
@@ -72,6 +75,8 @@ namespace diamond {
         bool resetPending_{};
         SlideDriver slide_;
         MagazinePersistence magazinePersistence_;
+        MagazineRest magazineRest_;
+        rock::api::Status restIssue_{rock::api::Status::Ok};
         std::uint64_t magazineEpoch_{};
         ReloadDriver reload_;
         AmmoPouch pouch_;

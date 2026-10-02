@@ -1,0 +1,81 @@
+#pragma once
+#include "MagazineAmmo.h"
+#include <ROCK/Core.h>
+#include <ROCK/Grab.h>
+#include <ROCK/ObjectRest.h>
+
+namespace diamond {
+inline std::uint32_t heldMagazineReference(const rock::api::core::SnapshotV1& frame,
+    rock::api::Hand side,const rock::api::grab::HandInteractionStateV1& held) noexcept {
+    using Phase=rock::api::grab::HandInteractionPhaseV1;
+    return held.hand==side && (held.flags&9)==9 && (held.phase==Phase::Holding||held.phase==Phase::StashCandidate||held.phase==Phase::ConsumeCandidate) &&
+        held.targetFormId && held.heldBodyCount && held.gripSequence && held.frameIndex<=frame.frameIndex &&
+        frame.frameIndex-held.frameIndex<=1 && held.worldGeneration==frame.worldGeneration &&
+        held.skeletonGeneration==frame.skeletonGeneration && held.providerGeneration==frame.providerGeneration?held.targetFormId:0;
+}
+// Resting IDs are only a runtime acknowledgement cache, never ammunition or
+// persisted identity. Loading/lifecycle changes resubmit the real references.
+class MagazineRest {
+public:
+    void reset() noexcept {reset_=true;}
+    void suspend(const rock::api::object_rest::ApiV1* api,rock::api::OwnerToken owner) noexcept {
+        if(active_&&api)api->cancel(owner,0);
+        active_=false;restedCount_=cursor_=cleanup_=0;held_={};reset_=false;
+    }
+    rock::api::Status update(const rock::api::object_rest::ApiV1* api,rock::api::OwnerToken owner,
+        const rock::api::core::SnapshotV1& frame,std::span<const MagazineRounds> world,std::array<std::uint32_t,2> held) noexcept {
+        using namespace rock::api;
+        if(!api)return Status::NotReady;
+        if(!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||
+           !(frame.lifecycleFlags&static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed))) {suspend(api,owner);return Status::Ok;}
+        if(reset_||world_!=frame.worldGeneration||skeleton_!=frame.skeletonGeneration||provider_!=frame.providerGeneration) {
+            suspend(api,owner);world_=frame.worldGeneration;skeleton_=frame.skeletonGeneration;provider_=frame.providerGeneration;
+        }
+        active_=true;
+        const auto find=[&](std::uint32_t id)->const MagazineRounds* {
+            const auto it=std::lower_bound(world.begin(),world.end(),id,[](const auto& value,auto ref){return value.reference<ref;});
+            return it!=world.end()&&it->reference==id?&*it:nullptr;
+        };
+        Status issue=Status::Ok;
+        // Consumed magazines disappear from the authoritative ledger. Reclaim
+        // their acknowledgement slots without scanning the entire cache.
+        for(unsigned work=0;work<4&&restedCount_;++work) {
+            if(cleanup_>=restedCount_)cleanup_=0;
+            if(find(rested_[cleanup_]))++cleanup_;
+            else {std::move(rested_.begin()+cleanup_+1,rested_.begin()+restedCount_,rested_.begin()+cleanup_);--restedCount_;}
+        }
+        const auto request=[&](const MagazineRounds* value) {
+            if(!value || value->reference==held[0] || value->reference==held[1])return;
+            const auto end=rested_.begin()+restedCount_,pos=std::lower_bound(rested_.begin(),end,value->reference);
+            if(pos!=end&&*pos==value->reference)return;
+            object_rest::RequestV1 target;target.reference.referenceFormId=value->reference;
+            target.reference.worldGeneration=frame.worldGeneration;target.reference.skeletonGeneration=frame.skeletonGeneration;
+            target.reference.providerGeneration=frame.providerGeneration;
+            target.expectedBase=value->rounds?value->fullForm:value->emptyForm;
+            object_rest::State state;const auto status=api->watch(owner,&target,&state);
+            if(status==Status::Ok&&state==object_rest::State::Resting) {
+                if(restedCount_==rested_.size()){issue=Status::CapacityFull;return;}
+                std::move_backward(pos,end,end+1);*pos=value->reference;++restedCount_;
+            }else if(status!=Status::Ok&&status!=Status::RequestQueued&&status!=Status::NotReady&&status!=Status::TargetUnavailable&&status!=Status::Busy)issue=status;
+        };
+        for(unsigned i=0;i<2;++i)if(held[i]&&held[i]!=held_[i]&&find(held[i])) {
+            const auto end=rested_.begin()+restedCount_,pos=std::lower_bound(rested_.begin(),end,held[i]);
+            if(pos!=end&&*pos==held[i]){std::move(pos+1,end,pos);--restedCount_;}
+            api->cancel(owner,held[i]);
+        }
+        for(auto previous:held_)if(previous!=held[0]&&previous!=held[1])request(find(previous));
+        held_=held;
+        // Fresh engine references sort at the end. Give the newest drop an
+        // immediate attempt; older/unloaded records get a bounded round robin.
+        if(!world.empty())request(&world.back());
+        for(unsigned work=0;work<4&&!world.empty();++work){if(cursor_>=world.size())cursor_=0;request(&world[cursor_++]);}
+        return issue;
+    }
+private:
+    std::array<std::uint32_t,MagazineAmmo::kWorldLimit> rested_{};
+    std::array<std::uint32_t,2> held_{};
+    std::size_t restedCount_{},cursor_{},cleanup_{};
+    std::uint32_t world_{},skeleton_{},provider_{};
+    bool active_{},reset_{};
+};
+}
