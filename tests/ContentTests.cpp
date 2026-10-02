@@ -19,6 +19,8 @@ int main(int argc,char** argv) {
             const auto original=diamond::loadSlidePack(source/(entry.packId.substr(8)+".json"));
             const auto grips=diamond::loadMagazines(source/(entry.packId.substr(8)+"Magazines.json"));
             assert(original.weapon==entry.profile.weapon&&original.variants.size()==entry.profile.variants.size());
+            assert(entry.variantSources.size()==entry.profile.variants.size());
+            for(const auto& requirements:entry.variantSources)assert(!requirements.empty());
             assert(grips.size()==entry.magazines.size());
             for(std::size_t i=0;i<grips.size();++i) {
                 const auto& a=grips[i];const auto& b=entry.magazines[i];
@@ -50,6 +52,11 @@ int main(int argc,char** argv) {
         assert(magazine.fullForm.plugin=="diamond_generated.esp"&&magazine.emptyForm.plugin=="diamond_generated.esp");
         assert(magazine.fullForm.localId!=magazine.emptyForm.localId);
         assert(!magazine.expectedFullModel.empty()&&!magazine.expectedEmptyModel.empty()&&!magazine.expectedFullName.empty());
+        const auto& entry=catalog.weapons[0];assert(entry.variantSources.size()==entry.profile.variants.size());
+        // Per-configuration requirements preserve the association to its clip;
+        // an unrelated optional variation cannot become a global dependency.
+        for(std::size_t i=0;i<entry.profile.variants.size();++i){const auto& p=entry.profile.variants[i].profile;
+            assert(std::any_of(entry.variantSources[i].begin(),entry.variantSources[i].end(),[&](const auto& source){return source.digest==p.animationHash;}));}
         std::ofstream(data/"DIAMOND_Generated.esp",std::ios::binary|std::ios::app)<<'x';
         const auto stale=diamond::loadContentCatalog(data/"F4SE/Plugins/DIAMOND/Packs",data);
         assert(stale.weapons.empty()&&stale.issues.size()==1);

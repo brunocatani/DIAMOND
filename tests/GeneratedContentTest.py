@@ -27,6 +27,7 @@ async def run(args):
     magazine=next(value for value in magazines['magazines'] if value['capacity']==17)
     record=magazine['record']
     magazines['magazines']=[magazine]
+    magazines['version']=3;magazine['emptyHidePrefix']='';magazine['motion']=[]
     profiles=json.loads((source/'Glock.json').read_text())
     profiles['profiles']=[value for value in profiles['profiles'] if value['magazine']==record]
     for slot in profiles['slots']:
@@ -51,8 +52,10 @@ async def run(args):
         objects.append(dict(id=identity+'/'+kind.lower(),model=path,name=value['Name']['Value'],bounds=bounds,weight=value['Weight'],value=value['Value']))
     object_path=prefix+'objects.json';write(pack/object_path,objects);files[object_path]=digest(pack/object_path)
     template='pistol.slide-detachable.v1'
+    requirements=[dict(receiver=v['receiver'],magazine=v['magazine'],resources=[dict(path=v['source']['animation'].replace('\\','/').lower(),sha256=v['source']['animationSha256'])]) for v in profiles['profiles']]
     manifest=dict(format='diamond-content-pack',version=1,id=identity,revision=1,templates=[template],objects=object_path,files=files,
         weapons=[dict(template=template,profiles=prefix+'profiles.json',magazines=prefix+'magazines.json',sounds=prefix+'sounds.json',grabs=prefix+'grabs.json',
+                      sourceRequirements=requirements,
                       magazineObjects=[dict(record=record,full=identity+'/full',empty=identity+'/empty')])])
     write(pack/prefix/'manifest.json',manifest)
     backends=Backends(maker/'build-fast/dist/ReloadMakerV2',work)

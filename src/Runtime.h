@@ -8,6 +8,7 @@
 #include "AmmoUI.h"
 #include "PalmSample.h"
 #include "MagazineHands.h"
+#include "ContentSources.h"
 #include <ROCK/Client.h>
 #include <ROCK/InputV1_4.h>
 #include <PAPERPhysicalReloadV2.h>
@@ -33,7 +34,7 @@ namespace diamond {
         bool pouchInput(const rock::api::core::SnapshotV1&);
         void samplePalms(const rock::api::core::SnapshotV1&);
         void updateAmmoHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
-        struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;};
+        struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;std::vector<std::vector<ContentSource>> variantSources;};
         std::vector<WeaponEntry> catalog_;
         const SlidePack* pack_{};
         const Profile* profile_{};

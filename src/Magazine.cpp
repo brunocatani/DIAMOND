@@ -45,10 +45,11 @@ std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
     std::ifstream input(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(input.read(bytes.data(),static_cast<std::streamsize>(size))),"Incomplete magazine file");return parseMagazines(bytes);
 }
-std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
+std::vector<MagazineProfile> parseMagazines(std::string_view bytes,bool requireLogical) {
     require(!bytes.empty()&&bytes.size()<=8*1024*1024,"Magazine data too large or empty");const auto root=Json::parse(bytes);
     require(root.at("format")=="diamond-magazine-profiles"&&(root.at("version")==1||root.at("version")==2||root.at("version")==3),"Unsupported magazine pack");
     const bool logical=root.at("version")==3;
+    require(!requireLogical||logical,"Generated packs require logical magazine records");
     const bool legacy=root.at("version")==1;const auto weapon=form(root.at("weapon"));
     std::vector<MagazineProfile> result;
     require(root.at("magazines").is_array()&&root.at("magazines").size()<=64,"Invalid magazine catalog");

@@ -1,6 +1,7 @@
 #pragma once
 #include "Magazine.h"
 #include "ReloadSounds.h"
+#include "ContentSources.h"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -11,6 +12,7 @@ struct ContentWeapon {
     SlidePack profile;
     std::vector<MagazineProfile> magazines;
     std::vector<SoundProfile> sounds;
+    std::vector<std::vector<ContentSource>> variantSources;
 };
 struct ContentIssue {std::string packId,message;};
 struct ContentCatalog {

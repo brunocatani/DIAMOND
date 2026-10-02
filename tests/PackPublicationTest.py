@@ -12,16 +12,17 @@ import uuid
 ROOT = Path(__file__).resolve().parents[1]
 
 
-async def run(maker):
+async def run(maker,prepared=None):
     sys.path.insert(0, str(maker/'tools'))
     from product_backend import Backends
     from product_export import export_pack, inspect_project
     from product_packs import build, read, digest, write
     work = ROOT/'local/published-packs'/uuid.uuid4().hex
-    projects = maker/'workspace/packs'/('verified-'+work.name)
-    spec = importlib.util.spec_from_file_location('prepare', ROOT/'tools/PrepareAuthoredPackProjects.py')
-    prepare = importlib.util.module_from_spec(spec);spec.loader.exec_module(prepare)
-    prepare.prepare(projects)
+    projects = prepared or maker/'workspace/packs'/('verified-'+work.name)
+    if prepared is None:
+        spec = importlib.util.spec_from_file_location('prepare', ROOT/'tools/PrepareAuthoredPackProjects.py')
+        prepare = importlib.util.module_from_spec(spec);spec.loader.exec_module(prepare)
+        prepare.prepare(projects)
     backend = Backends(maker/'build-fast/dist/ReloadMakerV2', work)
     published = []
     for item in read(projects/'projects.json'):
@@ -80,4 +81,5 @@ async def run(maker):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--maker', type=Path, required=True)
-    asyncio.run(run(parser.parse_args().maker.resolve()))
+    parser.add_argument('--projects', type=Path)
+    args=parser.parse_args();asyncio.run(run(args.maker.resolve(),args.projects.resolve() if args.projects else None))
