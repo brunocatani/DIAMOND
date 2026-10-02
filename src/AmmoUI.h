@@ -8,7 +8,8 @@
 namespace diamond {
 class AmmoUI {
 public:
-    AmmoUI();
+    enum class Kind { Weapon, MagazineRight, MagazineLeft };
+    explicit AmmoUI(Kind kind=Kind::Weapon);
     ~AmmoUI();
     void connect(const rpsui::sdk::ApiV1* base=rpsui::sdk::RequestApiV1(),
         const rpsui::sdk::PassivePanelApiV1* passive=rpsui::sdk::RequestPassivePanelApiV1()) noexcept {ui_=base;passive_=passive;}
@@ -20,6 +21,7 @@ private:
     static void RPSUI_CALL render(const rpsui::sdk::PanelRenderFrameV1*,void*) noexcept;
     struct Renderer;
     std::unique_ptr<Renderer> renderer_;
+    Kind kind_;
     const rpsui::sdk::ApiV1* ui_{};
     const rpsui::sdk::PassivePanelApiV1* passive_{};
     std::uint64_t owner_{},panel_{},sequence_{};

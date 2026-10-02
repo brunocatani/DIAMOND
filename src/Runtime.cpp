@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "Runtime.h"
 #include "NativeAmmoHUD.h"
+#include "NativeMagazineHUD.h"
 #include "NativeCasing.h"
 #include "GrabLocations.h"
 #include "LoadedFormID.h"
@@ -71,17 +72,21 @@ bool Runtime::connect() {
         paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;rock_.close();return false;
     }
     slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,grabLocations_,animation_});
-    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_},input_,animation_,grab_,contacts_,partCollision_});
+    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_},input_,animation_,grab_,contacts_,partCollision_,&magazinePersistence_.ammo()});
     casingReady_=native_casing::install();
     magazineHands_.connect(rock_.owner(),grab_,hands_,references_,animation_);
     const diagnostics::ApiV1* diagnostics{};
     if(rock_.acquire(2,diagnostics)!=Status::Ok)spdlog::warn("Pouch boundary renderer unavailable; reload remains active");
     pouchUI_.connect(rock_.owner(),diagnostics);
     ammoUI_.connect();
+    for(auto& ui:magazineUI_)ui.connect();
     spdlog::info("Bound regular ROCK/PAPER; chest pouch supply and saved world-magazine grips; nativeReady={}",nativeReady_);
     return true;
 }
 void Runtime::resolveForms() {
+    if(!magazinePersistence_.installIdentityEvents()) {
+        spdlog::error("Magazine inventory identity events unavailable; ammunition persistence disabled");
+    }
     forms_=nullptr;pack_=nullptr;reset();
     auto* handler=RE::TESDataHandler::GetSingleton();if(!handler)return;
     const auto resolve=[&](const FormKey& key){return loadedFormID<RE::TESForm>(*handler,key);};
@@ -106,10 +111,11 @@ void Runtime::resolveForms() {
         for(const auto& issue:sourceIssues)spdlog::error("Authored configurations for {} {:06X} rejected: {}",entry.pack.weapon.plugin,entry.pack.weapon.localId,issue);
         spdlog::info("Resolved {} {:06X}: liveWeapon={:08X} variants={}",entry.pack.weapon.plugin,entry.pack.weapon.localId,forms.weapon,forms.variants.size());
     }
-    std::array<WorldMagazineGrip,MagazineHands::kMaxProfiles> grips{};std::size_t gripCount{};
+    std::array<WorldMagazineGrip,MagazineHands::kMaxProfiles> grips{};std::size_t gripCount{};magazineTypeCount_=0;
     for(const auto& entry:catalog_)for(const auto& magazine:entry.magazines)for(const auto& form:{magazine.fullForm,magazine.emptyForm}) {
         if(gripCount==grips.size()){magazineHands_.profiles({});spdlog::error("World magazine catalog exceeds its bounded capacity");return;}
-        grips[gripCount++]={resolve(form),&magazine};
+        const auto base=resolve(form);grips[gripCount++]={base,&magazine};
+        magazineTypes_[magazineTypeCount_++]={base,resolve(magazine.fullForm),resolve(magazine.emptyForm),magazine.capacity};
     }
     magazineHands_.profiles(std::span(grips).first(gripCount));
     if(const auto config=pouchSettings_.take())pouchConfig_=config;
@@ -140,11 +146,18 @@ void Runtime::reportSlide(const SlideUpdate& update) {
 void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void* context) noexcept {
     if(!snapshot||!context)return;
     auto& runtime=*static_cast<Runtime*>(context);
-    if(runtime.faulted_){native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
+    auto ammunitionLock=runtime.magazinePersistence_.frameLock();if(!ammunitionLock)return;
+    runtime.magazinePersistence_.applyIdentityEvents();
+    if(runtime.reload_.bound()&&!runtime.reload_.ammunitionBound())runtime.reset();
+    if(runtime.magazineEpoch_!=runtime.magazinePersistence_.epoch()){runtime.magazineEpoch_=runtime.magazinePersistence_.epoch();runtime.reset();}
+    if(runtime.faulted_){native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.hideMagazineHUD();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
     try {
         runtime.samplePalms(*snapshot);
         runtime.pouchGrab_=runtime.pouchInput(*snapshot);
         runtime.frame(*snapshot);
+        constexpr auto magazineWrites=static_cast<std::uint32_t>(rock::api::core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(rock::api::core::LifecycleFlag::VisualWriteAllowed);
+        if(runtime.magazinePersistence_.ready()&&snapshot->providerReady&&snapshot->frikSkeletonReady&&!snapshot->menuBlocking&&!snapshot->configBlocking&&
+            (snapshot->lifecycleFlags&magazineWrites)==magazineWrites)runtime.reload_.recoverPendingDrops();
         native_casing::manual(runtime.reload_.bound()&&runtime.slide_.mechanism()==Mechanism::ManualBolt&&runtime.casingReady_&&runtime.forms_?runtime.forms_->weapon:0);
         const auto& pouch=runtime.pouch_.config();
         const bool feedback=runtime.pouchAvailable_&&runtime.reload_.canSupplyMagazine()&&pouch.haptics&&pouch.hapticIntensity>0;
@@ -155,6 +168,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
             head.sample.providerGeneration==snapshot->providerGeneration&&head.sample.frameIndex<=snapshot->frameIndex&&snapshot->frameIndex-head.sample.frameIndex<=1;
         if(headValid)std::copy_n(head.transform.translate,3,viewer.begin());
         runtime.updateAmmoHUD(*snapshot,headValid?&viewer:nullptr);
+        runtime.updateMagazineHUD(*snapshot,headValid?&viewer:nullptr);
         if(runtime.pouchVisible_) {
             const auto hint=snapshot->menuBlocking||snapshot->configBlocking?PouchHint::Paused:
                 !runtime.reload_.canSupplyMagazine()?PouchHint::Unavailable:
@@ -164,7 +178,43 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
         const bool failed=!runtime.magazineHands_.update(*snapshot,runtime.reload_.ownsMagazineHand()?runtime.reload_.supplyHand():rock::api::Hand::None,runtime.slide_.operatingHand());
         if(failed&&!runtime.magazineGripFailed_)spdlog::warn("Saved world-magazine grip rejected; released its visual/drive leases");
         runtime.magazineGripFailed_=failed;
-    }catch(...){native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
+    }catch(...){native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.hideMagazineHUD();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
+}
+void Runtime::prepareSave() {
+    auto lock=magazinePersistence_.pauseFrames();
+    if(magazinePersistence_.ready()&&!reload_.captureForSave(slide_))spdlog::warn("Pre-save ammunition sample no longer matches bound weapon; retaining its completed instance state");
+}
+void Runtime::prepareLoad() {auto lock=magazinePersistence_.pauseFrames();reset();}
+void Runtime::hideMagazineHUD() noexcept {
+    for(unsigned i=0;i<2;++i){magazineUI_[i].hide();native_magazine_hud::replace(i,0,false);}
+}
+void Runtime::updateMagazineHUD(const rock::api::core::SnapshotV1& frame,const Point* viewer) {
+    using namespace rock::api;
+    constexpr auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
+    if(!viewer||!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||
+       (frame.lifecycleFlags&writes)!=writes||!magazinePersistence_.ready()||!nativeReady_){hideMagazineHUD();return;}
+    const auto nativeTargets=native_magazine_hud::targets();std::uint32_t first{};bool firstHealthy{};
+    for(unsigned i=0;i<2;++i) {
+        grab::HandInteractionStateV1 held;
+        const bool holding=grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),i?Hand::Left:Hand::Right,&held)==Status::Ok&&
+            (held.flags&9)==9&&held.frameIndex<=frame.frameIndex&&frame.frameIndex-held.frameIndex<=1&&
+            held.worldGeneration==frame.worldGeneration&&held.skeletonGeneration==frame.skeletonGeneration&&held.providerGeneration==frame.providerGeneration;
+        std::uint32_t chosen{},rounds{};const MagazineType* type{};Transform world;Point center{};float radius{};
+        for(const auto reference:{nativeTargets[i].reference,holding?held.targetFormId:0u}) {
+            std::uint32_t base{};
+            if(!reference||!NativeReload::worldMagazine(reference,base,world,center,radius))continue;
+            const auto end=magazineTypes_.begin()+magazineTypeCount_;
+            const auto found=std::find_if(magazineTypes_.begin(),end,[&](const auto& value){return value.base==base;});
+            if(found==end||!NativeReload::worldRounds(magazinePersistence_.ammo(),reference,found->full,found->empty,found->capacity,rounds))continue;
+            type=&*found;chosen=reference;break;
+        }
+        bool healthy{};
+        if(!chosen)magazineUI_[i].hide();
+        else if(i&&chosen==first){magazineUI_[i].hide();healthy=firstHealthy;}
+        else healthy=magazineUI_[i].present({rounds,false,true,true,type->capacity},looseMagazineHudPose(center,radius,*viewer));
+        native_magazine_hud::replace(i,nativeTargets[i].handle,healthy&&chosen==nativeTargets[i].reference);
+        if(!i){first=chosen;firstHealthy=healthy;}
+    }
 }
 void Runtime::samplePalms(const rock::api::core::SnapshotV1& frame) {
     using namespace rock::api;palms_={};hudPalms_={};
@@ -245,6 +295,7 @@ bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
 void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     using namespace rock::api;
     if(resetPending_||cleanupPending_){clearMechanisms();resetPending_=false;if(cleanupPending_)return;}
+    if(!magazinePersistence_.ready()){clearMechanisms();checkedWeapon_=checkedComposition_=0;report(17,"magazine ammunition persistence unavailable");return;}
     if(catalog_.empty()){report(0,"no valid weapon packs; no interaction authority acquired");return;}
     const auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     if(!snapshot.providerReady||!snapshot.frikSkeletonReady||snapshot.menuBlocking||snapshot.configBlocking||(snapshot.lifecycleFlags&writes)!=writes){

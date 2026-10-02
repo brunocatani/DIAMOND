@@ -63,4 +63,11 @@ int main(int argc,char** argv) {
     // loss relinquish it so the caller restores the original native counter.
     assert(!ui.present({},facing)&&!presentation.open);
     assert(ui.present({0,false,true,true},facing)&&presentation.open);available=false;assert(!ui.present({0,false,true,true},facing)&&!presentation.open);
+    available=true;
+    AmmoUI magazine(AmmoUI::Kind::MagazineLeft);magazine.connect(&api,&passive);
+    const auto loose=looseMagazineHudPose({0,0,0},3,{0,-30,10});assert(loose.valid);
+    assert(magazine.present({27,false,true,true,30},loose)&&presentation.open);
+    assert(std::string_view(registration.panelId)=="diamond.magazine.left");capture("magazine-27-of-30.bmp");
+    assert(magazine.present({0,false,true,true,30},loose));capture("magazine-0-of-30.bmp");
+    available=false;assert(!magazine.present({27,false,true,true,30},loose)&&!presentation.open);
 }

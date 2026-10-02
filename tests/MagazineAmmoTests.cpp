@@ -1,0 +1,89 @@
+#include "MagazineArchive.h"
+#include "NativeMagazineHUD.h"
+#include "MagazinePersistence.h"
+#include <cassert>
+#include <cstring>
+#include <memory>
+#include <vector>
+#include <thread>
+#include <latch>
+
+// The native event registration lives in MagazinePersistence.cpp. Exercise
+// its production frame/save gate without loading a game event dispatcher.
+namespace diamond {
+struct MagazinePersistence::IdentityEvents {};
+MagazinePersistence::MagazinePersistence()=default;
+MagazinePersistence::~MagazinePersistence()=default;
+}
+
+using namespace diamond;
+struct Record {std::uint32_t type{},version{};std::vector<std::byte> bytes;};
+using Archive=std::vector<Record>;
+Archive save(const MagazineAmmo& ammo) {
+    Archive out;
+    magazine_archive::save(ammo,[&](auto type,auto version,const void* data,std::uint32_t size) {
+        Record r{type,version,{}};r.bytes.resize(size);if(size)std::memcpy(r.bytes.data(),data,size);out.push_back(std::move(r));return true;
+    });return out;
+}
+void load(MagazineAmmo& ammo,const Archive& records,bool remap=true) {
+    std::size_t index{},offset{};
+    magazine_archive::load(ammo,[&](auto& type,auto& version,auto& size){if(index==records.size())return false;const auto& r=records[index++];type=r.type;version=r.version;size=static_cast<unsigned>(r.bytes.size());offset=0;return true;},
+        [&](void* output,std::size_t size){const auto& r=records[index-1];const auto count=std::min(size,r.bytes.size()-offset);std::memcpy(output,r.bytes.data()+offset,count);offset+=count;return count;},
+        [=](std::uint32_t& id){if(!id||id>>24==0xff||id==0x14||!remap)return true;id+=0x1000000;return true;});
+}
+int main() {
+    {
+        auto persistence=std::make_unique<MagazinePersistence>();
+        auto frame=persistence->frameLock();assert(frame);
+        std::atomic_bool drained{};std::latch ready(1),finish(1);
+        std::thread saveThread([&]{auto saveLock=persistence->pauseFrames();drained=true;saveLock.unlock();ready.count_down();finish.wait();persistence->resumeFrames();});
+        assert(!drained);frame.unlock();ready.wait();assert(drained&&!persistence->frameLock());
+        finish.count_down();saveThread.join();assert(persistence->frameLock());
+    }
+    auto ammo=std::make_unique<MagazineAmmo>();
+    assert(ammo->add(MagazineRounds{0xff001001,0x1000100,0x1000101,30,27}));
+    assert(ammo->add(MagazineRounds{0xff001002,0x1000100,0x1000101,30,5}));
+    assert(ammo->add(MagazineRounds{0xff001003,0x1000100,0x1000101,30,0}));
+    assert(!ammo->add(MagazineRounds{0xff001001,0x1000100,0x1000101,30,30})); // regrab cannot refill
+    InstalledMagazine installed;installed.key={0x1000800,0x14,1};installed.fullForm=0x1000100;installed.emptyForm=0x1000101;
+    installed.capacity=30;installed.rounds=27;installed.flags=Installed|Chamber;assert(ammo->add(installed));
+    installed.key.unique=2;installed.rounds=5;assert(ammo->add(installed)); // same base gun, independent instance
+    installed.key.unique=3;installed.rounds=0;installed.flags=Chamber|CatchOpen;
+    installed.pendingRoundsPlusOne=28;installed.dropCell=0x1000005;installed.dropWorld=transform(Pose{});installed.dropWorld.translate[0]=42;assert(ammo->add(installed));
+    const auto archive=save(*ammo);
+    ammo->find(0xff001001)->rounds=1;ammo->remove(0xff001003);
+    load(*ammo,archive);assert(ammo->available&&ammo->world().size()==3&&ammo->weapons().size()==3);
+    assert(ammo->find(0xff001001)->rounds==27&&ammo->find(0xff001002)->rounds==5&&ammo->find(0xff001003)->rounds==0);
+    assert(ammo->find(WeaponMagazineKey{0x2000800,0x14,1})->loaded()==28);
+    assert(ammo->find(WeaponMagazineKey{0x2000800,0x14,2})->loaded()==6);
+    const auto* pending=ammo->find(WeaponMagazineKey{0x2000800,0x14,3});
+    assert(pending->pendingRoundsPlusOne==28&&pending->dropCell==0x2000005&&pending->dropWorld.translate[0]==42&&pending->loaded()==1);
+    assert(ammo->changeIdentity({0x2000800,0x14,1},{0x2000800,0xff123456,7}));
+    assert(!ammo->find(WeaponMagazineKey{0x2000800,0x14,1}));
+    assert(ammo->find(WeaponMagazineKey{0x2000800,0xff123456,7})->rounds==27);
+    assert(ammo->find(WeaponMagazineKey{0x2000800,0x14,2})->rounds==5);
+    assert(ammo->changeIdentity({0x2000800,0xff123456,7},{0x2000800,0x14,4}));
+    assert(ammo->find(WeaponMagazineKey{0x2000800,0x14,4})->loaded()==28);
+    assert(ammo->changeIdentity({0x2000800,0x14,4},{0x2000800,0,0})); // native deletion retires the association
+    assert(!ammo->find(WeaponMagazineKey{0x2000800,0x14,4}));
+    assert(!ammo->changeIdentity({0x2000800,0,0},{0x2000800,0x14,2})); // delayed creation cannot erase existing state
+    assert(ammo->find(WeaponMagazineKey{0x2000800,0x14,2})->rounds==5);
+    assert(ammo->changeIdentity({0x2000800,0x14,2},{0x2000800,0,0}));
+    assert(!ammo->changeIdentity({0x2000800,0,0},{0x2000800,0x14,2})); // ID reuse after native deletion starts fresh
+    assert(!ammo->find(WeaponMagazineKey{0x2000800,0x14,2}));
+    // Truncated, duplicate, unsupported or impossible counts never become full magazines.
+    auto broken=archive;broken[0].bytes.pop_back();load(*ammo,broken);assert(!ammo->available);
+    broken=archive;broken[0].version=99;load(*ammo,broken);assert(!ammo->available);
+    broken=archive;broken.push_back(broken[0]);load(*ammo,broken);assert(!ammo->available);
+    broken=archive;MagazineRounds impossible{0xff001001,0x1000100,0x1000101,30,31};std::memcpy(broken[0].bytes.data(),&impossible,sizeof(impossible));load(*ammo,broken);assert(!ammo->available);
+    broken=archive;broken.pop_back();load(*ammo,broken);assert(!ammo->available);
+    load(*ammo,save(*ammo));assert(!ammo->available); // failure survives subsequent save; no silent reset
+    load(*ammo,{});assert(ammo->available&&ammo->world().empty()&&ammo->weapons().empty()); // new/older save
+    for(unsigned i=1;i<=MagazineAmmo::kWorldLimit;++i)assert(ammo->add(MagazineRounds{i,100,101,30,i%31}));
+    assert(!ammo->add(MagazineRounds{5000,100,101,30,30})&&ammo->find(1)->rounds==1);
+    assert(ammo->remove(1)&&ammo->add(MagazineRounds{5000,100,101,30,27}));
+    native_magazine_hud::RolloverLease lease;lease.publish(123,true,100);
+    assert(lease.suppress(123,101)&&!lease.suppress(456,101)&&!lease.suppress(0,101)&&!lease.suppress(123,350));
+    lease.publish(123,false,101);assert(!lease.suppress(123,101));
+    lease.publish(456,true,110);assert(!lease.suppress(123,111)&&lease.suppress(456,111));
+}

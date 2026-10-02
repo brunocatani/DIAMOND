@@ -29,6 +29,8 @@ struct NativeReload::Scene {
     bool fullCulled{},emptyCulled{},hidden{},sharedBody{};
     const MagazineProfile* profile{};
     std::uint32_t fullForm{},emptyForm{};
+    std::uint32_t weaponForm{},dropRounds{};
+    WeaponMagazineKey ammoKey;
     std::uint32_t dropReference{};
     bool dropping{},dropFull{};
     float dropElapsed{},dropLoadWait{};
@@ -37,6 +39,7 @@ NativeReload::NativeReload()=default;
 NativeReload::~NativeReload()=default;
 namespace {
 using namespace rock::api;
+bool magazineDataReady{};
 bool modelPathMatches(std::string_view expected,std::string_view actual) noexcept {
     if(expected.size()!=actual.size())return false;
     const auto normalize=[](unsigned char c){return c=='\\'?'/':static_cast<char>(std::tolower(c));};
@@ -79,15 +82,15 @@ RE::TESObjectREFR* magazineRef(std::uint32_t id,std::uint32_t full,std::uint32_t
     auto* base=ref?ref->GetObjectReference():nullptr;
     return ref&&base&&!ref->IsDeleted()&&!ref->IsDisabled()&&(base->formID==full||base->formID==empty)?ref:nullptr;
 }
-std::uint32_t spawn(std::uint32_t form,const Transform& world) noexcept {
+std::uint32_t spawn(std::uint32_t form,const Transform& world,std::uint32_t cellId=0) noexcept {
     if(!validTransform(world)||std::abs(world.scale-1.f)>.001f)return 0;
     auto* handler=RE::TESDataHandler::GetSingleton();auto* player=RE::PlayerCharacter::GetSingleton();
-    auto* cell=player?player->GetParentCell():nullptr;auto* base=RE::TESForm::GetFormByID(form);
+    auto* cell=cellId?RE::TESForm::GetFormByID<RE::TESObjectCELL>(cellId):player?player->GetParentCell():nullptr;auto* base=RE::TESForm::GetFormByID(form);
     auto* object=base?base->As<RE::TESBoundObject>():nullptr;
     if(!handler||!cell||!object)return 0;
     RE::NEW_REFR_DATA data{};data.location={world.translate[0],world.translate[1],world.translate[2]};data.direction=referenceAngles(world);
     data.object=object;data.interior=cell->IsInterior()?cell:nullptr;data.world=cell->IsExterior()?cell->worldSpace:nullptr;
-    data.clearStillLoadingFlag=true;data.initializeScripts=false;
+    data.clearStillLoadingFlag=true;data.initializeScripts=false;data.forcePersist=true;
     const auto handle=handler->CreateReferenceAtLocation(data);const auto ref=handle.get();
     return ref?ref->GetFormID():0;
 }
@@ -126,6 +129,49 @@ RE::NiAVObject* sourceNode(RE::NiNode* root,OwnerToken owner,const weaponparts::
     }
     return object;
 }
+std::uint32_t spawnCounted(MagazineAmmo* ammo,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,std::uint32_t rounds,const Transform& world,std::uint32_t cell=0) noexcept {
+    if(!ammo||!ammo->available||rounds>capacity||ammo->world().size()==MagazineAmmo::kWorldLimit)return 0;
+    const auto id=spawn(rounds?full:empty,world,cell);if(!id)return 0;
+    if(!ammo->add(MagazineRounds{id,full,empty,capacity,rounds})) {
+        if(auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(id)){ref->Disable();ref->SetWantsDelete(true);}
+        spdlog::error("Magazine ammunition registration failed ref={:08X}",id);return 0;
+    }
+    spdlog::info("Magazine created ref={:08X} rounds={}/{}",id,rounds,capacity);return id;
+}
+WeaponMagazineKey equippedMagazineKey(std::uint32_t weapon,bool assign=true) noexcept {
+    auto* item=equipped(weapon);auto* player=RE::PlayerCharacter::GetSingleton();
+    if(!item||!player||!player->inventoryList||player->inventoryList->data.size()>65535)return {};
+    RE::BSTSmartPointer<RE::ExtraDataList> extra,fallback;unsigned matches{},exactMatches{};std::uint32_t fallbackCount{};
+    {const RE::BSAutoReadLock lock{player->inventoryList->rwLock};
+        for(const auto& inventory:player->inventoryList->data)if(inventory.object==item->item.object) {
+            unsigned visited{};
+            for(auto* stack=inventory.stackData.get();stack&&visited++<65535;stack=stack->nextStack.get())if(stack->IsEquipped()) {
+                ++matches;fallback=stack->extra;fallbackCount=stack->count;
+                if(stack->extra&&item->item.instanceData)if(const auto* instance=stack->extra->GetByType<RE::ExtraInstanceData>();instance&&instance->data.get()==item->item.instanceData.get()) {
+                    if(stack->count!=1)return {};extra=stack->extra;++exactMatches;
+                }
+            }
+        }
+    }
+    // Equipped data can be a native runtime copy. Like regular ROCK's equip
+    // transfer, one uniquely equipped stack is still authoritative in that case.
+    if(!extra&&matches==1&&fallbackCount==1)extra=fallback;
+    if(exactMatches>1||!extra){spdlog::warn("Magazine state cannot identify one equipped inventory instance weapon={:08X} matches={} exact={} count={}",weapon,matches,exactMatches,fallbackCount);return {};}
+    using Read=void(*)(RE::ExtraDataList*,std::uint16_t*,std::uint32_t*);
+    const auto read=reinterpret_cast<Read>(REL::Module::get().base()+0x98830);
+    std::uint16_t unique{};std::uint32_t owner{};read(extra.get(),&unique,&owner);
+    if(!unique) {
+        if(!assign)return {};
+        // Use the engine's unused inventory-ID allocator, not a pointer, stack
+        // index, base weapon ID, or a private counter competing with native IDs.
+        using Allocate=std::uint16_t(*)(RE::TESObjectREFR*);
+        using Write=void(*)(RE::ExtraDataList*,std::uint16_t,std::uint32_t);
+        unique=reinterpret_cast<Allocate>(REL::Module::get().base()+0x3E3A10)(player);if(!unique)return {};
+        reinterpret_cast<Write>(REL::Module::get().base()+0x98880)(extra.get(),unique,player->GetFormID());
+        player->AddChange(0x20);read(extra.get(),&unique,&owner);
+    }
+    return {weapon,owner,unique};
+}
 RE::NiAVObject* magazinePiece(RE::NiAVObject* root,std::string_view path) noexcept {
     // The profile parser validates the root name. Cloning can rename that root;
     // every descendant component must still match uniquely in either tree.
@@ -156,7 +202,77 @@ bool NativeReload::initialize() noexcept {
         verified(0x330C96,std::to_array<std::uint8_t>({0x48,0x8B,0x02,0x4C,0x8B,0xF1,0x48,0x85,0xC0,0x0F,0x84,0xB0,0x04,0,0}))&&
         verified(0x1C13FF0,std::to_array<std::uint8_t>({0x48,0x89,0x5C,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xEC,0x20,0x48,0x8B,0x01}))&&
         verified(0x1C23380,std::to_array<std::uint8_t>({0x0F,0xB6,0x81,0x08,0x01,0,0,0x24,0x01,0x3A,0xC2,0x74,0x5B,0x84,0xD2,0x74,0x0A}));
-    spdlog::info("Physical reload native calls qualified={}",ready_);return ready_;
+    magazineDataReady=verified(0x98830,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa}))&&
+        verified(0x98880,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x41,0x56,0x41,0x57}))&&
+        verified(0x3E3A10,std::to_array<std::uint8_t>({0x4c,0x8b,0xdc,0x53,0x56,0x57,0x48,0x83,0xec,0x60,0x33,0xf6}))&&
+        verified(0x3DD0A0,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20}))&&
+        verified(0x11C1F5,std::to_array<std::uint8_t>({0x45,0x38,0x7e,0x6a}));
+    ready_=ready_&&magazineDataReady;
+    spdlog::info("Physical reload native calls qualified={}; magazine persistence qualified={}",ready_,magazineDataReady);return ready_;
+}
+bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& restored) noexcept {
+    if(!scene_||!ammo_||!ammo_->available)return false;
+    auto& s=*scene_;s.ammoKey=equippedMagazineKey(s.weaponForm);
+    if(!s.ammoKey.valid()){spdlog::warn("Magazine identity rejected weapon={:08X} owner={:08X} unique={}",s.weaponForm,s.ammoKey.owner,s.ammoKey.unique);return false;}
+    auto* state=ammo_->find(s.ammoKey);
+    const bool existing=state!=nullptr;
+    if(state&&(state->fullForm!=s.fullForm||state->emptyForm!=s.emptyForm||state->capacity!=s.profile->capacity)) {
+        if(state->pendingRoundsPlusOne)return false;
+        // An actual workbench magazine-OMOD change admits the new native load;
+        // it never changes any previously dropped reference's ammunition.
+        state->fullForm=s.fullForm;state->emptyForm=s.emptyForm;state->capacity=s.profile->capacity;
+        state->rounds=std::min(state->capacity,loaded?loaded-1:0u);state->flags=Installed|(loaded?Chamber:0u);
+    }
+    if(!state) {
+        InstalledMagazine initial;initial.key=s.ammoKey;initial.fullForm=s.fullForm;initial.emptyForm=s.emptyForm;
+        initial.capacity=s.profile->capacity;initial.rounds=loaded?loaded-1:0;initial.flags=Installed|(loaded?Chamber:0u);
+        if(!ammo_->add(initial))return false;state=ammo_->find(s.ammoKey);
+    }
+    if(!state||!state->valid()||(loaded!=state->loaded()&&!fill(s.weaponForm,state->loaded())))return false;
+    restored=*state;
+    spdlog::info("Magazine state bound: weapon={:08X} owner={:08X} unique={} restored={} magazine={}/{} chamber={} installed={} nativeBefore={}",
+        s.weaponForm,s.ammoKey.owner,s.ammoKey.unique,existing,state->rounds,state->capacity,bool(state->flags&Chamber),bool(state->flags&Installed),loaded);
+    return true;
+}
+bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags) noexcept {
+    auto* state=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;if(!state)return false;
+    auto next=*state;next.rounds=rounds;next.flags=flags;if(!next.valid())return false;*state=next;return true;
+}
+bool NativeReload::ammunitionBound() const noexcept {return scene_&&ammo_&&ammo_->find(scene_->ammoKey);}
+bool NativeReload::countForSave(std::uint32_t& output) const noexcept {
+    return scene_&&ammunitionBound()&&equippedMagazineKey(scene_->weaponForm,false)==scene_->ammoKey&&count(scene_->weaponForm,output);
+}
+bool NativeReload::worldRounds(MagazineAmmo& ammo,std::uint32_t id,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,std::uint32_t& rounds) noexcept {
+    if(!magazineDataReady||!ammo.available)return false;
+    auto* ref=magazineRef(id,full,empty);if(!ref)return false;
+    auto* saved=ammo.find(id);
+    if(!saved) {
+        using Persist=void(*)(RE::TESObjectREFR*,bool);
+        reinterpret_cast<Persist>(REL::Module::get().base()+0x3DD0A0)(ref,true);ref->AddChange(0x800);
+        if(!ammo.add(MagazineRounds{id,full,empty,capacity,ref->GetObjectReference()->formID==full?capacity:0u}))return false;
+        saved=ammo.find(id);
+        spdlog::info("Previously untracked magazine initialized from its full/empty object state: ref={:08X} rounds={}/{}",id,saved->rounds,capacity);
+    }
+    if(!saved||saved->fullForm!=full||saved->emptyForm!=empty||saved->capacity!=capacity)return false;
+    rounds=saved->rounds;return true;
+}
+bool NativeReload::magazineRounds(std::uint32_t id,std::uint32_t& rounds) noexcept {
+    return scene_&&ammo_&&worldRounds(*ammo_,id,scene_->fullForm,scene_->emptyForm,scene_->profile->capacity,rounds);
+}
+bool NativeReload::worldMagazine(std::uint32_t id,std::uint32_t& base,Transform& world,Point& center,float& radius) noexcept {
+    auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);auto* form=ref?ref->GetObjectReference():nullptr;
+    if(!ref||!form||ref->IsDeleted()||ref->IsDisabled())return false;
+    auto* node=ref->Get3D();if(!node)return false;
+    base=form->formID;world=copy(node->world);center={node->worldBound.center.x,node->worldBound.center.y,node->worldBound.center.z};radius=node->worldBound.fRadius;
+    return validTransform(world)&&std::isfinite(radius)&&radius>=0&&radius<1000;
+}
+void NativeReload::recoverPendingDrops() noexcept {
+    if(!ammo_||!ammo_->available||!magazineDataReady)return;
+    for(const auto& pending:ammo_->weapons())if(pending.pendingRoundsPlusOne&&!(scene_&&scene_->dropping&&scene_->ammoKey==pending.key)) {
+        const auto id=spawnCounted(ammo_,pending.fullForm,pending.emptyForm,pending.capacity,pending.pendingRoundsPlusOne-1,pending.dropWorld,pending.dropCell);
+        if(id){auto* state=ammo_->find(pending.key);state->pendingRoundsPlusOne=0;state->dropCell=0;spdlog::info("Recovered interrupted magazine extraction ref={:08X}",id);}
+        break; // at most one native spawn per frame
+    }
 }
 bool NativeReload::count(std::uint32_t weapon,std::uint32_t& out) const noexcept {
     if(!ready_||!equipped(weapon))return false;
@@ -192,7 +308,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     const auto reject=[&](const char* stage){spdlog::warn("Magazine scene binding failed: {}",stage);clear();return false;};
     auto* handler=RE::TESDataHandler::GetSingleton();
     if(!handler)return reject("native form lookup unavailable");
-    s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
+    s.weaponForm=weapon;s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
     s.emptyForm=loadedFormID<RE::TESForm>(*handler,p.emptyForm);s.profile=&p;s.sharedBody=p.sharedBody;
     const auto matches=[](RE::TESObjectMISC* object,const std::string& model,const std::string& name){
         return object&&(model.empty()||modelPathMatches(model,object->model.c_str()))&&(name.empty()||name==object->fullName.c_str());
@@ -319,13 +435,18 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     spdlog::info("Magazine native admission complete: VR visibility initialized");
     return true;
 }
-bool NativeReload::startDrop(bool full) noexcept {
-    if(!scene_||scene_->dropping)return false;
-    scene_->dropping=true;scene_->dropFull=full;scene_->dropElapsed=0;scene_->dropReference=0;scene_->dropLoadWait=0;return true;
+bool NativeReload::startDrop(std::uint32_t rounds) noexcept {
+    auto* pending=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;
+    auto* player=RE::PlayerCharacter::GetSingleton();auto* cell=player?player->GetParentCell():nullptr;
+    if(!pending||!cell||scene_->dropping||pending->pendingRoundsPlusOne||rounds>scene_->profile->capacity)return false;
+    pending->dropWorld=compose(copy(scene_->weaponRoot->world),magazineRailPose(*scene_->profile,scene_->profile->travel));
+    if(!validTransform(pending->dropWorld))return false;
+    pending->dropCell=cell->GetFormID();pending->pendingRoundsPlusOne=rounds+1;
+    scene_->dropping=true;scene_->dropFull=rounds>0;scene_->dropRounds=rounds;scene_->dropElapsed=0;scene_->dropReference=0;scene_->dropLoadWait=0;return true;
 }
 bool NativeReload::dropping() const noexcept {return scene_&&scene_->dropping;}
 std::uint32_t NativeReload::spawnMagazine(const Transform& world) noexcept {
-    return scene_?spawn(scene_->fullForm,world):0;
+    return scene_?spawnCounted(ammo_,scene_->fullForm,scene_->emptyForm,scene_->profile->capacity,scene_->profile->capacity,world):0;
 }
 bool NativeReload::magazinePose(std::uint32_t id,Transform& world) const noexcept {
     if(!scene_)return false;auto* ref=magazineRef(id,scene_->fullForm,scene_->emptyForm);
@@ -336,6 +457,7 @@ bool NativeReload::consumeMagazine(std::uint32_t id) noexcept {
     if(!scene_)return false;auto* ref=magazineRef(id,scene_->fullForm,scene_->emptyForm);if(!ref)return false;
     // Caller has received ROCK's exact-reference force-release completion.
     // Match regular ROCK LooseGrenadeRuntime's established retirement path.
+    if(!ammo_||!ammo_->remove(id))return false;
     RE::NiPointer<RE::TESObjectREFR> retained{ref};ref->Disable();ref->SetWantsDelete(true);return true;
 }
 void NativeReload::payload(bool loaded) noexcept {
@@ -361,6 +483,8 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     const float t=s.dropElapsed/p.dropSeconds,distance=p.travel*t*t*(3-2*t);
     const auto local=magazineRailPose(p,distance);
     const auto dropWorld=compose(world,local);
+    auto* pending=ammo_?ammo_->find(s.ammoKey):nullptr;if(!pending)return false;
+    if(pending->pendingRoundsPlusOne)pending->dropWorld=compose(world,magazineRailPose(p,p.travel));
     auto* visual=s.dropFull?s.clone.get():s.emptyClone.get();
     if(!visual->parent)s.worldRoot->AttachChild(visual,true);
     if(visual->parent!=s.worldRoot.get())return false;
@@ -368,8 +492,9 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     for(std::size_t i=0;i<s.cloneCount;++i)s.cloneNodes[i]->UpdateWorldData(nullptr);
     if(s.dropElapsed>=p.dropSeconds) {
         if(!s.dropReference) {
-            s.dropReference=spawn(s.dropFull?s.fullForm:s.emptyForm,dropWorld);if(!s.dropReference)return false;
-            spdlog::info("Reload: {} magazine cleared socket; dynamic reference={:08X}",s.dropFull?"full":"empty",s.dropReference);
+            s.dropReference=spawnCounted(ammo_,s.fullForm,s.emptyForm,p.capacity,s.dropRounds,dropWorld);if(!s.dropReference)return false;
+            pending->pendingRoundsPlusOne=0;pending->dropCell=0;
+            spdlog::info("Reload: magazine cleared socket; dynamic reference={:08X} rounds={}/{}",s.dropReference,s.dropRounds,p.capacity);
         }
         Transform actual;
         if(magazinePose(s.dropReference,actual)){setCull(visual,true);s.dropping=false;}

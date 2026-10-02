@@ -18,7 +18,7 @@ struct AmmoUI::Renderer {
         context=nullptr;backend=false;device.Reset();
     }
     ~Renderer(){release();}
-    void draw(const rpsui::sdk::PanelRenderFrameV1& frame,const WeaponAmmo& ammo,float opacity) {
+    void draw(const rpsui::sdk::PanelRenderFrameV1& frame,const WeaponAmmo& ammo,float opacity,Kind kind) {
         auto* d3d=static_cast<ID3D11Device*>(frame.d3dDevice);auto* commands=static_cast<ID3D11DeviceContext*>(frame.d3dContext);
         if(!context||device.Get()!=d3d||generation!=frame.deviceGeneration) {
             release();context=ImGui::CreateContext();if(!context)throw std::runtime_error("Ammo UI context unavailable");
@@ -32,7 +32,14 @@ struct AmmoUI::Renderer {
         auto* target=static_cast<ID3D11RenderTargetView*>(frame.renderTargetView);commands->OMSetRenderTargets(1,&target,nullptr);
         ImGui_ImplDX11_NewFrame();ImGui::NewFrame();auto* draw=ImGui::GetBackgroundDrawList();
         const auto white=IM_COL32(240,247,244,static_cast<int>(255*opacity));
-        char count[12]{};std::snprintf(count,sizeof(count),"%u",ammo.magazine);
+        char count[32]{};
+        if(kind!=Kind::Weapon) {
+            std::snprintf(count,sizeof(count),"%u / %u",ammo.magazine,ammo.capacity);
+            auto* font=ImGui::GetFont();const auto size=font->CalcTextSizeA(88,1000,0,count);
+            draw->AddText(font,88,{(512-size.x)*.5f,76},white,count);
+            ImGui::Render();ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());return;
+        }
+        std::snprintf(count,sizeof(count),"%u",ammo.magazine);
         auto* font=ImGui::GetFont();const auto size=font->CalcTextSizeA(120,1000,0,count);
         draw->AddText(font,120,{315-size.x,56},white,count);
         // Thin cartridge silhouette. The hollow, dim shape means no chambered
@@ -45,7 +52,7 @@ struct AmmoUI::Renderer {
         ImGui::Render();ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
     }
 };
-AmmoUI::AmmoUI():renderer_(std::make_unique<Renderer>()){}
+AmmoUI::AmmoUI(Kind kind):renderer_(std::make_unique<Renderer>()),kind_(kind){}
 // Like the pouch/Backpack, this is a resident callback, never hot-unloaded.
 AmmoUI::~AmmoUI()=default;
 bool AmmoUI::registerPanel() {
@@ -54,12 +61,12 @@ bool AmmoUI::registerPanel() {
     auto status=ResultV1::FrameworkNotReady;
     if(ui_&&passive_&&ui_->registerConsumer&&ui_->submitPanelPresentation&&passive_->registerPanel&&ui_->isFrameworkReady&&ui_->isFrameworkReady()) {
         if(!owner_) {
-            ConsumerRegistrationV1 registration;std::strcpy(registration.consumerId,"diamond.ammo");std::strcpy(registration.displayName,"DIAMOND weapon ammunition");
+            ConsumerRegistrationV1 registration;std::strcpy(registration.consumerId,kind_==Kind::Weapon?"diamond.ammo":kind_==Kind::MagazineRight?"diamond.magazine.right":"diamond.magazine.left");std::strcpy(registration.displayName,kind_==Kind::Weapon?"DIAMOND weapon ammunition":"DIAMOND magazine ammunition");
             registration.requestedFeatures=featureMask(FeatureV1::ConsumerRenderCallbacks)|featureMask(FeatureV1::SceneDepthOcclusion);
             ConsumerHandleV1 handle;status=ui_->registerConsumer(&registration,&handle);if(status==ResultV1::Ok)owner_=handle.ownerToken;
         }
         if(owner_) {
-            PanelRegistrationV1 registration;std::strcpy(registration.panelId,"diamond.ammo");std::strcpy(registration.displayName,"Magazine and chamber");
+            PanelRegistrationV1 registration;std::strcpy(registration.panelId,kind_==Kind::Weapon?"diamond.ammo":kind_==Kind::MagazineRight?"diamond.magazine.right":"diamond.magazine.left");std::strcpy(registration.displayName,kind_==Kind::Weapon?"Magazine and chamber":"Magazine rounds");
             registration.pixelWidth=1024;registration.pixelHeight=480;registration.defaultPhysicalWidth=4.5f;
             registration.minimumPhysicalWidth=.5f;registration.maximumPhysicalWidth=20;
             registration.flags=static_cast<unsigned>(PanelFlagV1::Transparent)|static_cast<unsigned>(PanelFlagV1::FixedSize);
@@ -95,7 +102,7 @@ void RPSUI_CALL AmmoUI::render(const rpsui::sdk::PanelRenderFrameV1* frame,void*
     try {
         WeaponAmmo ammo;float opacity;
         {std::unique_lock lock(self.mutex_,std::try_to_lock);if(!lock)return;ammo=self.ammo_;opacity=self.opacity_;}
-        self.renderer_->draw(*frame,ammo,opacity);
+        self.renderer_->draw(*frame,ammo,opacity,self.kind_);
         if(!self.rendered_.exchange(true))spdlog::info("DIAMOND ammo HUD first render completed: {}x{} magazine={} chamber={}",frame->pixelWidth,frame->pixelHeight,ammo.magazine,ammo.chambered);
     }catch(...){if(!self.renderFailed_.exchange(true))spdlog::error("DIAMOND ammo HUD render failed; restoring native counter");}
 }

@@ -27,7 +27,12 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
     }
     std::uint32_t count{};
     if(!native_.count(binding.weaponForm,count)||!native_.bindMagazine(profile,api_.slide.owner,*api_.slide.parts,binding.weaponForm,binding.generation,sources))return false;
-    profile_=&profile;binding_=binding;lastCount_=count;chambered_=count>0;
+    InstalledMagazine stored;
+    if(!native_.bindAmmunition(count,stored))return false;
+    profile_=&profile;binding_=binding;lastCount_=stored.loaded();chambered_=(stored.flags&Chamber)!=0;
+    spentCase_=(stored.flags&SpentCase)!=0;manualLock_=(stored.flags&ManualCatch)!=0;inserted_=(stored.flags&NeedsCycle)!=0;
+    restoreCatch_=(stored.flags&CatchOpen)!=0;
+    if(!(stored.flags&Installed))magazine_.eject();
     sounds_=sounds;
     if(sounds_)for(std::size_t i=0;i<sounds_->cues.size();++i)if(sounds_->cues[i].enabled){
         soundForms_[i]=native_.soundForm(sounds_->cues[i].descriptor);
@@ -42,6 +47,20 @@ bool ReloadDriver::clearHand() noexcept {
     if(targetLease_&&cleared(api_.grab->clearHeldObjectTarget(owner,magazineHand_)))targetLease_=false;
     if(contactLease_&&cleared(api_.contacts->clearContacts(owner)))contactLease_=false;
     return !handLease_&&!targetLease_&&!contactLease_;
+}
+bool ReloadDriver::captureForSave(const SlideDriver& slide) noexcept {
+    if(!profile_)return true;
+    std::uint32_t count{};if(!native_.countForSave(count))return false;
+    const bool present=magazine_.phase()==MagazinePhase::Seated,manual=slide.mechanism()==Mechanism::ManualBolt;
+    bool chamber=chambered_,spent=spentCase_;
+    if(count<lastCount_){if(manual){chamber=false;spent=true;}else chamber=present&&count>0;}
+    const bool caught=slide.locked()||(!manual&&present&&!count&&!emptyLatched_);
+    const auto rounds=present?count-(chamber&&count?1u:0u):0u;
+    const auto flags=(chamber?Chamber:0u)|(present?Installed:0u)|(spent?SpentCase:0u)|
+        (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(caught?CatchOpen:0u);
+    // Persist any shot after the last animation sample without advancing the
+    // live driver: the resumed frame still processes its normal shot/catch.
+    return native_.saveAmmunition(rounds,flags);
 }
 bool ReloadDriver::clear() noexcept {
     sounds_=nullptr;soundGate_.reset();soundForms_.fill(0);soundFailures_=0;dryArmed_=false;soundInsertion_=0;
@@ -62,7 +81,7 @@ bool ReloadDriver::clear() noexcept {
         const auto status=api_.slide.paper->clear(api_.slide.paperOwner);
         if(status==paper::api::PaperResultV1::Ok||status==paper::api::PaperResultV1::UnknownOwner)paperLease_=false;
     }
-    lastTapSequence_=0;inputHand_=Hand::None;inputSeen_=emptyLatched_=chambered_=feedOnClose_=inserted_=manualLock_=spentCase_=cycleArmed_=false;
+    lastTapSequence_=0;inputHand_=Hand::None;inputSeen_=emptyLatched_=chambered_=feedOnClose_=inserted_=manualLock_=spentCase_=cycleArmed_=restoreCatch_=false;
     return ok&&!inputLease_&&!paperLease_;
 }
 bool ReloadDriver::handPose(const core::SnapshotV1& frame,const Transform& magazineWorld) {
@@ -94,12 +113,17 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         magazineCommand_=0;
         if(releasingMagazine_) {
             if((held.flags&(1u<<3))&&held.targetFormId==magazineReference_)return false;
-            const auto loaded=profile_->capacity+(chambered_?1u:0u);
-            if(!native_.consumeMagazine(magazineReference_)||!native_.fill(binding_.weaponForm,loaded))return false;
+            std::uint32_t remaining{};if(!native_.magazineRounds(magazineReference_,remaining))return false;
+            const auto loaded=remaining+(chambered_?1u:0u);
+            if(!native_.fill(binding_.weaponForm,loaded))return false;
+            if(!native_.consumeMagazine(magazineReference_)) {
+                if(!native_.fill(binding_.weaponForm,lastCount_))spdlog::error("Magazine transfer failed and native count could not be restored");
+                return false;
+            }
             magazineReference_=0;releasingMagazine_=false;magazine_.seat();inserted_=!chambered_;emptyLatched_=false;lastCount_=loaded;
             soundEvent(SoundTrigger::MagazineSeated);soundInsertion_=0;
             if(!clearHand())return false;
-            spdlog::info("Reload: physical magazine seated; magazine={} chamber={} total={}; {}",profile_->capacity,chambered_,loaded,chambered_?"ready to fire":"rack or release slide");
+            spdlog::info("Reload: physical magazine seated; magazine={} chamber={} total={}; {}",remaining,chambered_,loaded,chambered_?"ready to fire":"rack or release slide");
             return true;
         }
         if(!handValid||held.targetFormId!=magazineReference_||!(held.flags&(1u<<3)))return false;
@@ -199,11 +223,20 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
     return true;
 }
 SlideUpdate ReloadDriver::fail(const char* reason,SlideDriver& slide,std::uint32_t status) noexcept {
+    if(profile_) {
+        const auto value=ammo();
+        const auto flags=(value.chambered?Chamber:0u)|(value.magazinePresent?Installed:0u)|(spentCase_?SpentCase:0u)|
+            (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(slide.locked()?CatchOpen:0u);
+        if(!native_.saveAmmunition(value.magazine,flags))spdlog::error("Could not preserve magazine state while stopping reload");
+    }
     slide.clear();clear();slide.externalControl(false);
     return {SlideEvent::Failed,reason,status};
 }
 SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState,SlideDriver& slide,bool pouchGrab) {
     if(!profile_)return slide.update(frame,paperState);
+    if(restoreCatch_){slide.lockOpen();restoreCatch_=false;emptyLatched_=true;}
+    // Restore the sampled spent/uncocked presentation after save or rebind.
+    if(spentCase_&&slide.mechanism()==Mechanism::ManualBolt)slide.shot();
     const float soundSlideBefore=slide.progress();const bool manualBefore=slide.held()||slide.active();const bool wasChambered=chambered_;
     Hand firing{};
     if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&firing)!=Status::Ok||(firing!=Hand::Right&&firing!=Hand::Left))
@@ -264,7 +297,11 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
             spdlog::info("Reload: captured button slide release; feed={}",feedOnClose_);
         }else if(magazine_.phase()==MagazinePhase::Seated) {
             const auto retained=chambered_?1u:0u;
-            if(!native_.fill(binding_.weaponForm,retained)||!native_.startDrop(count>retained))return fail("native magazine removal failed",slide);
+            if(!native_.fill(binding_.weaponForm,retained))return fail("native magazine removal failed",slide);
+            if(!native_.startDrop(count-retained)) {
+                if(!native_.fill(binding_.weaponForm,count))spdlog::error("Magazine extraction failed and native count could not be restored");
+                return fail("native magazine extraction failed",slide);
+            }
             magazine_.eject();feedOnClose_=false;inserted_=false;lastCount_=retained;
             soundGate_.reset();soundEvent(SoundTrigger::MagazineRelease);
             spdlog::info("Reload: magazine removed; retained chamber={}; draw from pouch or recover a magazine",retained);
@@ -337,6 +374,10 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     }
     capture.flags=(!chambered_||slide.active())?1u:0u;
     if(api_.input->setGameplayReloadGesture(api_.slide.owner,&capture)!=Status::Ok)return fail("physical reload trigger gate rejected",slide);
+    const auto savedAmmo=ammo();
+    const auto flags=(savedAmmo.chambered?Chamber:0u)|(savedAmmo.magazinePresent?Installed:0u)|(spentCase_?SpentCase:0u)|
+        (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(slide.locked()?CatchOpen:0u);
+    if(!native_.saveAmmunition(savedAmmo.magazine,flags))return fail("magazine ammunition state could not be recorded",slide);
     return update;
 }
 void ReloadDriver::soundPlay(std::size_t i) noexcept {

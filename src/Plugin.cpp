@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "Runtime.h"
 #include "NativeAmmoHUD.h"
+#include "NativeMagazineHUD.h"
 #include <Windows.h>
 #include <ShlObj_core.h>
 #include <memory>
@@ -32,8 +33,14 @@ namespace {
                 if(!runtime().connect())spdlog::error("Missing/incompatible regular ROCK or PAPER; DIAMOND remains inactive");
                 runtime().resolveForms();break;
             case F4SE::MessagingInterface::kPreLoadGame:
+                runtime().prepareLoad();break;
+            case F4SE::MessagingInterface::kPreSaveGame:
+                runtime().prepareSave();break;
+            case F4SE::MessagingInterface::kPostSaveGame:
+            case F4SE::MessagingInterface::kPostLoadGame:
+                runtime().resumeAfterSerialization();break;
             case F4SE::MessagingInterface::kNewGame:
-                runtime().reset();break;
+                runtime().prepareLoad();runtime().resumeAfterSerialization();break;
             default:break;
             }
         }catch(const std::exception& error){try{spdlog::error("DIAMOND lifecycle failed: {}",error.what());}catch(...) {}}
@@ -62,10 +69,12 @@ extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadIn
         const std::unique_ptr<wchar_t,decltype(&CoTaskMemFree)> documents(raw,&CoTaskMemFree);
         if(FAILED(result)||!documents)return false;
         runtime().settings(std::filesystem::path(documents.get())/"My Games/Fallout4VR/Mods_Config/DIAMOND/DIAMOND.ini");
-        (void)diamond::native_ammo_hud::install();
         runtime().load(std::filesystem::path(executable.data()).parent_path()/"Data/F4SE/Plugins/DIAMOND");
         const auto* messaging=F4SE::GetMessagingInterface();
         if(!messaging||!messaging->RegisterListener(&onMessage))return false;
+        if(!runtime().initializePersistence()){spdlog::error("Magazine ammunition serialization is unavailable");return false;}
+        (void)diamond::native_ammo_hud::install();
+        (void)diamond::native_magazine_hud::install();
         spdlog::info("DIAMOND Load complete; physical reload content uses authored packs and DIAMOND_Generated.esp");return true;
     }catch(const std::exception& error){try{spdlog::error("DIAMOND Load failed: {}",error.what());}catch(...){}return false;}
     catch(...){OutputDebugStringA("DIAMOND Load failed\n");return false;}

@@ -1,24 +1,35 @@
 #pragma once
 #include "Magazine.h"
 #include "NativeSound.h"
+#include "MagazineAmmo.h"
 #include <ROCK/WeaponParts.h>
 #include <memory>
 
 namespace diamond {
-    // All calls are on ROCK's owner thread. No hooks and no retained native
-    // equipped-item pointers: reacquire and match the item for each operation.
+    // Native mutations are on ROCK's owner thread. F4SE PreSave may read the
+    // exact bound count after draining/pausing that frame owner. Reacquire the
+    // equipped item each time; never retain native equipped-item pointers.
     class NativeReload {
     public:
         NativeReload();
         ~NativeReload();
         bool initialize() noexcept;
+        void ammunition(MagazineAmmo* value) noexcept {ammo_=value;}
+        bool bindAmmunition(std::uint32_t loaded,InstalledMagazine& restored) noexcept;
+        bool saveAmmunition(std::uint32_t rounds,std::uint32_t flags) noexcept;
+        bool ammunitionBound() const noexcept;
+        bool countForSave(std::uint32_t& count) const noexcept;
+        bool magazineRounds(std::uint32_t reference,std::uint32_t& rounds) noexcept;
+        void recoverPendingDrops() noexcept;
+        static bool worldRounds(MagazineAmmo&,std::uint32_t reference,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,std::uint32_t& rounds) noexcept;
+        static bool worldMagazine(std::uint32_t reference,std::uint32_t& base,rock::api::Transform& world,Point& center,float& radius) noexcept;
         bool count(std::uint32_t weapon,std::uint32_t& output) const noexcept;
         bool fill(std::uint32_t weapon,std::uint32_t count) const noexcept;
         bool ejectShell(std::uint32_t weapon) const noexcept;
         bool bindMagazine(const MagazineProfile&,rock::api::OwnerToken,
             const rock::api::weaponparts::ApiV1&,std::uint32_t weapon,std::uint64_t generation,
             std::span<const rock::api::weaponparts::SourceV1>);
-        bool startDrop(bool full) noexcept;
+        bool startDrop(std::uint32_t rounds) noexcept;
         bool dropping() const noexcept;
         float extractionProgress() const noexcept;
         std::uint32_t soundForm(const FormKey&) const noexcept;
@@ -31,6 +42,7 @@ namespace diamond {
         void clear() noexcept;
     private:
         bool ready_{};
+        MagazineAmmo* ammo_{}; // Runtime owns it; frame/serialization lock held by caller.
         NativeSound sound_;
         struct Scene;
         std::unique_ptr<Scene> scene_;

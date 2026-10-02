@@ -9,6 +9,7 @@
 #include "PalmSample.h"
 #include "MagazineHands.h"
 #include "ContentSources.h"
+#include "MagazinePersistence.h"
 #include <ROCK/Client.h>
 #include <ROCK/InputV1_4.h>
 #include <PAPERPhysicalReloadV2.h>
@@ -16,7 +17,7 @@
 
 namespace diamond {
     // Authored reload admission and owner-thread lifecycle. Reload Maker owns
-    // the authored motion/poses; the equipped game weapon owns ammunition.
+    // the authored motion/poses; DIAMOND preserves ammunition per magazine.
     class Runtime {
     public:
         void load(const std::filesystem::path& profilePath);
@@ -25,6 +26,10 @@ namespace diamond {
         bool connect();
         void resolveForms();
         void reset() noexcept;
+        bool initializePersistence() noexcept {return magazinePersistence_.install();}
+        void prepareSave();
+        void prepareLoad();
+        void resumeAfterSerialization() noexcept {magazinePersistence_.resumeFrames();}
     private:
         static void ROCK_CALL onFrame(const rock::api::core::SnapshotV1*,void*) noexcept;
         void frame(const rock::api::core::SnapshotV1&);
@@ -34,6 +39,8 @@ namespace diamond {
         bool pouchInput(const rock::api::core::SnapshotV1&);
         void samplePalms(const rock::api::core::SnapshotV1&);
         void updateAmmoHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
+        void updateMagazineHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
+        void hideMagazineHUD() noexcept;
         struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;std::vector<std::vector<ContentSource>> variantSources;};
         std::vector<WeaponEntry> catalog_;
         const SlidePack* pack_{};
@@ -64,6 +71,8 @@ namespace diamond {
         bool faulted_{};
         bool resetPending_{};
         SlideDriver slide_;
+        MagazinePersistence magazinePersistence_;
+        std::uint64_t magazineEpoch_{};
         ReloadDriver reload_;
         AmmoPouch pouch_;
         std::optional<PouchConfig> pouchConfig_;
@@ -73,6 +82,10 @@ namespace diamond {
         PouchSettingsMailbox pouchSettings_;
         PouchUI pouchUI_;
         AmmoUI ammoUI_;
+        std::array<AmmoUI,2> magazineUI_{AmmoUI{AmmoUI::Kind::MagazineRight},AmmoUI{AmmoUI::Kind::MagazineLeft}};
+        struct MagazineType {std::uint32_t base{},full{},empty{},capacity{};};
+        std::array<MagazineType,MagazineHands::kMaxProfiles> magazineTypes_{};
+        std::size_t magazineTypeCount_{};
         WeaponHudAnchor hudAnchor_;
         const char* hudReason_{};
         std::uint64_t hudLogFrame_{};

@@ -17,10 +17,14 @@ namespace diamond {
         const rock::api::grab::v1_3::Api* grab{};
         const rock::api::storage::ApiV1* contacts{};
         const rock::api::weaponparts::v1_2::Api* partCollision{};
+        MagazineAmmo* ammunition{};
     };
     class ReloadDriver {
     public:
-        bool connect(ReloadServices services) noexcept {api_=services;return native_.initialize();}
+        bool connect(ReloadServices services) noexcept {api_=services;native_.ammunition(services.ammunition);return native_.initialize();}
+        void recoverPendingDrops() noexcept {native_.recoverPendingDrops();}
+        bool ammunitionBound() const noexcept {return native_.ammunitionBound();}
+        bool captureForSave(const SlideDriver&) noexcept;
         bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr);
         SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&,bool pouchGrab=false);
         // Until a queued supply is adopted, ordinary world-magazine posing can
@@ -64,6 +68,7 @@ namespace diamond {
         bool releasingMagazine_{},targetLease_{},contactLease_{};
         bool inputLease_{},paperLease_{},handLease_{};
         bool spentCase_{},cycleArmed_{};
+        bool restoreCatch_{};
         rock::api::Hand magazineHand_{rock::api::Hand::Left},inputHand_{rock::api::Hand::None};
         bool inputSeen_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{},manualLock_{};
     };

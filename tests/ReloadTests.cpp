@@ -23,6 +23,9 @@ bool triggerHeld{};
 std::vector<std::uint32_t> playedSounds;
 std::uint32_t heldReference{},nextReference=1000,spawned{},consumed{},dropped{};
 std::map<std::uint32_t,Transform> references;
+std::map<std::uint32_t,std::uint32_t> magazineRounds;
+const diamond::MagazineProfile* boundMagazine{};
+std::uint32_t dropRounds{},lastDroppedReference{},savedRounds{},savedFlags{};
 grab::InteractionCommandResultV1 command;
 unsigned commandWait{},dropFrames{};
 bool guideLease{},blocked{},contactLease{},denyContacts{};
@@ -155,16 +158,22 @@ bool NativeReload::initialize() noexcept{return true;}
 bool NativeReload::count(std::uint32_t,std::uint32_t& out) const noexcept{out=test::rounds;return true;}
 bool NativeReload::fill(std::uint32_t,std::uint32_t n) const noexcept{if(test::failFill)return false;test::rounds=n;return true;}
 bool NativeReload::ejectShell(std::uint32_t) const noexcept{++test::shells;return true;}
-bool NativeReload::bindMagazine(const MagazineProfile&,rock::api::OwnerToken,const rock::api::weaponparts::ApiV1&,std::uint32_t,std::uint64_t,std::span<const rock::api::weaponparts::SourceV1>){return true;}
-bool NativeReload::startDrop(bool) noexcept{test::dropFrames=3;return true;}
+bool NativeReload::bindMagazine(const MagazineProfile& p,rock::api::OwnerToken,const rock::api::weaponparts::ApiV1&,std::uint32_t,std::uint64_t,std::span<const rock::api::weaponparts::SourceV1>){test::boundMagazine=&p;return true;}
+bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& state) noexcept {state={};state.capacity=test::boundMagazine->capacity;state.rounds=loaded?loaded-1:0;state.flags=Installed|(loaded?Chamber:0u);return true;}
+bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags) noexcept {test::savedRounds=rounds;test::savedFlags=flags;return true;}
+bool NativeReload::ammunitionBound() const noexcept {return true;}
+bool NativeReload::countForSave(std::uint32_t& out) const noexcept {out=test::rounds;return true;}
+bool NativeReload::magazineRounds(std::uint32_t ref,std::uint32_t& rounds) noexcept {if(!test::references.contains(ref))return false;const auto i=test::magazineRounds.find(ref);rounds=i==test::magazineRounds.end()?test::boundMagazine->capacity:i->second;return true;}
+void NativeReload::recoverPendingDrops() noexcept {}
+bool NativeReload::startDrop(std::uint32_t rounds) noexcept{test::dropFrames=3;test::dropRounds=rounds;return true;}
 bool NativeReload::dropping() const noexcept{return test::dropFrames!=0;}
 float NativeReload::extractionProgress() const noexcept{return test::dropFrames?1-float(test::dropFrames)/3:1;}
 std::uint32_t NativeReload::soundForm(const FormKey& key) const noexcept{return key.localId;}
 bool NativeReload::playSound(std::uint32_t id,float) noexcept{test::playedSounds.push_back(id);return true;}
-bool NativeReload::present(const rock::api::Transform&,bool absent,float) noexcept{test::absent=absent;if(test::dropFrames&&!--test::dropFrames)++test::dropped;return true;}
-std::uint32_t NativeReload::spawnMagazine(const rock::api::Transform& pose) noexcept{const auto id=test::nextReference++;test::references[id]=pose;++test::spawned;return id;}
+bool NativeReload::present(const rock::api::Transform&,bool absent,float) noexcept{test::absent=absent;if(test::dropFrames&&!--test::dropFrames){++test::dropped;const auto id=test::lastDroppedReference=test::nextReference++;test::references[id]=transform(Pose{});test::magazineRounds[id]=test::dropRounds;}return true;}
+std::uint32_t NativeReload::spawnMagazine(const rock::api::Transform& pose) noexcept{const auto id=test::nextReference++;test::references[id]=pose;test::magazineRounds[id]=test::boundMagazine->capacity;++test::spawned;return id;}
 bool NativeReload::magazinePose(std::uint32_t id,rock::api::Transform& pose) const noexcept{const auto found=test::references.find(id);if(found==test::references.end())return false;pose=(test::guideLease&&id==test::heldReference)?test::physicalTarget:found->second;return true;}
-bool NativeReload::consumeMagazine(std::uint32_t id) noexcept{assert(test::heldReference!=id);++test::consumed;return test::references.erase(id)==1;}
+bool NativeReload::consumeMagazine(std::uint32_t id) noexcept{assert(test::heldReference!=id);++test::consumed;test::magazineRounds.erase(id);return test::references.erase(id)==1;}
 void NativeReload::payload(bool) noexcept{}
 void NativeReload::clear() noexcept{test::absent=false;test::dropFrames=0;}
 }
@@ -174,7 +183,8 @@ int main(int argc,char** argv) {
     auto pack=loadSlidePack(argv[1]);std::vector<GrabLocations> applicable;
     for(const auto& g:loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE))if(matchesGrabSource(pack,g))applicable.push_back(g);
     applyGrabLocations(pack,applicable);const auto magazines=loadMagazines(argv[2]);
-    const auto magazineId=argc>=4?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
+    const bool ammoTest=argc==4&&std::string_view(argv[3])=="--magazine-ammo";
+    const auto magazineId=argc>=4&&!ammoTest?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
     const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine.localId==magazineId&&
         (v.receiver==pack.standardReceiver||std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.receiver)!=pack.embeddedMagazineReceivers.end());});
     assert(variant!=pack.variants.end());const auto& profile=variant->profile;
@@ -236,6 +246,29 @@ int main(int argc,char** argv) {
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
+    if(ammoTest) {
+        // A full magazine plus the separately retained chamber: three shots
+        // leave capacity-3 in the physical magazine, never a fresh full load.
+        rounds=mag.capacity+1;bind();step();rounds-=3;
+        assert(reload.captureForSave(slide)&&savedRounds==mag.capacity-3&&(savedFlags&Chamber));
+        step(); // No double-counting when the animation owner resumes after save.
+        assert(savedRounds==mag.capacity-3&&reload.ammo().chambered);
+        const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
+        const auto eject=[&]{reloadHeld=true;step();reloadHeld=false;repeat(8);assert(absent&&rounds==1);};
+        eject();const auto partial=lastDroppedReference;assert(magazineRounds.at(partial)==mag.capacity-3);
+        handAt(100);heldReference=partial;step();handAt(mag.travel);repeat(5);handAt(0);repeat(12);
+        assert(!absent&&rounds==mag.capacity-2&&savedRounds==mag.capacity-3&&!references.contains(partial));
+        eject();const auto sameRounds=lastDroppedReference;assert(magazineRounds.at(sameRounds)==mag.capacity-3);
+        // A separate spare retains its own count and cannot overwrite the first.
+        handAt(100);step(true);repeat(4);const auto spare=heldReference;assert(spare&&magazineRounds.at(spare)==mag.capacity);
+        magazineRounds[spare]=2;heldReference=0;step();heldReference=spare;step();handAt(mag.travel);repeat(5);handAt(0);repeat(12);
+        assert(!absent&&rounds==3&&savedRounds==2&&magazineRounds.at(sameRounds)==mag.capacity-3);
+        eject();const auto empty=lastDroppedReference;magazineRounds[empty]=0;
+        handAt(100);heldReference=empty;step();handAt(mag.travel);repeat(5);handAt(0);repeat(12);
+        assert(!absent&&rounds==1&&savedRounds==0&&reload.ammo().chambered);
+        --rounds;step();assert(!reload.ammo().chambered&&savedRounds==0);
+        slide.clear();assert(reload.clear());return 0;
+    }
     if(profile.mechanism!=Mechanism::Pistol) {
         // ROCK has already accepted the contacted surface. Either allowed
         // hand can approach over/under/sideways with fingers-only authority.
@@ -290,7 +323,11 @@ int main(int argc,char** argv) {
         };
         if(!manual)rounds=3; // one fired, one manually ejected, one chambered
         bind();step();assert(reload.ammo().chambered&&!rightGate);
-        const auto beforeShot=playedSounds.size();--rounds;step();repeat(30);
+        const auto beforeShot=playedSounds.size();--rounds;
+        assert(reload.captureForSave(slide));
+        assert(savedRounds==(manual?rounds:rounds-1));
+        assert(bool(savedFlags&Chamber)==!manual&&bool(savedFlags&SpentCase)==manual);
+        step();repeat(30);
         assert(playedSounds.size()==beforeShot); // native fire owns its own audio
         if(!manual) {
             grip=true;pull(0);step();pull(1);step();const auto pause=playedSounds.size();repeat(10);assert(playedSounds.size()==pause);
