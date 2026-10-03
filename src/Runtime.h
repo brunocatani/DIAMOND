@@ -49,6 +49,7 @@ namespace diamond {
         const Profile* profile_{};
         const ResolvedSlidePack* forms_{};
         rock::api::Client rock_;
+        rock::api::Client magazineRock_;
         const rock::api::weapon::ApiV1* weapon_{};
         const rock::api::weaponparts::ApiV1* parts_{};
         const rock::api::weaponparts::v1_5::Api* grabLocations_{};

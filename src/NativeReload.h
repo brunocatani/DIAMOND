@@ -31,6 +31,8 @@ namespace diamond {
             const rock::api::weaponparts::ApiV1&,std::uint32_t weapon,std::uint64_t generation,
             std::span<const rock::api::weaponparts::SourceV1>);
         bool startDrop(std::uint32_t rounds) noexcept;
+        bool retainDrop(float distance,bool held) noexcept;
+        std::uint32_t extractedReference() const noexcept;
         bool dropping() const noexcept;
         float extractionProgress() const noexcept;
         std::uint32_t soundForm(const FormKey&) const noexcept;

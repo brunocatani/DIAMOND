@@ -35,6 +35,8 @@ struct NativeReload::Scene {
     std::uint32_t dropReference{};
     bool dropping{},dropFull{};
     float dropElapsed{},dropLoadWait{};
+    bool retainedDrop{};
+    float dropDistance{},dropStartDistance{};
 };
 NativeReload::NativeReload()=default;
 NativeReload::~NativeReload()=default;
@@ -442,8 +444,18 @@ bool NativeReload::startDrop(std::uint32_t rounds) noexcept {
     pending->dropWorld=compose(copy(scene_->weaponRoot->world),magazineRailPose(*scene_->profile,scene_->profile->travel));
     if(!validTransform(pending->dropWorld))return false;
     pending->dropCell=cell->GetFormID();pending->pendingRoundsPlusOne=rounds+1;
-    scene_->dropping=true;scene_->dropFull=rounds>0;scene_->dropRounds=rounds;scene_->dropElapsed=0;scene_->dropReference=0;scene_->dropLoadWait=0;return true;
+    scene_->dropping=true;scene_->dropFull=rounds>0;scene_->dropRounds=rounds;scene_->dropElapsed=0;scene_->dropReference=0;scene_->dropLoadWait=0;
+    scene_->retainedDrop=false;scene_->dropDistance=scene_->dropStartDistance=0;return true;
 }
+bool NativeReload::retainDrop(float distance,bool held) noexcept {
+    if(!scene_||!std::isfinite(distance)||distance<0)return false;
+    auto& s=*scene_;
+    if(!s.dropping)return s.dropReference!=0;
+    if(held){s.retainedDrop=true;s.dropDistance=distance;}
+    else if(s.retainedDrop){s.retainedDrop=false;s.dropStartDistance=s.dropDistance;s.dropElapsed=0;}
+    return true;
+}
+std::uint32_t NativeReload::extractedReference() const noexcept {return scene_?scene_->dropReference:0;}
 bool NativeReload::dropping() const noexcept {return scene_&&scene_->dropping;}
 std::uint32_t NativeReload::spawnMagazine(const Transform& world) noexcept {
     return scene_?spawnCounted(ammo_,scene_->fullForm,scene_->emptyForm,scene_->profile->capacity,scene_->profile->capacity,world):0;
@@ -479,8 +491,13 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     // Play the authored clearance path at double speed; native gravity takes
     // over at the same physical exit point, with no change to the loose body.
     constexpr float extractionSpeed=2.f;
-    const auto& p=*s.profile;s.dropElapsed=std::min(p.dropSeconds,s.dropElapsed+delta*extractionSpeed);
-    const float t=s.dropElapsed/p.dropSeconds,distance=p.travel*t*t*(3-2*t);
+    const auto& p=*s.profile;
+    if(!s.retainedDrop){
+        s.dropElapsed=std::min(p.dropSeconds,s.dropElapsed+delta*extractionSpeed);
+        const float t=s.dropElapsed/p.dropSeconds;
+        s.dropDistance=s.dropStartDistance+(std::max(p.travel,s.dropStartDistance)-s.dropStartDistance)*t*t*(3-2*t);
+    }
+    const float distance=s.dropDistance;
     const auto local=magazineRailPose(p,distance);
     const auto dropWorld=compose(world,local);
     auto* pending=ammo_?ammo_->find(s.ammoKey):nullptr;if(!pending)return false;
@@ -490,7 +507,7 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     if(visual->parent!=s.worldRoot.get())return false;
     visual->local=copy(compose(inverse(parent),dropWorld));setCull(visual,false);
     for(std::size_t i=0;i<s.cloneCount;++i)s.cloneNodes[i]->UpdateWorldData(nullptr);
-    if(s.dropElapsed>=p.dropSeconds) {
+    if(s.retainedDrop?distance>=p.travel+p.releaseMargin:s.dropElapsed>=p.dropSeconds) {
         if(!s.dropReference) {
             s.dropReference=spawnCounted(ammo_,s.fullForm,s.emptyForm,p.capacity,s.dropRounds,dropWorld);if(!s.dropReference)return false;
             pending->pendingRoundsPlusOne=0;pending->dropCell=0;
@@ -519,7 +536,7 @@ void NativeReload::clear() noexcept {
 }
 float NativeReload::extractionProgress() const noexcept {
     if(!scene_||!scene_->profile||scene_->profile->dropSeconds<=0)return 0;
-    const float t=std::clamp(scene_->dropElapsed/scene_->profile->dropSeconds,0.f,1.f);return t*t*(3-2*t);
+    return std::clamp(scene_->dropDistance/scene_->profile->travel,0.f,1.f);
 }
 std::uint32_t NativeReload::soundForm(const FormKey& key) const noexcept {
     auto* data=RE::TESDataHandler::GetSingleton();

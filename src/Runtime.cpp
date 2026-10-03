@@ -65,19 +65,22 @@ bool Runtime::connect() {
         rock_.acquire(1,collision_)!=Status::Ok||rock_.acquire(3,animation_)!=Status::Ok||rock_.acquire(3,grab_)!=Status::Ok||rock_.acquire(1,references_)!=Status::Ok){rock_.close();return false;}
     partCollision_=&grabLocations_->v1_4.v1_3.v1_2;parts_=&partCollision_->v1;
     spdlog::info("ROCK WeaponParts 1.5 connected: driven authored grab locations with palm/thumb/index/pinky probes available");
+    const weaponparts::v1_5::Api* magazineParts{};
+    if(magazineRock_.owner())magazineRock_.close();
+    if(magazineRock_.connect(query,"DIAMOND_Magazines")!=Status::Ok||magazineRock_.acquire(3,magazineParts)!=Status::Ok){magazineRock_.close();rock_.close();return false;}
     paper_=paper::api::PaperApi::inst;
     paper::api::PaperConsumerRegistrationV1 registration;
     std::memcpy(registration.modName,"DIAMOND",8);
     registration.requestedCapabilities=static_cast<std::uint32_t>(paper::api::PaperConsumerCapabilityV1::RuntimeState)|
         static_cast<std::uint32_t>(paper::api::PaperConsumerCapabilityV1::AnimationAuthority);
     paper::api::PaperConsumerHandleV1 owner;
-    if(paper_->registerConsumerV1(&registration,&owner)!=paper::api::PaperResultV1::Ok){rock_.close();return false;}
+    if(paper_->registerConsumerV1(&registration,&owner)!=paper::api::PaperResultV1::Ok){magazineRock_.close();rock_.close();return false;}
     paperOwner_=owner.ownerToken;
     if(core->registerFrameCallbackForOwnerV1(rock_.owner(),&onFrame,this,&callback_)!=Status::Ok){
-        paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;rock_.close();return false;
+        paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;magazineRock_.close();rock_.close();return false;
     }
     slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,grabLocations_,animation_});
-    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_},input_,animation_,grab_,contacts_,partCollision_,&magazinePersistence_.ammo()});
+    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,magazineParts},input_,animation_,grab_,contacts_,partCollision_,&magazinePersistence_.ammo(),magazineRock_.owner()});
     casingReady_=native_casing::install();
     magazineHands_.connect(rock_.owner(),grab_,hands_,references_,animation_);
     const diagnostics::ApiV1* diagnostics{};
@@ -361,7 +364,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     SampleV1 partsSample;
     if(parts_->getSample(rock_.owner(),&partsSample)!=Status::Ok){clearMechanisms();checkedWeapon_=0;report(4,"waiting for weapon-part publication");return;}
     if(checkedWeapon_==composition.weaponGenerationKey&&checkedComposition_==composition.compositionSignature&&checkedCollision_==partsSample.collisionGeneration){
-        const bool fullReload=reload_.bound(),wasBound=slide_.bound();const auto update=fullReload?reload_.update(snapshot,paperState,slide_,pouchGrab_):slide_.update(snapshot,paperState);reportSlide(update);
+        const bool fullReload=reload_.bound(),wasBound=slide_.bound();const auto update=fullReload?reload_.update(snapshot,paperState,slide_,pouchGrab_,hudPalms_[1]?&*hudPalms_[1]:nullptr,hudPalms_[0]?&*hudPalms_[0]:nullptr):slide_.update(snapshot,paperState);reportSlide(update);
         if(fullReload&&update.event==SlideEvent::Failed){clearMechanisms();report(15,"reload stopped; redraw/reconfigure after resolving the logged failure");return;}
         if((wasBound||update.event==SlideEvent::Cancelled)&&!slide_.bound())checkedWeapon_=0;
         return;
@@ -435,7 +438,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     spdlog::info("Weapon mechanism ready: colliders={} followers={} authoringFrame={}; grab the slide with the free hand",targetCount,profile_->slideTracks.size(),binding.anchorKey);
     report(8,"slide grab and full follower motion ready");
     const bool fullReload=reload_.bound();
-    const auto update=fullReload?reload_.update(snapshot,paperState,slide_,pouchGrab_):slide_.update(snapshot,paperState);reportSlide(update);
+    const auto update=fullReload?reload_.update(snapshot,paperState,slide_,pouchGrab_,hudPalms_[1]?&*hudPalms_[1]:nullptr,hudPalms_[0]?&*hudPalms_[0]:nullptr):slide_.update(snapshot,paperState);reportSlide(update);
     if(fullReload&&update.event==SlideEvent::Failed){clearMechanisms();report(15,"reload stopped; redraw/reconfigure after resolving the logged failure");}
 }
 }

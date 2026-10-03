@@ -18,6 +18,7 @@ namespace diamond {
         const rock::api::storage::ApiV1* contacts{};
         const rock::api::weaponparts::v1_2::Api* partCollision{};
         MagazineAmmo* ammunition{};
+        rock::api::OwnerToken magazineOwner{}; // independent WeaponParts point/target set
     };
     class ReloadDriver {
     public:
@@ -26,13 +27,14 @@ namespace diamond {
         bool ammunitionBound() const noexcept {return native_.ammunitionBound();}
         bool captureForSave(const SlideDriver&) noexcept;
         bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr);
-        SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&,bool pouchGrab=false);
+        SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&,bool pouchGrab=false,
+            const rock::api::Transform* leftPalm=nullptr,const rock::api::Transform* rightPalm=nullptr);
         // Until a queued supply is adopted, ordinary world-magazine posing can
         // handle its actual grab. Only the active insertion path owns the hand.
-        bool ownsMagazineHand() const noexcept {return magazine_.carried();}
+        bool ownsMagazineHand() const noexcept {return mountedHeld_||withdrawing_||retainedHandoff_||magazine_.carried();}
         rock::api::Hand supplyHand() const noexcept {return magazineHand_;}
         bool supportsRightMagazine() const noexcept {return profile_&&profile_->rightGrip.hand==rock::api::Hand::Right;}
-        bool canSupplyMagazine() const noexcept {return profile_&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
+        bool canSupplyMagazine() const noexcept {return profile_&&!ownsMagazineHand()&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
         bool clear() noexcept;
         bool bound() const noexcept {return profile_!=nullptr;}
         WeaponAmmo ammo() const noexcept {
@@ -41,6 +43,11 @@ namespace diamond {
         }
     private:
         bool clearHand() noexcept;
+        bool configureMountedTargets(std::span<const rock::api::weaponparts::SourceV1>);
+        bool clearMountedTargets() noexcept;
+        bool reserveMagazineHand(const rock::api::core::SnapshotV1&);
+        bool releaseMagazineReservation() noexcept;
+        bool updateMountedMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool,const rock::api::Transform*);
         bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);
         bool updateMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool handValid,bool pouchGrab);
         SlideUpdate fail(const char*,SlideDriver&,std::uint32_t status=0) noexcept;
@@ -71,5 +78,10 @@ namespace diamond {
         bool restoreCatch_{};
         rock::api::Hand magazineHand_{rock::api::Hand::Left},inputHand_{rock::api::Hand::None};
         bool inputSeen_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{},manualLock_{};
+        std::array<rock::api::weaponparts::WeaponPartTargetV1,rock::api::weaponparts::kMaxTargets> mountedTargets_{};
+        std::uint32_t mountedTargetCount_{},cooldownReference_{};
+        bool mountedTargetsActive_{},mountedHeld_{},withdrawing_{},retainedHandoff_{},abandonHandoff_{},abandonRelease_{},reservationLease_{};
+        Point withdrawalStart_{};
+        float withdrawalDistance_{},handoffSeconds_{},captureCooldown_{};
     };
 }

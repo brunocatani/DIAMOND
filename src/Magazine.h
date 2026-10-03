@@ -44,6 +44,7 @@ namespace diamond {
         void reset() noexcept {*this={};}
         bool eject() noexcept;
         void supply(const MagazineProfile&,const rock::api::Transform& handInWeapon,rock::api::Hand hand=rock::api::Hand::Left) noexcept;
+        void requireGuideExit() noexcept {waitingForPhysicalExit_=true;}
         void move(const MagazineProfile&,const rock::api::Transform& handInWeapon,const rock::api::Transform* physicalMagazine=nullptr,bool captureEnabled=true) noexcept;
         void dropped() noexcept {if(carried())phase_=MagazinePhase::Waiting;}
         void seat() noexcept {phase_=MagazinePhase::Seated;}

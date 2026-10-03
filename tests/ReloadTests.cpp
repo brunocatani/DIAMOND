@@ -18,6 +18,8 @@ std::uint64_t gripSequence=1;
 std::uint32_t rounds=2,shells{},drives{};
 std::uint32_t liveRounds{},spentCases{};
 bool failEject{},restoreSpent{};
+bool mountedGrip{},magGripHeld{},mountedTargets{},slideTargets{},retainedDrop{};
+float retainedDistance{};
 bool busy{},grip{},paperLease{},inputLease{},leftGate{},rightGate{},reservation{},poseLease{},absent{},carried{},failFill{};
 bool reloadHeld{},leftHeld{},rawAvailable=true;
 bool tapArmed{},tapHeld{};float tapSeconds{};std::uint64_t taps{};
@@ -43,10 +45,11 @@ std::uint32_t expectedPhysicalFlags{};
 std::array<Transform,64> driven;
 paper::api::PaperResultV1 paperResult=paper::api::PaperResultV1::Ok;
 animation::HandVisualAuthorityRequestV1 pose;
-Status ROCK_CALL targets(OwnerToken,const weaponparts::WeaponPartTargetV1*,std::uint32_t) noexcept{return Status::Ok;}
-Status ROCK_CALL clearTargets(OwnerToken) noexcept{return Status::Ok;}
-Status ROCK_CALL registerPoints(OwnerToken,const weaponparts::v1_3::GrabPoint* points,std::uint32_t count) noexcept {
-    assert(count>0&&count<=32);for(unsigned i=0;i<count;++i)assert(points[i].sourceKey>=100&&points[i].weaponGenerationKey==11&&points[i].groupId==1);
+Status ROCK_CALL targets(OwnerToken owner,const weaponparts::WeaponPartTargetV1* values,std::uint32_t count) noexcept{if(owner==3){assert(count&&values[0].groupId==2);mountedTargets=true;}else slideTargets=true;return Status::Ok;}
+Status ROCK_CALL clearTargets(OwnerToken owner) noexcept{if(owner==3){mountedTargets=false;mountedGrip=false;}else slideTargets=false;return Status::Ok;}
+Status ROCK_CALL registerPoints(OwnerToken owner,const weaponparts::v1_3::GrabPoint* points,std::uint32_t count) noexcept {
+    assert(count>0&&count<=32);for(unsigned i=0;i<count;++i)assert(points[i].sourceKey>=100&&points[i].weaponGenerationKey==11&&points[i].groupId==(owner==3?2u:1u));
+    if(owner==3)assert(mountedTargets&&count==1);
     return Status::Ok;
 }
 Status ROCK_CALL drive(OwnerToken,const weaponparts::WeaponPartDriveTargetV1* values,std::uint32_t n) noexcept{assert(paperLease);drives=n;for(unsigned i=0;i<n;++i)driven[i]=values[i].targetTransform;return Status::Ok;}
@@ -58,6 +61,7 @@ Status ROCK_CALL readWeapon(OwnerToken,weapon::EquippedWeaponStateV1* out) noexc
 Status ROCK_CALL primary(OwnerToken,Hand* out) noexcept{*out=Hand::Right;return Status::Ok;}
 Status ROCK_CALL source(OwnerToken,std::uint64_t generation,std::uint64_t key,weaponparts::SourcePoseV1* out) noexcept{*out={};out->weaponGenerationKey=generation;out->sourceKey=key;out->world=out->weaponRootLocal=diamond::transform(diamond::Pose{});return Status::Ok;}
 Status ROCK_CALL readGrip(OwnerToken owner,Hand h,weaponparts::WeaponPartGripStateV1* out) noexcept {
+    if(mountedTargets&&mountedGrip&&h==Hand::Left){*out={};out->active=out->attachOnly=1;out->hand=h;out->gripSequence=55;out->weaponGenerationKey=11;out->providerOwnerToken=3;out->providerGroupId=2;return Status::Ok;}
     *out={};if(grip&&h==gripHand){out->active=out->attachOnly=1;out->hand=h;out->gripSequence=gripSequence;out->weaponGenerationKey=weapon.weaponGenerationKey;out->providerOwnerToken=owner;out->providerGroupId=1;}return Status::Ok;
 }
 Status ROCK_CALL readHand(OwnerToken,Hand h,hands::HandFrameV1* out) noexcept {
@@ -73,14 +77,16 @@ Status ROCK_CALL capture(OwnerToken,const input::v1_3::ReloadGestureRequest* req
 Status ROCK_CALL clearCapture(OwnerToken) noexcept{inputLease=rightGate=false;capturedHand=Hand::None;return Status::Ok;}
 Status ROCK_CALL button(OwnerToken owner,input::v1_3::ReloadGestureState* s) noexcept{*s={};s->active=inputLease;s->owner=owner;s->hand=capturedHand;s->tapSequence=taps;return Status::Ok;}
 Status ROCK_CALL rawButton(OwnerToken,Hand h,std::uint32_t id,input::RawWandButtonStateV1* s) noexcept {
-    assert(id==7||id==33);*s={};s->available=rawAvailable;s->held=id==33?triggerHeld:h==Hand::Right?reloadHeld:leftHeld;s->sampleSequence=frame.frameIndex;
+    assert(id==2||id==7||id==33);*s={};s->available=rawAvailable;s->held=id==2?magGripHeld:id==33?triggerHeld:h==Hand::Right?reloadHeld:leftHeld;s->sampleSequence=frame.frameIndex;
     s->availabilityReason=rawAvailable?input::InputAvailabilityReasonV1::Available:input::InputAvailabilityReasonV1::BlockingMenu;return Status::Ok;
 }
 Status ROCK_CALL interaction(OwnerToken,Hand h,grab::HandInteractionStateV1* s) noexcept {
     carried=heldReference!=0;
     const auto observed=staleHeldReference?staleHeldReference:heldReference;
     *s={};s->hand=h;s->flags=1|((busy||observed)?8:0);s->phase=(busy||observed)?grab::HandInteractionPhaseV1::Holding:grab::HandInteractionPhaseV1::Idle;s->frameIndex=frame.frameIndex;s->worldGeneration=frame.worldGeneration;s->skeletonGeneration=frame.skeletonGeneration;s->providerGeneration=frame.providerGeneration;
-    s->targetFormId=observed;s->primaryBodyId=observed?1:0x7fffffff;s->heldBodyCount=observed?1:0;s->gripSequence=9;return Status::Ok;
+    s->targetFormId=observed;s->primaryBodyId=observed?1:0x7fffffff;s->heldBodyCount=observed?1:0;s->gripSequence=9;
+    if(reservation&&!observed&&lastDroppedReference){s->phase=grab::HandInteractionPhaseV1::Selecting;s->flags|=8;s->targetFormId=lastDroppedReference;}
+    return Status::Ok;
 }
 Status ROCK_CALL forceGrab(OwnerToken,const grab::ForceGrabRequestV1* request,std::uint64_t* id) noexcept {
     assert(request->hand==Hand::Left&&references.contains(request->targetFormId));
@@ -93,7 +99,9 @@ Status ROCK_CALL forceRelease(OwnerToken,const grab::ForceReleaseRequestV1* requ
     command.state=grab::InteractionCommandStateV1::Queued;commandWait=2;return Status::RequestQueued;
 }
 Status ROCK_CALL result(OwnerToken,std::uint64_t id,grab::InteractionCommandResultV1* out) noexcept {assert(id==command.commandId);*out=command;return Status::Ok;}
-Status ROCK_CALL cancel(OwnerToken,std::uint64_t) noexcept {commandWait=0;return Status::RequestNotFound;}
+Status ROCK_CALL cancel(OwnerToken,std::uint64_t) noexcept {commandWait=0;if(command.state==grab::InteractionCommandStateV1::Queued){command.state=grab::InteractionCommandStateV1::Cancelled;return Status::Ok;}return Status::RequestNotFound;}
+Status ROCK_CALL reserve(OwnerToken,const grab::OffhandReservationRequestV1* value) noexcept {assert(value->reservation==grab::OffhandReservation::ReloadReserved);reservation=true;return Status::Ok;}
+Status ROCK_CALL releaseReservation(OwnerToken) noexcept {reservation=false;return Status::Ok;}
 Status ROCK_CALL guide(OwnerToken,const grab::v1_3::HeldObjectTarget* target) noexcept {
     if(!heldReference)return Status::HandUnavailable;
     assert(target->referenceFormId==heldReference&&target->gripSequence==9);physicalTarget=target->rootWorld;guideLease=true;
@@ -172,12 +180,16 @@ bool NativeReload::ammunitionBound() const noexcept {return true;}
 bool NativeReload::countForSave(std::uint32_t& out) const noexcept {out=test::rounds;return true;}
 bool NativeReload::magazineRounds(std::uint32_t ref,std::uint32_t& rounds) noexcept {if(!test::references.contains(ref))return false;const auto i=test::magazineRounds.find(ref);rounds=i==test::magazineRounds.end()?test::boundMagazine->capacity:i->second;return true;}
 void NativeReload::recoverPendingDrops() noexcept {}
-bool NativeReload::startDrop(std::uint32_t rounds) noexcept{test::dropFrames=3;test::dropRounds=rounds;return true;}
+bool NativeReload::startDrop(std::uint32_t rounds) noexcept{test::dropFrames=3;test::dropRounds=rounds;test::lastDroppedReference=0;test::retainedDrop=false;test::retainedDistance=0;return true;}
+bool NativeReload::retainDrop(float distance,bool held) noexcept {test::retainedDistance=distance;test::retainedDrop=held;return true;}
+std::uint32_t NativeReload::extractedReference() const noexcept {return test::lastDroppedReference;}
 bool NativeReload::dropping() const noexcept{return test::dropFrames!=0;}
-float NativeReload::extractionProgress() const noexcept{return test::dropFrames?1-float(test::dropFrames)/3:1;}
+float NativeReload::extractionProgress() const noexcept{return test::retainedDrop?std::clamp(test::retainedDistance/test::boundMagazine->travel,0.f,1.f):test::dropFrames?1-float(test::dropFrames)/3:1;}
 std::uint32_t NativeReload::soundForm(const FormKey& key) const noexcept{return key.localId;}
 bool NativeReload::playSound(std::uint32_t id,float) noexcept{test::playedSounds.push_back(id);return true;}
-bool NativeReload::present(const rock::api::Transform&,bool absent,float) noexcept{test::absent=absent;if(test::dropFrames&&!--test::dropFrames){++test::dropped;const auto id=test::lastDroppedReference=test::nextReference++;test::references[id]=transform(Pose{});test::magazineRounds[id]=test::dropRounds;}return true;}
+bool NativeReload::present(const rock::api::Transform&,bool absent,float) noexcept{test::absent=absent;
+    if(test::retainedDrop&&test::retainedDistance<test::boundMagazine->travel+test::boundMagazine->releaseMargin)return true;
+    if(test::dropFrames&&!--test::dropFrames){++test::dropped;const auto id=test::lastDroppedReference=test::nextReference++;test::references[id]=test::retainedDrop?magazineRailPose(*test::boundMagazine,test::retainedDistance):transform(Pose{});test::magazineRounds[id]=test::dropRounds;}return true;}
 std::uint32_t NativeReload::spawnMagazine(const rock::api::Transform& pose) noexcept{const auto id=test::nextReference++;test::references[id]=pose;test::magazineRounds[id]=test::boundMagazine->capacity;++test::spawned;return id;}
 bool NativeReload::magazinePose(std::uint32_t id,rock::api::Transform& pose) const noexcept{const auto found=test::references.find(id);if(found==test::references.end())return false;pose=(test::guideLease&&id==test::heldReference)?test::physicalTarget:found->second;return true;}
 bool NativeReload::consumeMagazine(std::uint32_t id) noexcept{assert(test::heldReference!=id);++test::consumed;test::magazineRounds.erase(id);return test::references.erase(id)==1;}
@@ -192,15 +204,17 @@ int main(int argc,char** argv) {
     applyGrabLocations(pack,applicable);const auto magazines=loadMagazines(argv[2]);
     const bool ammoTest=argc==4&&std::string_view(argv[3])=="--magazine-ammo";
     const bool ejectionTest=argc==4&&std::string_view(argv[3])=="--chamber-ejection";
-    const auto magazineId=argc>=4&&!ammoTest&&!ejectionTest?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
+    const bool retainedTest=(argc==4&&std::string_view(argv[3])=="--retained")||(argc==5&&std::string_view(argv[4])=="--retained");
+    const auto magazineId=argc>=4&&!ammoTest&&!ejectionTest&&!(retainedTest&&argc==4)?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
     const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine.localId==magazineId&&
         (v.receiver==pack.standardReceiver||std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.receiver)!=pack.embeddedMagazineReceivers.end());});
     assert(variant!=pack.variants.end());const auto& profile=variant->profile;
     const auto& mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
     parkedMagazineExpected=!mag.parkedMagazinePath.empty();
-    const auto soundPack=argc==5?loadSounds(argv[4]):std::vector<SoundProfile>{};
+    const auto soundPack=retainedTest?loadSounds(std::filesystem::path(argv[1]).parent_path()/(std::filesystem::path(argv[1]).stem().string()+"Sounds.json")):
+        argc==5?loadSounds(argv[4]):std::vector<SoundProfile>{};
     const SoundProfile* soundProfile=nullptr;for(const auto& s:soundPack)if(s.magazine==mag.record)soundProfile=&s;
-    if(argc==5)assert(soundProfile);
+    if(argc==5&&!retainedTest)assert(soundProfile);
     const auto played=[&](const std::string& id){
         if(!soundProfile)return std::ptrdiff_t(0);
         const auto cue=std::find_if(soundProfile->cues.begin(),soundProfile->cues.end(),[&](const auto& c){return c.id==id;});
@@ -218,6 +232,7 @@ int main(int argc,char** argv) {
     input.setGameplayReloadGesture=&capture;input.v1_3.clearReloadGesture=&clearCapture;input.v1_3.getReloadGesture=&button;
     grab::v1_3::Api grabApi{};auto& baseGrab=grabApi.v1_2.v1_1.v1;baseGrab.getHandInteractionStateV1=&interaction;baseGrab.getSample=&sample;
     baseGrab.requestForceGrabV1=&forceGrab;baseGrab.requestForceReleaseV1=&forceRelease;baseGrab.getInteractionCommandResultV1=&result;baseGrab.cancelInteractionCommandV1=&cancel;
+    baseGrab.acquireOffhandReservationV1=&reserve;baseGrab.renewOffhandReservationV1=&reserve;baseGrab.releaseOffhandReservationV1=&releaseReservation;
     grabApi.setHeldObjectTarget=&guide;grabApi.clearHeldObjectTarget=&clearGuide;
     grabApi.getHeldObjectPose=&physicalPose;
     storage::ApiV1 contacts{};contacts.suppressContacts=&suppressContacts;contacts.clearContacts=&clearContacts;
@@ -233,13 +248,14 @@ int main(int argc,char** argv) {
     SlideServices services{1,2,&parts,&hands,&weapons,&input,&paperApi,true};
     services.animation=&animation;
     services.grabLocations=&pointApi;
-    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision}));
+    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision,nullptr,retainedTest?3u:0u}));
     weaponparts::WeaponPartTargetV1 target;
     std::array<weaponparts::SourceV1,5> sources{};
     sources[0].sourceKey=9;sources[1].sourceKey=800;sources[2].sourceKey=801;
     std::strcpy(sources[0].name,"Weapon");std::strcpy(sources[1].name,"WeaponMagazine");std::strcpy(sources[2].name,"WeaponExtra3");
     for(auto& source:sources)source.weaponGenerationKey=binding.generation;
     sources[1].parentKey=sources[2].parentKey=9;
+    if(retainedTest)sources[1].bodyId=800;
     sources[3].sourceKey=802;sources[3].parentKey=9;std::strcpy(sources[3].name,"MagHelperRotate");
     sources[4].sourceKey=803;sources[4].parentKey=9;std::strcpy(sources[4].name,"WeaponOptics2");
     if(mag.parkedMagazinePath=="Weapon/WeaponOptics2/MagHelperRotate/MagHelper") {
@@ -250,10 +266,50 @@ int main(int argc,char** argv) {
         assert(resolveSource(mag.parkedMagazinePath,binding.weaponForm,binding.generation,sources)==801);
     }
     const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources,soundProfile));slide.externalControl(true);};
-    const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto event=reload.update(frame,test::paper,slide,pouchGrab);
+    const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto palm=hand;palm.translate[0]+=5;auto event=reload.update(frame,test::paper,slide,pouchGrab,retainedTest?&palm:nullptr);
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
+    if(retainedTest) {
+        const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
+        const auto tap=[&]{reloadHeld=true;step();reloadHeld=false;step();};
+        const float clearDistance=mag.travel+mag.releaseMargin+.1f;
+        for(const auto remaining:{0u,std::min(3u,mag.capacity),mag.capacity}) {
+            const auto beforeDrops=dropped,beforeConsumed=consumed;
+            rounds=remaining+1;handAt(0);bind();step();assert(mountedTargets&&slideTargets);
+            mountedGrip=magGripHeld=true;step();assert(reload.ownsMagazineHand()&&poseLease&&!slide.held());
+            const auto expected=compose(mag.seat,mag.handInMagazine);
+            for(int k=0;k<3;++k)assert(std::abs(pose.worldTransform.translate[k]-expected.translate[k])<.001f);
+            tap();assert(absent&&rounds==1&&retainedDrop&&dropRounds==remaining);
+            const auto soundsBefore=playedSounds.size();
+            handAt(mag.travel*.5f);repeat(100);assert(dropped==beforeDrops&&retainedDrop&&reload.ownsMagazineHand());
+            if(soundProfile)for(const auto& cue:soundProfile->cues)if(cue.enabled&&cue.trigger==SoundTrigger::Extraction&&cue.progress>0&&cue.progress<.5f)
+                assert(std::find(playedSounds.begin()+soundsBefore,playedSounds.end(),cue.descriptor.localId)!=playedSounds.end());
+            handAt(clearDistance);repeat(12);
+            assert(dropped==beforeDrops+1&&heldReference==lastDroppedReference&&magazineRounds.at(heldReference)==remaining);
+            assert(!reservation&&!mountedTargets&&slideTargets&&reload.ownsMagazineHand());
+            handAt(0);repeat(20);assert(absent&&consumed==beforeConsumed&&rounds==1); // blocked immediate recapture
+            handAt(clearDistance+mag.captureRadius*3);repeat(110);
+            handAt(mag.travel);repeat(8);handAt(0);repeat(15);
+            assert(!absent&&rounds==remaining+1&&consumed==beforeConsumed+1&&!heldReference);
+            magGripHeld=mountedGrip=false;assert(reload.clear());slide.clear();
+            assert(!reservation&&!poseLease&&!mountedTargets);
+        }
+        // Releasing during withdrawal continues normal physical ejection.
+        rounds=4;handAt(0);bind();step();mountedGrip=magGripHeld=true;step();tap();
+        handAt(mag.travel*.4f);step();const auto oldDrops=dropped;
+        mountedGrip=magGripHeld=false;repeat(10);
+        assert(dropped==oldDrops+1&&!heldReference&&!reload.ownsMagazineHand()&&!reservation&&rounds==1&&magazineRounds.at(lastDroppedReference)==3);
+        assert(reload.clear());slide.clear();
+        // A released grip while ForceGrab is queued must cancel, not consume,
+        // refill, force a new permanent hold, or fail the weapon.
+        rounds=4;handAt(0);bind();step();mountedGrip=magGripHeld=true;step();tap();handAt(clearDistance);
+        for(unsigned i=0;i<20&&!commandWait;++i)step();assert(commandWait);
+        commandWait=6;magGripHeld=false;repeat(12);
+        assert(reload.bound()&&!heldReference&&!reservation&&rounds==1&&magazineRounds.at(lastDroppedReference)==3);
+        assert(reload.clear());slide.clear();
+        std::cout<<"PASS: installed authored grip, retained curved extraction, full/empty/partial rounds, handoff, cooldown, early release and cancelled handoff\n";return 0;
+    }
     if(ejectionTest) {
         const bool manual=profile.mechanism==Mechanism::ManualBolt;
         const auto repeat=[&](int n){for(int i=0;i<n;++i)step();};
