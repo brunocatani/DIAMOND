@@ -47,6 +47,7 @@ namespace diamond {
         bool clearMountedTargets() noexcept;
         bool reserveMagazineHand(const rock::api::core::SnapshotV1&);
         bool releaseMagazineReservation() noexcept;
+        void traceMagazine(const char* event,bool force=false);
         bool updateMountedMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool,const rock::api::Transform*);
         bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);
         bool updateMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool handValid,bool pouchGrab);
@@ -83,5 +84,18 @@ namespace diamond {
         bool mountedTargetsActive_{},mountedHeld_{},withdrawing_{},retainedHandoff_{},abandonHandoff_{},abandonRelease_{},reservationLease_{};
         Point withdrawalStart_{};
         float withdrawalDistance_{},handoffSeconds_{},captureCooldown_{};
+        // Bounded evidence for the installed-grip -> loose-reference handoff.
+        // Compare completed presentation only with its exact request frame.
+        struct PoseWitness {
+            rock::api::core::SnapshotV1 frame;
+            rock::api::Hand hand{rock::api::Hand::None};
+            rock::api::Transform requested,weaponWorld;
+        };
+        std::array<PoseWitness,2> poseWitnesses_{};
+        rock::api::core::SnapshotV1 traceFrame_;
+        rock::api::Transform traceWeaponWorld_;
+        bool traceActive_{};
+        unsigned traceSamples_{};
+        float traceElapsed_{};
     };
 }

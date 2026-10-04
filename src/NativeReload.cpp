@@ -479,15 +479,19 @@ void NativeReload::payload(bool loaded) noexcept {
 bool NativeReload::present(const Transform& world,bool absent,float delta) noexcept {
     if(!scene_)return false;
     auto& s=*scene_;
+    const auto reject=[&](const char* reason){
+        spdlog::warn("Magazine native presentation rejected: {} weapon={:08X} retained={} distance={:.3f} dropping={} ref={:08X} weaponScale={:.6f}",reason,s.weaponForm,s.retainedDrop,s.dropDistance,s.dropping,s.dropReference,world.scale);
+        return false;
+    };
     auto* player=RE::PlayerCharacter::GetSingleton();
-    if(!s.clone||!s.full||!s.empty||!player||!player->loadedData||player->loadedData->data3D.get()!=s.worldRoot.get())return false;
+    if(!s.clone||!s.full||!s.empty||!player||!player->loadedData||player->loadedData->data3D.get()!=s.worldRoot.get())return reject("player/retained scene roots changed");
     if(absent){setCull(s.full.get(),true);if(!s.sharedBody)setCull(s.empty.get(),true);s.hidden=true;}
     else if(s.hidden){setCull(s.full.get(),s.fullCulled);if(!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);s.hidden=false;}
     if(s.parked)setCull(s.parked.get(),true);
     for(std::size_t i=0;i<s.excludedCount;++i)setCull(s.excludedNodes[i],true);
     if(!s.dropping){setCull(s.clone.get(),true);setCull(s.emptyClone.get(),true);return true;}
     const auto parent=copy(s.worldRoot->world);
-    if(!validTransform(world)||!validTransform(parent)||!std::isfinite(delta)||delta<0)return false;
+    if(!validTransform(world)||!validTransform(parent)||!std::isfinite(delta)||delta<0)return reject("invalid weapon/root transform or frame delta");
     // Play the authored clearance path at double speed; native gravity takes
     // over at the same physical exit point, with no change to the loose body.
     constexpr float extractionSpeed=2.f;
@@ -500,16 +504,20 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     const float distance=s.dropDistance;
     const auto local=magazineRailPose(p,distance);
     const auto dropWorld=compose(world,local);
-    auto* pending=ammo_?ammo_->find(s.ammoKey):nullptr;if(!pending)return false;
+    auto* pending=ammo_?ammo_->find(s.ammoKey):nullptr;if(!pending)return reject("installed ammunition record unavailable");
     if(pending->pendingRoundsPlusOne)pending->dropWorld=compose(world,magazineRailPose(p,p.travel));
     auto* visual=s.dropFull?s.clone.get():s.emptyClone.get();
     if(!visual->parent)s.worldRoot->AttachChild(visual,true);
-    if(visual->parent!=s.worldRoot.get())return false;
+    if(visual->parent!=s.worldRoot.get())return reject("extraction clone parent changed");
     visual->local=copy(compose(inverse(parent),dropWorld));setCull(visual,false);
     for(std::size_t i=0;i<s.cloneCount;++i)s.cloneNodes[i]->UpdateWorldData(nullptr);
     if(s.retainedDrop?distance>=p.travel+p.releaseMargin:s.dropElapsed>=p.dropSeconds) {
         if(!s.dropReference) {
-            s.dropReference=spawnCounted(ammo_,s.fullForm,s.emptyForm,p.capacity,s.dropRounds,dropWorld);if(!s.dropReference)return false;
+            s.dropReference=spawnCounted(ammo_,s.fullForm,s.emptyForm,p.capacity,s.dropRounds,dropWorld);
+            if(!s.dropReference){
+                spdlog::warn("Magazine spawn rejected: full={:08X} empty={:08X} rounds={}/{} ledgerReady={} entries={} poseValid={} scale={:.6f} position=({:.3f},{:.3f},{:.3f})",s.fullForm,s.emptyForm,s.dropRounds,p.capacity,ammo_&&ammo_->available,ammo_?ammo_->world().size():0,validTransform(dropWorld),dropWorld.scale,dropWorld.translate[0],dropWorld.translate[1],dropWorld.translate[2]);
+                return reject("counted loose-reference creation failed");
+            }
             pending->pendingRoundsPlusOne=0;pending->dropCell=0;
             spdlog::info("Reload: magazine cleared socket; dynamic reference={:08X} rounds={}/{}",s.dropReference,s.dropRounds,p.capacity);
         }
