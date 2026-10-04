@@ -47,6 +47,9 @@ namespace diamond {
         bool clearMountedTargets() noexcept;
         bool reserveMagazineHand(const rock::api::core::SnapshotV1&);
         bool releaseMagazineReservation() noexcept;
+        enum class RetainedGrab { Waiting, Adopted, Failed };
+        RetainedGrab adoptRetainedMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform& weaponWorld,
+            const rock::api::hands::HandFrameV1&,std::uint32_t reference);
         void traceMagazine(const char* event,bool force=false);
         bool updateMountedMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool,const rock::api::Transform*);
         bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);

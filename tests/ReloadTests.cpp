@@ -19,6 +19,9 @@ std::uint32_t rounds=2,shells{},drives{};
 std::uint32_t liveRounds{},spentCases{};
 bool failEject{},restoreSpent{};
 bool mountedGrip{},magGripHeld{},mountedTargets{},slideTargets{},retainedDrop{};
+unsigned naturalGrabMode{},forceGrabRequests{};
+std::uint64_t physicalGripSequence=9;
+Transform displayedHand;
 float retainedDistance{};
 bool busy{},grip{},paperLease{},inputLease{},leftGate{},rightGate{},reservation{},poseLease{},absent{},carried{},failFill{};
 bool reloadHeld{},leftHeld{},rawAvailable=true;
@@ -90,6 +93,7 @@ Status ROCK_CALL interaction(OwnerToken,Hand h,grab::HandInteractionStateV1* s) 
 }
 Status ROCK_CALL forceGrab(OwnerToken,const grab::ForceGrabRequestV1* request,std::uint64_t* id) noexcept {
     assert(request->hand==Hand::Left&&references.contains(request->targetFormId));
+    ++forceGrabRequests;
     command={};command.commandId=*id=100;command.targetFormId=request->targetFormId;command.kind=grab::InteractionCommandKindV1::ForceGrab;
     command.state=grab::InteractionCommandStateV1::Queued;commandWait=2;return Status::RequestQueued;
 }
@@ -131,7 +135,7 @@ Status ROCK_CALL suppressInstalledCollision(OwnerToken owner,const weaponparts::
 Status ROCK_CALL clearInstalledCollision(OwnerToken) noexcept {installedCollisionSuppressed=false;return Status::Ok;}
 Status ROCK_CALL physicalPose(OwnerToken,Hand hand,grab::v1_3::HeldObjectPose* pose) noexcept {
     if(!heldReference)return Status::HandUnavailable;
-    *pose={};pose->hand=hand;pose->referenceFormId=heldReference;pose->gripSequence=9;pose->rootWorld=references.at(heldReference);return Status::Ok;
+    *pose={};pose->hand=hand;pose->referenceFormId=heldReference;pose->gripSequence=physicalGripSequence;pose->rootWorld=references.at(heldReference);sample(1,&pose->sample);return Status::Ok;
 }
 void physicsStep() {
     if(!inputLease||!rawAvailable){tapArmed=tapHeld=false;tapSeconds=0;}
@@ -143,13 +147,23 @@ void physicsStep() {
     if(absent&&carried)assert(installedCollisionSuppressed); // no invisible mag blocking approach
     if(!heldReference||frame.frameIndex>contactExpiry)contactLease=false;
     if(heldReference&&guideLease&&(!blocked||contactLease))references[heldReference]=physicalTarget;
+    // Reproduce 4 October SREP: a held grab acquires the emerging reference
+    // after the part grip releases, before (or during) the queued ForceGrab.
+    if(!heldReference&&!mountedTargets&&magGripHeld&&references.contains(lastDroppedReference)&&
+        (naturalGrabMode==1||(naturalGrabMode==2&&commandWait&&command.kind==grab::InteractionCommandKindV1::ForceGrab)))heldReference=lastDroppedReference;
     if(commandWait&&!--commandWait) {
         command.state=grab::InteractionCommandStateV1::Succeeded;command.frameIndex=frame.frameIndex;
         heldReference=command.kind==grab::InteractionCommandKindV1::ForceGrab?command.targetFormId:0;
     }
 }
 unsigned refuseFingerClear{};
-Status ROCK_CALL setPose(OwnerToken,const animation::HandVisualAuthorityRequestV1* p) noexcept{pose=*p;poseLease=true;return Status::Ok;}
+Status ROCK_CALL setPose(OwnerToken,const animation::HandVisualAuthorityRequestV1* p) noexcept{
+    pose=*p;poseLease=true;
+    // ROCK's fixed part pose and its collision-reframed publication remain
+    // live at priorities 100 and 110 until the installed targets clear.
+    displayedHand=mountedGrip&&p->priority<=110?diamond::transform(diamond::Pose{}):p->worldTransform;
+    return Status::Ok;
+}
 Status ROCK_CALL clearPose(OwnerToken,Hand) noexcept{if(refuseFingerClear){--refuseFingerClear;return Status::Busy;}poseLease=false;return Status::Ok;}
 paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v2::Request* request) noexcept{
     assert(request->version==2&&request->flags==expectedPhysicalFlags);
@@ -274,20 +288,24 @@ int main(int argc,char** argv) {
         const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
         const auto tap=[&]{reloadHeld=true;step();reloadHeld=false;step();};
         const float clearDistance=mag.travel+mag.releaseMargin+.1f;
-        for(const auto remaining:{0u,std::min(3u,mag.capacity),mag.capacity}) {
-            const auto beforeDrops=dropped,beforeConsumed=consumed;
+        for(const auto acquisition:{0u,1u,2u})for(const auto remaining:{0u,std::min(3u,mag.capacity),mag.capacity}) {
+            naturalGrabMode=acquisition;
+            const auto beforeDrops=dropped,beforeConsumed=consumed,beforeRequests=forceGrabRequests;
             rounds=remaining+1;handAt(0);bind();step();assert(mountedTargets&&slideTargets);
             mountedGrip=magGripHeld=true;step();assert(reload.ownsMagazineHand()&&poseLease&&!slide.held());
             const auto expected=compose(mag.seat,mag.handInMagazine);
-            for(int k=0;k<3;++k)assert(std::abs(pose.worldTransform.translate[k]-expected.translate[k])<.001f);
+            for(int k=0;k<3;++k)assert(std::abs(displayedHand.translate[k]-expected.translate[k])<.001f);
             tap();assert(absent&&rounds==1&&retainedDrop&&dropRounds==remaining);
             const auto soundsBefore=playedSounds.size();
             handAt(mag.travel*.5f);repeat(100);assert(dropped==beforeDrops&&retainedDrop&&reload.ownsMagazineHand());
+            const auto midway=compose(magazineRailPose(mag,mag.travel*.5f),mag.handInMagazine);
+            for(int k=0;k<3;++k)assert(std::abs(displayedHand.translate[k]-midway.translate[k])<.001f);
             if(soundProfile)for(const auto& cue:soundProfile->cues)if(cue.enabled&&cue.trigger==SoundTrigger::Extraction&&cue.progress>0&&cue.progress<.5f)
                 assert(std::find(playedSounds.begin()+soundsBefore,playedSounds.end(),cue.descriptor.localId)!=playedSounds.end());
             handAt(clearDistance);repeat(12);
             assert(dropped==beforeDrops+1&&heldReference==lastDroppedReference&&magazineRounds.at(heldReference)==remaining);
             assert(!reservation&&!mountedTargets&&slideTargets&&reload.ownsMagazineHand());
+            assert(forceGrabRequests==beforeRequests+(acquisition==1?0u:1u)&&!commandWait&&pose.priority==100);
             handAt(0);repeat(20);assert(absent&&consumed==beforeConsumed&&rounds==1); // blocked immediate recapture
             handAt(clearDistance+mag.captureRadius*3);repeat(110);
             handAt(mag.travel);repeat(8);handAt(0);repeat(15);
@@ -295,6 +313,20 @@ int main(int argc,char** argv) {
             magGripHeld=mountedGrip=false;assert(reload.clear());slide.clear();
             assert(!reservation&&!poseLease&&!mountedTargets);
         }
+        naturalGrabMode=0;
+        // A selected/stale publication is not proof of the exact live grab.
+        // Delay adoption while reference or grip witnesses disagree, then
+        // adopt once the same physical hold is published coherently.
+        rounds=4;handAt(0);bind();step();mountedGrip=magGripHeld=true;step();tap();
+        naturalGrabMode=1;physicalGripSequence=10;handAt(clearDistance);repeat(12);
+        assert(reload.bound()&&reservation&&!guideLease&&heldReference==lastDroppedReference);
+        physicalGripSequence=9;staleHeldReference=lastDroppedReference+100;repeat(4);
+        assert(reservation&&!guideLease&&rounds==1);
+        staleHeldReference=0;repeat(3);
+        assert(reload.bound()&&!reservation&&guideLease&&magazineRounds.at(heldReference)==3);
+        naturalGrabMode=0;magGripHeld=false;heldReference=0;repeat(3);
+        assert(reload.bound()&&!reload.ownsMagazineHand()&&!poseLease&&!guideLease);
+        assert(reload.clear());slide.clear();
         // Releasing during withdrawal continues normal physical ejection.
         rounds=4;handAt(0);bind();step();mountedGrip=magGripHeld=true;step();tap();
         handAt(mag.travel*.4f);step();const auto oldDrops=dropped;
@@ -308,7 +340,7 @@ int main(int argc,char** argv) {
         commandWait=6;magGripHeld=false;repeat(12);
         assert(reload.bound()&&!heldReference&&!reservation&&rounds==1&&magazineRounds.at(lastDroppedReference)==3);
         assert(reload.clear());slide.clear();
-        std::cout<<"PASS: installed authored grip, retained curved extraction, full/empty/partial rounds, handoff, cooldown, early release and cancelled handoff\n";return 0;
+        std::cout<<"PASS: installed pose arbitration, retained curved extraction, exact natural/queued grabs, full/empty/partial rounds, cooldown, early release and cancelled handoff\n";return 0;
     }
     if(ejectionTest) {
         const bool manual=profile.mechanism==Mechanism::ManualBolt;

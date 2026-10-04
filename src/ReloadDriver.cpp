@@ -104,6 +104,38 @@ bool ReloadDriver::releaseMagazineReservation() noexcept {
     if(reservationLease_&&cleared(api_.grab->v1_2.v1_1.v1.releaseOffhandReservationV1(api_.slide.owner)))reservationLease_=false;
     return !reservationLease_;
 }
+ReloadDriver::RetainedGrab ReloadDriver::adoptRetainedMagazine(const core::SnapshotV1& frame,
+    const Transform& weaponWorld,const hands::HandFrameV1& hand,std::uint32_t reference) {
+    // A held grab button can acquire the new reference before ForceGrab is
+    // queued (or while it is pending). Actual ownership is success, not a
+    // reason to wait for an empty hand and eventually disable the reload.
+    auto& grabApi=api_.grab->v1_2.v1_1.v1;
+    grab::HandInteractionStateV1 held;
+    if(grabApi.getHandInteractionStateV1(api_.slide.owner,magazineHand_,&held)!=Status::Ok||
+        held.hand!=magazineHand_||(held.flags&9)!=9||held.phase!=grab::HandInteractionPhaseV1::Holding||
+        held.targetFormId!=reference||!held.heldBodyCount||!held.gripSequence||
+        held.worldGeneration!=frame.worldGeneration||held.skeletonGeneration!=frame.skeletonGeneration||held.providerGeneration!=frame.providerGeneration||
+        held.frameIndex>frame.frameIndex||frame.frameIndex-held.frameIndex>1)return RetainedGrab::Waiting;
+    grab::v1_3::HeldObjectPose body;
+    if(api_.grab->getHeldObjectPose(api_.slide.owner,magazineHand_,&body)!=Status::Ok||body.hand!=magazineHand_||
+        body.referenceFormId!=reference||body.gripSequence!=held.gripSequence||!validTransform(body.rootWorld)||
+        body.sample.worldGeneration!=frame.worldGeneration||body.sample.skeletonGeneration!=frame.skeletonGeneration||body.sample.providerGeneration!=frame.providerGeneration||
+        body.sample.frameIndex>frame.frameIndex||frame.frameIndex-body.sample.frameIndex>1)return RetainedGrab::Waiting;
+    if(magazineCommand_){
+        const auto status=grabApi.cancelInteractionCommandV1(api_.slide.owner,magazineCommand_);
+        if(status==Status::AlreadyCommitted)return RetainedGrab::Waiting;
+        if(status!=Status::Ok&&status!=Status::RequestNotFound){spdlog::warn("Retained magazine redundant grab cancellation rejected: status={} command={}",static_cast<unsigned>(status),magazineCommand_);return RetainedGrab::Failed;}
+        magazineCommand_=0;
+    }
+    if(!releaseMagazineReservation())return RetainedGrab::Failed;
+    magazineReference_=reference;cooldownReference_=reference;captureCooldown_=1.f;
+    magazine_.supply(*profile_,compose(inverse(weaponWorld),hand.transform),magazineHand_);
+    magazine_.requireGuideExit();withdrawing_=mountedHeld_=retainedHandoff_=false;
+    soundEvent(SoundTrigger::MagazineGrab);soundInsertion_=0;
+    spdlog::info("Reload: withdrawn magazine ownership confirmed ref={:08X} body={} grip={}; insertion blocked for one second",reference,body.bodyId,body.gripSequence);
+    traceMagazine("handoff-confirmed");
+    return RetainedGrab::Adopted;
+}
 void ReloadDriver::traceMagazine(const char* event,bool force) {
     if((!traceActive_&&!force)||!profile_||!api_.magazineOwner)return;
     const auto owner=api_.slide.owner;
@@ -174,17 +206,23 @@ bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Tra
             if(!clearMountedTargets()||!clearHand()||!releaseMagazineReservation())return false;
             return true;
         }
+        const auto reference=native_.extractedReference();
+        if(reference){
+            if(!clearMountedTargets()||!reserveMagazineHand(frame))return false;
+            if(!attached){
+                const auto adopted=adoptRetainedMagazine(frame,weaponWorld,hand,reference);
+                if(adopted!=RetainedGrab::Waiting)return adopted==RetainedGrab::Adopted;
+            }
+        }
         if(withdrawing_) {
             withdrawalDistance_=0;
             for(int i=0;i<3;++i)withdrawalDistance_+=(local.translate[i]-withdrawalStart_[i])*profile_->outward[i];
             withdrawalDistance_=std::max(0.f,withdrawalDistance_);
             if(!native_.retainDrop(withdrawalDistance_,true)){spdlog::warn("Retained magazine distance rejected: frame={} distance={}",frame.frameIndex,withdrawalDistance_);return false;}
-            const auto reference=native_.extractedReference();
             if(reference) {
                 // The body exists outside the magwell. Clear the part owner,
                 // block support reacquisition, then wait for its release before
                 // submitting the ordinary exact-reference ForceGrab command.
-                if(!clearMountedTargets()||!reserveMagazineHand(frame))return false;
                 handoffSeconds_+=frame.deltaSeconds;
                 if(handoffSeconds_>1.5f){spdlog::warn("Retained magazine handoff timed out ref={:08X} partHeld={}",reference,attached);return false;}
                 Transform pose;grab::HandInteractionStateV1 state;
@@ -199,7 +237,7 @@ bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Tra
                     traceMagazine("handoff-queued");
                 }
             }
-        }else if(!reserveMagazineHand(frame))return false;
+        }
         return handPose(frame,compose(weaponWorld,magazineRailPose(*profile_,withdrawalDistance_)));
     }
     const bool wasHeld=mountedHeld_;
@@ -270,7 +308,12 @@ bool ReloadDriver::clear() noexcept {
 bool ReloadDriver::handPose(const core::SnapshotV1& frame,const Transform& magazineWorld) {
     // ROCK owns the real held object and grip-button release. Do not reserve
     // the hand or suppress grab edges: that would make a supplied mag undroppable.
-    animation::HandVisualAuthorityRequestV1 pose;pose.hand=magazineHand_;pose.flags=3;pose.priority=100;
+    animation::HandVisualAuthorityRequestV1 pose;pose.hand=magazineHand_;pose.flags=3;
+    // This callback runs after ROCK's weapon collision solve. The installed
+    // magazine pose already uses that resolved weapon frame, so it must beat
+    // both ROCK's fixed part grip (100) and its collision reframe (110).
+    // Ordinary loose-magazine presentation keeps its existing priority.
+    pose.priority=mountedHeld_||withdrawing_||retainedHandoff_?120:100;
     pose.fingerLocalTransformMask=32767;pose.worldTransform=compose(magazineWorld,magazineHand(*profile_,magazineHand_));
     const auto& fingers=magazineHand_==Hand::Right?profile_->rightGrip.fingers:profile_->fingers;
     std::copy(fingers.begin(),fingers.end(),pose.fingerLocalTransforms);
@@ -305,6 +348,9 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             spdlog::warn("Magazine handoff rejected: command={} state={} failure={} ref={:08X}",magazineCommand_,static_cast<unsigned>(result.state),static_cast<unsigned>(result.failure),magazineReference_);
             traceMagazine("command-rejected");magazineCommand_=0;return false;
         }
+        // Retained removal accepts both natural and commanded grabs through
+        // the same exact-reference + solved-body witness above.
+        if(retainedHandoff_&&!abandonHandoff_)return true;
         if(held.frameIndex<result.frameIndex)return true;
         magazineCommand_=0;
         if(retainedHandoff_&&abandonHandoff_) {
@@ -333,12 +379,6 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         }
         if(!handValid||held.targetFormId!=magazineReference_||!(held.flags&(1u<<3))){spdlog::warn("Magazine grab completion has no matching hold: resultFrame={} heldFrame={} handValid={} expectedRef={:08X} actualRef={:08X} flags={:08X}",result.frameIndex,held.frameIndex,handValid,magazineReference_,held.targetFormId,held.flags);return false;}
         magazine_.supply(*profile_,compose(inverse(weaponWorld),hand.transform),magazineHand_);
-        if(retainedHandoff_){
-            traceMagazine("handoff-confirmed");
-            magazine_.requireGuideExit();retainedHandoff_=false;
-            if(!releaseMagazineReservation())return false;
-            spdlog::info("Reload: withdrawn magazine retained in hand ref={:08X}",magazineReference_);
-        }
         soundEvent(SoundTrigger::MagazineGrab);soundInsertion_=0;
         spdlog::info("Reload: physical magazine held ref={:08X} body={} grip={}",magazineReference_,held.primaryBodyId,held.gripSequence);
         if(!magazine_.carried())magazineReference_=0; // Spare drawn before ejection: normal world grip owns it.
