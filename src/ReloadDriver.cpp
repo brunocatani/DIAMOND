@@ -59,11 +59,34 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
 bool ReloadDriver::clearHand() noexcept {
     const auto owner=api_.slide.owner;
     if(handLease_&&cleared(api_.animation->clearHandVisualAuthorityV1(owner,magazineHand_)))handLease_=false;
-    if(targetLease_&&cleared(api_.grab->clearHeldObjectTarget(owner,magazineHand_)))targetLease_=false;
-    if(contactLease_&&cleared(api_.contacts->clearContacts(owner)))contactLease_=false;
-    const bool ok=!handLease_&&!targetLease_&&!contactLease_;
+    const bool drive=clearMagazineDrive(),authored=clearAuthoredHand();
+    const bool ok=!handLease_&&drive&&authored;
     if(!ok&&traceActive_)spdlog::warn("Magazine hand cleanup pending: visual={} target={} contacts={} hand={}",handLease_,targetLease_,contactLease_,static_cast<unsigned>(magazineHand_));
     return ok;
+}
+bool ReloadDriver::clearMagazineDrive() noexcept {
+    const auto owner=api_.slide.owner;
+    if(targetLease_&&cleared(api_.grab->clearHeldObjectTarget(owner,magazineHand_)))targetLease_=false;
+    if(contactLease_&&cleared(api_.contacts->clearContacts(owner)))contactLease_=false;
+    return !targetLease_&&!contactLease_;
+}
+bool ReloadDriver::clearAuthoredHand() noexcept {
+    if(authoredHandLease_&&cleared(api_.authoredHands->clearAuthoredHand(api_.slide.owner,magazineHand_)))authoredHandLease_=false;
+    return !authoredHandLease_;
+}
+bool ReloadDriver::leaseAuthoredHand(const core::SnapshotV1& frame,const Transform& magazineWorld) {
+    if(!api_.authoredHands||!reserveMagazineHand(frame))return false;
+    touch::v1_1::AuthoredHand request;request.hand=magazineHand_;
+    request.flags=static_cast<unsigned>(touch::v1_1::AuthoredFlag::ReserveGrab)|static_cast<unsigned>(touch::v1_1::AuthoredFlag::Attached);
+    request.referenceFormId=binding_.weaponForm;request.contactWorldGame={magazineWorld.translate[0],magazineWorld.translate[1],magazineWorld.translate[2]};
+    if(api_.authoredHands->v1.getSample(api_.slide.owner,&request.sample)!=Status::Ok)return false;
+    const auto status=api_.authoredHands->setAuthoredHand(api_.slide.owner,&request);
+    if(status!=Status::Ok){spdlog::warn("Inserted magazine hand lease rejected: status={} hand={}",static_cast<unsigned>(status),static_cast<unsigned>(magazineHand_));return false;}
+    authoredHandLease_=true;return true;
+}
+bool ReloadDriver::grabHeld(bool validHand) const noexcept {
+    input::RawWandButtonStateV1 button;
+    return validHand&&api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,magazineHand_,2,&button)==Status::Ok&&button.available&&button.held;
 }
 bool ReloadDriver::configureMountedTargets(std::span<const weaponparts::SourceV1> sources) {
     mountedTargetCount_=0;
@@ -196,10 +219,19 @@ bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Tra
         if(!attached&&!mountedHeld_&&!withdrawing_&&!retainedHandoff_){traceMagazine("installed-grip-ended");traceActive_=false;}
     }
     if(captureCooldown_>0)captureCooldown_=std::max(0.f,captureCooldown_-frame.deltaSeconds);
+    if(insertedHold_){
+        if(grabHeld(validHand)){
+            mountedHeld_=magazine_.phase()==MagazinePhase::Seated;
+            const auto seat=compose(weaponWorld,profile_->seat);
+            return clearMountedTargets()&&leaseAuthoredHand(frame,seat)&&handPose(frame,seat);
+        }
+        insertedHold_=mountedHeld_=false;
+        const bool handCleared=clearHand(),reservationCleared=releaseMagazineReservation();
+        if(!handCleared||!reservationCleared)return false;
+        spdlog::info("Reload: inserted magazine grip released by hand");
+    }
     if(retainedHandoff_||withdrawing_) {
-        input::RawWandButtonStateV1 button;
-        const bool holding=validHand&&api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,magazineHand_,2,&button)==Status::Ok&&button.available&&button.held;
-        if(!holding) {
+        if(!grabHeld(validHand)) {
             if(!abandonHandoff_)traceMagazine("grab-input-ended");
             if(retainedHandoff_)abandonHandoff_=true;
             else {if(!native_.retainDrop(withdrawalDistance_,false))return false;withdrawing_=mountedHeld_=false;}
@@ -208,7 +240,9 @@ bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Tra
         }
         const auto reference=native_.extractedReference();
         if(reference){
-            if(!clearMountedTargets()||!reserveMagazineHand(frame))return false;
+            // The loose magazine must be available to ordinary/forced grabs
+            // once it clears the weapon; the authored seated hold ends here.
+            if(!clearAuthoredHand()||!clearMountedTargets()||!reserveMagazineHand(frame))return false;
             if(!attached){
                 const auto adopted=adoptRetainedMagazine(frame,weaponWorld,hand,reference);
                 if(adopted!=RetainedGrab::Waiting)return adopted==RetainedGrab::Adopted;
@@ -219,6 +253,7 @@ bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Tra
             for(int i=0;i<3;++i)withdrawalDistance_+=(local.translate[i]-withdrawalStart_[i])*profile_->outward[i];
             withdrawalDistance_=std::max(0.f,withdrawalDistance_);
             if(!native_.retainDrop(withdrawalDistance_,true)){spdlog::warn("Retained magazine distance rejected: frame={} distance={}",frame.frameIndex,withdrawalDistance_);return false;}
+            if(authoredHandLease_&&!leaseAuthoredHand(frame,compose(weaponWorld,magazineRailPose(*profile_,withdrawalDistance_))))return false;
             if(reference) {
                 // The body exists outside the magwell. Clear the part owner,
                 // block support reacquisition, then wait for its release before
@@ -295,7 +330,7 @@ bool ReloadDriver::clear() noexcept {
         else ok=false;
     }
     if(!magazineCommand_){magazineReference_=0;releasingMagazine_=false;}
-    mountedHeld_=withdrawing_=retainedHandoff_=abandonHandoff_=abandonRelease_=false;
+    insertedHold_=mountedHeld_=withdrawing_=retainedHandoff_=abandonHandoff_=abandonRelease_=false;
     mountedTargetCount_=cooldownReference_=0;captureCooldown_=withdrawalDistance_=handoffSeconds_=0;
     if(inputLease_&&cleared(api_.input->v1_3.clearReloadGesture(api_.slide.owner)))inputLease_=false;
     if(paperLease_) {
@@ -313,7 +348,7 @@ bool ReloadDriver::handPose(const core::SnapshotV1& frame,const Transform& magaz
     // magazine pose already uses that resolved weapon frame, so it must beat
     // both ROCK's fixed part grip (100) and its collision reframe (110).
     // Ordinary loose-magazine presentation keeps its existing priority.
-    pose.priority=mountedHeld_||withdrawing_||retainedHandoff_?120:100;
+    pose.priority=insertedHold_||mountedHeld_||withdrawing_||retainedHandoff_?120:100;
     pose.fingerLocalTransformMask=32767;pose.worldTransform=compose(magazineWorld,magazineHand(*profile_,magazineHand_));
     const auto& fingers=magazineHand_==Hand::Right?profile_->rightGrip.fingers:profile_->fingers;
     std::copy(fingers.begin(),fingers.end(),pose.fingerLocalTransforms);
@@ -363,7 +398,9 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             retainedHandoff_=abandonHandoff_=false;magazineReference_=0;return clearHand()&&releaseMagazineReservation();
         }
         if(releasingMagazine_) {
-            if((held.flags&(1u<<3))&&held.targetFormId==magazineReference_)return false;
+            // Selecting a just-released magazine also sets LooseObject. Only
+            // actual held bodies contradict the completed release command.
+            if(held.heldBodyCount&&(held.flags&(1u<<3))&&held.targetFormId==magazineReference_)return false;
             std::uint32_t remaining{};if(!native_.magazineRounds(magazineReference_,remaining))return false;
             const auto loaded=remaining+(chambered_?1u:0u);
             if(!native_.fill(binding_.weaponForm,loaded))return false;
@@ -373,7 +410,13 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             }
             magazineReference_=0;releasingMagazine_=false;magazine_.seat();inserted_=!chambered_;emptyLatched_=false;lastCount_=loaded;
             soundEvent(SoundTrigger::MagazineSeated);soundInsertion_=0;
-            if(!clearHand())return false;
+            if(insertedHold_){
+                // Only the loose body's drive/contact leases end. The same
+                // hand keeps its authored grip on the now-installed magazine.
+                mountedHeld_=true;
+                if(!clearMagazineDrive()||!handPose(frame,compose(weaponWorld,profile_->seat)))return false;
+                spdlog::info("Reload: inserted magazine grip retained until grab release");
+            }else if(!clearHand())return false;
             spdlog::info("Reload: physical magazine seated; magazine={} chamber={} total={}; {}",remaining,chambered_,loaded,chambered_?"ready to fire":"rack or release slide");
             return true;
         }
@@ -464,6 +507,10 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         // target even while contact holds the physical body outside the seat.
         const auto tolerance=profile_->captureRadius*.25f;
         if(error<=tolerance*tolerance&&rotationError<.05f) {
+            // Reserve the hand before releasing the loose body, preventing
+            // a world/weapon grab from stealing this continuous squeeze.
+            insertedHold_=grabHeld(handValid);
+            if(insertedHold_&&(!leaseAuthoredHand(frame,compose(weaponWorld,profile_->seat))||!handPose(frame,compose(weaponWorld,profile_->seat))))return false;
             grab::ForceReleaseRequestV1 release;release.hand=magazineHand_;release.targetFormId=magazineReference_;
             release.flags=static_cast<std::uint32_t>(grab::ForceReleaseFlagV1::RequireMatchingTarget)|static_cast<std::uint32_t>(grab::ForceReleaseFlagV1::ImmediateCollisionRestore);
             release.worldGeneration=frame.worldGeneration;release.skeletonGeneration=frame.skeletonGeneration;release.providerGeneration=frame.providerGeneration;
@@ -566,6 +613,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
             magazine_.eject();feedOnClose_=false;inserted_=false;lastCount_=retained;
             soundExtractionBefore=0;
             if(mountedHeld_) {
+                insertedHold_=false; // transfer the existing authored hold to withdrawal
                 withdrawing_=true;withdrawalDistance_=handoffSeconds_=0;
                 const auto raw=compose(inverse(anchor.world),hand.transform);std::copy_n(raw.translate,3,withdrawalStart_.begin());
                 if(!native_.retainDrop(0,true))return fail("retained magazine extraction could not start",slide);

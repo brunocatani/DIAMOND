@@ -61,6 +61,7 @@ namespace diamond {
         const rock::api::references::ApiV1* references_{};
         const rock::api::input::v1_4::Api* input_{};
         const rock::api::animation::ApiV1* animation_{};
+        const rock::api::touch::v1_1::Api* authoredHands_{};
         const rock::api::grab::v1_3::Api* grab_{};
         const rock::api::storage::ApiV1* contacts_{};
         const rock::api::object_rest::ApiV1* objectRest_{};

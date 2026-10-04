@@ -63,6 +63,7 @@ bool Runtime::connect() {
     if(rock_.acquire(5,core)!=Status::Ok||rock_.acquire(1,weapon_)!=Status::Ok||
         rock_.acquire(3,input_)!=Status::Ok||rock_.acquire(1,hands_)!=Status::Ok||
         rock_.acquire(1,collision_)!=Status::Ok||rock_.acquire(3,animation_)!=Status::Ok||rock_.acquire(3,grab_)!=Status::Ok||rock_.acquire(1,references_)!=Status::Ok){rock_.close();return false;}
+    if(rock_.acquire(3,authoredHands_)!=Status::Ok){spdlog::error("ROCK Touch 1.1 is required to retain the inserted magazine grip");rock_.close();return false;}
     partCollision_=&grabLocations_->v1_4.v1_3.v1_2;parts_=&partCollision_->v1;
     spdlog::info("ROCK WeaponParts 1.5 connected: driven authored grab locations with palm/thumb/index/pinky probes available");
     const weaponparts::v1_5::Api* magazineParts{};
@@ -80,7 +81,7 @@ bool Runtime::connect() {
         paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;magazineRock_.close();rock_.close();return false;
     }
     slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,grabLocations_,animation_});
-    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,magazineParts},input_,animation_,grab_,contacts_,partCollision_,&magazinePersistence_.ammo(),magazineRock_.owner()});
+    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,magazineParts},input_,animation_,grab_,contacts_,partCollision_,&magazinePersistence_.ammo(),magazineRock_.owner(),authoredHands_});
     casingReady_=native_casing::install();
     magazineHands_.connect(rock_.owner(),grab_,hands_,references_,animation_);
     const diagnostics::ApiV1* diagnostics{};

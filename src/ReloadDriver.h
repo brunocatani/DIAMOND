@@ -8,6 +8,7 @@
 #include <ROCK/GrabV1_3.h>
 #include <ROCK/Storage.h>
 #include <ROCK/WeaponPartsV1_2.h>
+#include <ROCK/TouchV1_1.h>
 
 namespace diamond {
     struct ReloadServices {
@@ -19,6 +20,7 @@ namespace diamond {
         const rock::api::weaponparts::v1_2::Api* partCollision{};
         MagazineAmmo* ammunition{};
         rock::api::OwnerToken magazineOwner{}; // independent WeaponParts point/target set
+        const rock::api::touch::v1_1::Api* authoredHands{};
     };
     class ReloadDriver {
     public:
@@ -31,7 +33,7 @@ namespace diamond {
             const rock::api::Transform* leftPalm=nullptr,const rock::api::Transform* rightPalm=nullptr);
         // Until a queued supply is adopted, ordinary world-magazine posing can
         // handle its actual grab. Only the active insertion path owns the hand.
-        bool ownsMagazineHand() const noexcept {return mountedHeld_||withdrawing_||retainedHandoff_||magazine_.carried();}
+        bool ownsMagazineHand() const noexcept {return insertedHold_||mountedHeld_||withdrawing_||retainedHandoff_||magazine_.carried();}
         rock::api::Hand supplyHand() const noexcept {return magazineHand_;}
         bool supportsRightMagazine() const noexcept {return profile_&&profile_->rightGrip.hand==rock::api::Hand::Right;}
         bool canSupplyMagazine() const noexcept {return profile_&&!ownsMagazineHand()&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
@@ -43,6 +45,10 @@ namespace diamond {
         }
     private:
         bool clearHand() noexcept;
+        bool clearMagazineDrive() noexcept;
+        bool clearAuthoredHand() noexcept;
+        bool leaseAuthoredHand(const rock::api::core::SnapshotV1&,const rock::api::Transform& magazineWorld);
+        bool grabHeld(bool validHand) const noexcept;
         bool configureMountedTargets(std::span<const rock::api::weaponparts::SourceV1>);
         bool clearMountedTargets() noexcept;
         bool reserveMagazineHand(const rock::api::core::SnapshotV1&);
@@ -85,6 +91,7 @@ namespace diamond {
         std::array<rock::api::weaponparts::WeaponPartTargetV1,rock::api::weaponparts::kMaxTargets> mountedTargets_{};
         std::uint32_t mountedTargetCount_{},cooldownReference_{};
         bool mountedTargetsActive_{},mountedHeld_{},withdrawing_{},retainedHandoff_{},abandonHandoff_{},abandonRelease_{},reservationLease_{};
+        bool insertedHold_{},authoredHandLease_{};
         Point withdrawalStart_{};
         float withdrawalDistance_{},handoffSeconds_{},captureCooldown_{};
         // Bounded evidence for the installed-grip -> loose-reference handoff.

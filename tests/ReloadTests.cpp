@@ -22,6 +22,8 @@ bool mountedGrip{},magGripHeld{},mountedTargets{},slideTargets{},retainedDrop{};
 unsigned naturalGrabMode{},forceGrabRequests{};
 std::uint64_t physicalGripSequence=9;
 Transform displayedHand;
+bool authoredHandLease{};
+std::uint64_t authoredHandExpiry{};
 float retainedDistance{};
 bool busy{},grip{},paperLease{},inputLease{},leftGate{},rightGate{},reservation{},poseLease{},absent{},carried{},failFill{};
 bool reloadHeld{},leftHeld{},rawAvailable=true;
@@ -106,6 +108,12 @@ Status ROCK_CALL result(OwnerToken,std::uint64_t id,grab::InteractionCommandResu
 Status ROCK_CALL cancel(OwnerToken,std::uint64_t) noexcept {commandWait=0;if(command.state==grab::InteractionCommandStateV1::Queued){command.state=grab::InteractionCommandStateV1::Cancelled;return Status::Ok;}return Status::RequestNotFound;}
 Status ROCK_CALL reserve(OwnerToken,const grab::OffhandReservationRequestV1* value) noexcept {assert(value->reservation==grab::OffhandReservation::ReloadReserved);reservation=true;return Status::Ok;}
 Status ROCK_CALL releaseReservation(OwnerToken) noexcept {reservation=false;return Status::Ok;}
+Status ROCK_CALL authoredHand(OwnerToken owner,const touch::v1_1::AuthoredHand* request) noexcept {
+    assert(owner==1&&request->hand==Hand::Left&&request->flags==6&&request->referenceFormId==weapon.weaponFormId);
+    assert(request->sample.frameIndex==frame.frameIndex&&request->sample.worldGeneration==frame.worldGeneration);
+    authoredHandLease=true;authoredHandExpiry=frame.frameIndex+request->leaseFrames;return Status::Ok;
+}
+Status ROCK_CALL clearAuthoredHand(OwnerToken owner,Hand side) noexcept {assert(owner==1&&side==Hand::Left);authoredHandLease=false;return Status::Ok;}
 Status ROCK_CALL guide(OwnerToken,const grab::v1_3::HeldObjectTarget* target) noexcept {
     if(!heldReference)return Status::HandUnavailable;
     assert(target->referenceFormId==heldReference&&target->gripSequence==9);physicalTarget=target->rootWorld;guideLease=true;
@@ -144,12 +152,13 @@ void physicsStep() {
     else if(tapHeld){if(tapSeconds<.3f)++taps;tapHeld=false;tapSeconds=0;}
 
     if(frame.frameIndex>installedCollisionExpiry)installedCollisionSuppressed=false;
+    if(frame.frameIndex>authoredHandExpiry)authoredHandLease=false;
     if(absent&&carried)assert(installedCollisionSuppressed); // no invisible mag blocking approach
     if(!heldReference||frame.frameIndex>contactExpiry)contactLease=false;
     if(heldReference&&guideLease&&(!blocked||contactLease))references[heldReference]=physicalTarget;
     // Reproduce 4 October SREP: a held grab acquires the emerging reference
     // after the part grip releases, before (or during) the queued ForceGrab.
-    if(!heldReference&&!mountedTargets&&magGripHeld&&references.contains(lastDroppedReference)&&
+    if(!heldReference&&!mountedTargets&&!authoredHandLease&&magGripHeld&&references.contains(lastDroppedReference)&&
         (naturalGrabMode==1||(naturalGrabMode==2&&commandWait&&command.kind==grab::InteractionCommandKindV1::ForceGrab)))heldReference=lastDroppedReference;
     if(commandWait&&!--commandWait) {
         command.state=grab::InteractionCommandStateV1::Succeeded;command.frameIndex=frame.frameIndex;
@@ -251,6 +260,7 @@ int main(int argc,char** argv) {
     grabApi.getHeldObjectPose=&physicalPose;
     storage::ApiV1 contacts{};contacts.suppressContacts=&suppressContacts;contacts.clearContacts=&clearContacts;
     animation::ApiV1 animation{};animation.setHandVisualAuthorityV1=&setPose;animation.clearHandVisualAuthorityV1=&clearPose;
+    touch::v1_1::Api authoredApi{};authoredApi.v1.getSample=&sample;authoredApi.setAuthoredHand=&authoredHand;authoredApi.clearAuthoredHand=&clearAuthoredHand;
     paper::physical_reload::v2::Api paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;paperApi.read=&readPaper;
     frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
     frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);frame.deltaSeconds=1.f/90;
@@ -262,7 +272,7 @@ int main(int argc,char** argv) {
     SlideServices services{1,2,&parts,&hands,&weapons,&input,&paperApi,true};
     services.animation=&animation;
     services.grabLocations=&pointApi;
-    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision,nullptr,retainedTest?3u:0u}));
+    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision,nullptr,retainedTest?3u:0u,&authoredApi}));
     weaponparts::WeaponPartTargetV1 target;
     std::array<weaponparts::SourceV1,5> sources{};
     sources[0].sourceKey=9;sources[1].sourceKey=800;sources[2].sourceKey=801;
@@ -310,10 +320,34 @@ int main(int argc,char** argv) {
             handAt(clearDistance+mag.captureRadius*3);repeat(110);
             handAt(mag.travel);repeat(8);handAt(0);repeat(15);
             assert(!absent&&rounds==remaining+1&&consumed==beforeConsumed+1&&!heldReference);
-            magGripHeld=mountedGrip=false;assert(reload.clear());slide.clear();
-            assert(!reservation&&!poseLease&&!mountedTargets);
+            assert(reload.ownsMagazineHand()&&poseLease&&authoredHandLease&&reservation&&!guideLease&&!contactLease&&!installedCollisionSuppressed);
+            handAt(clearDistance+20);repeat(180); // still squeezed: stay on the seated magazine
+            assert(!absent&&rounds==remaining+1&&consumed==beforeConsumed+1&&authoredHandLease&&reservation);
+            for(int k=0;k<3;++k)assert(std::abs(displayedHand.translate[k]-expected.translate[k])<.001f);
+            if(acquisition==1){
+                // No new grab edge: reload tap unlocks this same installed grip.
+                handAt(0);tap();assert(absent&&retainedDrop&&rounds==1&&authoredHandLease);
+                handAt(clearDistance);repeat(12);
+                assert(heldReference==lastDroppedReference&&magazineRounds.at(heldReference)==remaining&&!authoredHandLease&&!reservation&&guideLease);
+                handAt(clearDistance+mag.captureRadius*3);repeat(110);handAt(mag.travel);repeat(8);handAt(0);repeat(15);
+                assert(!absent&&rounds==remaining+1&&consumed==beforeConsumed+2&&authoredHandLease);
+            }
+            if(acquisition!=2){magGripHeld=mountedGrip=false;step();assert(!reload.ownsMagazineHand()&&!poseLease&&!authoredHandLease&&!reservation);}
+            assert(reload.clear());slide.clear();magGripHeld=mountedGrip=false;
+            assert(!reservation&&!poseLease&&!mountedTargets&&!authoredHandLease);
         }
         naturalGrabMode=0;
+        // Letting go during the asynchronous body-to-installed transfer must
+        // release the hand immediately, not latch it again at completion.
+        rounds=4;handAt(0);bind();step();tap();repeat(6);
+        handAt(100);magGripHeld=true;step(true);repeat(4);
+        handAt(mag.travel);repeat(8);handAt(0);
+        for(unsigned i=0;i<60&&!(commandWait&&command.kind==grab::InteractionCommandKindV1::ForceRelease);++i)step();
+        assert(commandWait&&authoredHandLease&&poseLease);
+        commandWait=6;magGripHeld=false;step();
+        assert(!authoredHandLease&&!reservation&&!poseLease);
+        repeat(8);assert(reload.bound()&&!absent&&!heldReference&&!reload.ownsMagazineHand()&&!poseLease);
+        assert(reload.clear());slide.clear();
         // A selected/stale publication is not proof of the exact live grab.
         // Delay adoption while reference or grip witnesses disagree, then
         // adopt once the same physical hold is published coherently.
@@ -340,7 +374,7 @@ int main(int argc,char** argv) {
         commandWait=6;magGripHeld=false;repeat(12);
         assert(reload.bound()&&!heldReference&&!reservation&&rounds==1&&magazineRounds.at(lastDroppedReference)==3);
         assert(reload.clear());slide.clear();
-        std::cout<<"PASS: installed pose arbitration, retained curved extraction, exact natural/queued grabs, full/empty/partial rounds, cooldown, early release and cancelled handoff\n";return 0;
+        std::cout<<"PASS: retained insertion/extraction, continuous grab, explicit unlock, lease cleanup, pose arbitration, exact handoffs and magazine rounds\n";return 0;
     }
     if(ejectionTest) {
         const bool manual=profile.mechanism==Mechanism::ManualBolt;
