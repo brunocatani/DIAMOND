@@ -120,6 +120,13 @@ int main(int argc,char** argv) {
         variants+=entry.profile.variants.size();magazines+=entry.magazines.size();
     }
     assert(variants==852&&magazines==135&&forms.size()==270);
+    // Maker validates deep workspaces through extended "\\?\" paths, where
+    // Windows does not normalize the manifests' '/' model and file paths.
+    auto extended=fs::absolute(data);extended=fs::path(L"\\\\?\\"+extended.make_preferred().wstring());
+    auto extendedPacks=extended/packsPath;extendedPacks.make_preferred();
+    const auto viaExtended=diamond::loadContentCatalog(extendedPacks,extended);
+    for(const auto& issue:viaExtended.issues)std::cerr<<"extended "<<issue.packId<<": "<<issue.message<<'\n';
+    assert(viaExtended.issues.empty()&&viaExtended.weapons.size()==12);
     // Without the effective Data view, no pack can bind its world objects.
     assert(diamond::loadContentCatalog(packs,{}).weapons.empty());
     // Each manifest fails alone; the rest of the catalog stays active.

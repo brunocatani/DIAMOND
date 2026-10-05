@@ -24,13 +24,15 @@ std::filesystem::path filePath(const std::filesystem::path& root,const std::stri
     for(const auto& part:relative)require(part!=".."&&part!="."&&!part.empty(),"Pack path escapes its namespace");
     return root/relative;
 }
+// Extended Windows paths do not normalize forward slashes. Pack manifests
+// use portable '/' paths, including in deeply nested creator workspaces.
+std::filesystem::path native(std::filesystem::path file){file.make_preferred();return file;}
+bool fileExists(const std::filesystem::path& file){return std::filesystem::is_regular_file(native(file));}
 std::string read(const std::filesystem::path& file,std::uintmax_t& budget) {
-    // Extended Windows paths do not normalize forward slashes. Pack manifests
-    // use portable '/' paths, including in deeply nested creator workspaces.
-    auto native=file;native.make_preferred();
-    const auto size=std::filesystem::file_size(native);
+    const auto path=native(file);
+    const auto size=std::filesystem::file_size(path);
     require(size>0&&size<=maxFileBytes&&size<=budget,"Content file/catalog exceeds its startup budget");budget-=size;
-    std::ifstream stream(native,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
+    std::ifstream stream(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(stream.read(bytes.data(),static_cast<std::streamsize>(size))),"Incomplete content file read");return bytes;
 }
 Mechanism mechanism(std::string_view id) {
@@ -62,7 +64,7 @@ GeneratedBindings generatedBindings(const std::filesystem::path& dataRoot) {
         std::uintmax_t budget=32*1024*1024;
         const auto metadata=Json::parse(read(dataRoot/"F4SE/Plugins/DIAMOND/Generated/objects.json",budget));
         require(metadata.at("format")=="diamond-object-bindings"&&metadata.at("version")==1&&metadata.at("plugin")=="DIAMOND_Generated.esp","Unsupported generated object bindings");
-        require(std::filesystem::is_regular_file(dataRoot/"DIAMOND_Generated.esp"),"The generated ESP is missing");
+        require(fileExists(dataRoot/"DIAMOND_Generated.esp"),"The generated ESP is missing");
         const auto& objects=metadata.at("objects");require(objects.is_object()&&objects.size()<=8192,"Invalid generated object count");
         std::set<std::uint32_t> ids;
         for(const auto& [id,value]:objects.items()) {
@@ -114,7 +116,7 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
                 const auto found=bindings.objects.find(key);require(found!=bindings.objects.end()&&found->second.active,"Logical magazine object is not active in the generated ESP");
                 const auto& object=found->second;
                 if(models.insert(object.identity.model).second)
-                    require(std::filesystem::is_regular_file(filePath(dataRoot/"Meshes",object.identity.model)),"Finished magazine model is missing");
+                    require(fileExists(filePath(dataRoot/"Meshes",object.identity.model)),"Finished magazine model is missing");
                 if(full){magazine->fullForm=object.identity.form;magazine->expectedFullModel=object.identity.model;magazine->expectedFullName=object.identity.name;}
                 else {magazine->emptyForm=object.identity.form;magazine->expectedEmptyModel=object.identity.model;magazine->expectedEmptyName=object.identity.name;}
             }
