@@ -18,6 +18,8 @@ std::uint64_t gripSequence=1;
 std::uint32_t rounds=2,shells{},drives{};
 std::uint32_t liveRounds{},spentCases{};
 bool failEject{},restoreSpent{};
+bool restoreRecordedAmmo{};
+Status guideResult=Status::Ok;
 bool mountedGrip{},magGripHeld{},mountedTargets{},slideTargets{},retainedDrop{};
 unsigned naturalGrabMode{},forceGrabRequests{};
 std::uint64_t physicalGripSequence=9;
@@ -116,6 +118,7 @@ Status ROCK_CALL authoredHand(OwnerToken owner,const touch::v1_1::AuthoredHand* 
 Status ROCK_CALL clearAuthoredHand(OwnerToken owner,Hand side) noexcept {assert(owner==1&&side==Hand::Left);authoredHandLease=false;return Status::Ok;}
 Status ROCK_CALL guide(OwnerToken,const grab::v1_3::HeldObjectTarget* target) noexcept {
     if(!heldReference)return Status::HandUnavailable;
+    if(guideResult!=Status::Ok)return guideResult;
     assert(target->referenceFormId==heldReference&&target->gripSequence==9);physicalTarget=target->rootWorld;guideLease=true;
     // Reproduce the provider failure if the old weapon-pair route is used.
     assert(!target->connectedWeaponFormId&&!target->connectedWeaponGeneration);
@@ -197,7 +200,12 @@ bool NativeReload::ejectChamber(std::uint32_t,ChamberEjection kind) const noexce
     return true;
 }
 bool NativeReload::bindMagazine(const MagazineProfile& p,rock::api::OwnerToken,const rock::api::weaponparts::ApiV1&,std::uint32_t,std::uint64_t,std::span<const rock::api::weaponparts::SourceV1>){test::boundMagazine=&p;return true;}
-bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& state) noexcept {state={};state.capacity=test::boundMagazine->capacity;state.rounds=test::restoreSpent?loaded:loaded?loaded-1:0;state.flags=Installed|(test::restoreSpent?SpentCase:loaded?Chamber:0u);return true;}
+bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& state) noexcept {
+    state={};state.capacity=test::boundMagazine->capacity;
+    state.rounds=test::restoreRecordedAmmo?test::savedRounds:test::restoreSpent?loaded:loaded?loaded-1:0;
+    state.flags=test::restoreRecordedAmmo?test::savedFlags:Installed|(test::restoreSpent?SpentCase:loaded?Chamber:0u);
+    if(test::restoreRecordedAmmo)test::rounds=state.loaded();return true;
+}
 bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags) noexcept {test::savedRounds=rounds;test::savedFlags=flags;return true;}
 bool NativeReload::ammunitionBound() const noexcept {return true;}
 bool NativeReload::countForSave(std::uint32_t& out) const noexcept {out=test::rounds;return true;}
@@ -226,9 +234,10 @@ int main(int argc,char** argv) {
     for(const auto& g:loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE))if(matchesGrabSource(pack,g))applicable.push_back(g);
     applyGrabLocations(pack,applicable);const auto magazines=loadMagazines(argv[2]);
     const bool ammoTest=argc==4&&std::string_view(argv[3])=="--magazine-ammo";
+    const bool recoveryTest=argc==4&&std::string_view(argv[3])=="--recovery";
     const bool ejectionTest=argc==4&&std::string_view(argv[3])=="--chamber-ejection";
     const bool retainedTest=(argc==4&&std::string_view(argv[3])=="--retained")||(argc==5&&std::string_view(argv[4])=="--retained");
-    const auto magazineId=argc>=4&&!ammoTest&&!ejectionTest&&!(retainedTest&&argc==4)?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
+    const auto magazineId=argc>=4&&!recoveryTest&&!ammoTest&&!ejectionTest&&!(retainedTest&&argc==4)?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
     const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine.localId==magazineId&&
         (v.receiver==pack.standardReceiver||std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.receiver)!=pack.embeddedMagazineReceivers.end());});
     assert(variant!=pack.variants.end());const auto& profile=variant->profile;
@@ -294,6 +303,41 @@ int main(int argc,char** argv) {
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
+    if(recoveryTest){
+        const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
+        const auto tap=[&]{reloadHeld=true;step();reloadHeld=false;step();};
+        for(bool loaded:{false,true}){
+            rounds=loaded?4u:0u;handAt(100);bind();step();tap();repeat(8);
+            const auto reference=lastDroppedReference;heldReference=reference;step();
+            const auto beforeSpawn=spawned,beforeConsume=consumed,beforeDrop=dropped;
+            for(const auto status:{Status::TargetUnavailable,Status::GenerationMismatch,Status::NotReady,Status::Busy}){
+                guideResult=status;repeat(40);
+                assert(reload.bound()&&slide.bound()&&paperLease&&inputLease&&absent&&heldReference==reference);
+                assert(!guideLease&&!contactLease&&!poseLease&&rounds==(loaded?1u:0u)&&reload.ownsMagazineHand());
+                guideResult=Status::Ok;step();assert(guideLease&&poseLease&&heldReference==reference);
+            }
+            const bool caught=slide.locked();
+            for(const auto status:{paper::api::PaperResultV1::NotReady,paper::api::PaperResultV1::StaleSnapshot}){
+                paperResult=status;repeat(40);assert(reload.bound()&&inputLease&&rightGate&&heldReference==reference&&slide.locked()==caught);
+                // A native reload must not replenish the absent magazine while
+                // PAPER is unavailable. Save/recovery keeps the recorded load.
+                rounds=mag.capacity;assert(reload.captureForSave(slide)&&savedRounds==0&&!(savedFlags&Installed));
+                paperResult=paper::api::PaperResultV1::Ok;step();assert(rounds==(loaded?1u:0u)&&reload.bound()&&guideLease);
+            }
+            assert(spawned==beforeSpawn&&consumed==beforeConsume&&dropped==beforeDrop);
+            // Rebuild the scene using the same saved item state after a hard
+            // failure; the exact loose reference stays in the player's hand.
+            denyInstalledCollision=true;++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
+            assert(reload.update(frame,test::paper,slide).event==SlideEvent::Failed);
+            assert(!(savedFlags&Installed)&&bool(savedFlags&Chamber)==loaded&&heldReference==reference);
+            denyInstalledCollision=false;restoreRecordedAmmo=true;rounds=mag.capacity;bind();step();restoreRecordedAmmo=false;
+            assert(reload.bound()&&absent&&rounds==(loaded?1u:0u)&&heldReference==reference&&guideLease);
+            handAt(mag.travel);repeat(8);handAt(0);repeat(16);
+            assert(!absent&&consumed==beforeConsume+1&&rounds==(loaded?4u:0u));
+            assert(reload.clear());slide.clear();
+        }
+        std::cout<<"PASS: shared/stale magazine drive recovery, PAPER pause, preserved missing magazine and exact-reference reinsertion\n";return 0;
+    }
     if(retainedTest) {
         const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
         const auto tap=[&]{reloadHeld=true;step();reloadHeld=false;step();};
@@ -658,8 +702,8 @@ int main(int argc,char** argv) {
     assert(!reload.bound()&&!carried&&!absent&&!paperLease&&!inputLease&&!leftGate&&!rightGate&&!reservation&&!poseLease);
     failFill=false;reloadHeld=false;bind();step();paperResult=paper::api::PaperResultV1::NotReady;
     ++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;const auto denied=reload.update(frame,test::paper,slide);
-    assert(denied.event==SlideEvent::Failed&&denied.status==static_cast<std::uint32_t>(paperResult));
-    assert(!reload.bound()&&!paperLease&&!inputLease);
+    assert(denied.event!=SlideEvent::Failed&&reload.bound()&&slide.bound()&&inputLease&&rightGate);
+    paperResult=paper::api::PaperResultV1::Ok;step();assert(reload.bound()&&paperLease);
     // A refused collision lease must leave the native object available and
     // unwind only our guide/visual authority; it must not fake a successful seat.
     paperResult=paper::api::PaperResultV1::Ok;rounds=0;bind();step();

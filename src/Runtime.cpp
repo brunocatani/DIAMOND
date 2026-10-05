@@ -125,6 +125,7 @@ void Runtime::resolveForms() {
 
 }
 void Runtime::reset() noexcept {
+    recovering_=false;recoveryDelay_=recoveryInterval_=0;
     magazineRest_.reset();
     checkedWeapon_=checkedComposition_=0;checkedCollision_=0;profile_=nullptr;world_=skeleton_=provider_=0;reported_=-1;faulted_=false;resetPending_=true;
 }
@@ -133,9 +134,20 @@ void Runtime::report(int state,const char* message) {
     reported_=state;spdlog::info("Preflight: {}",message);
 }
 void Runtime::clearMechanisms() {
+    if(reload_.bound()&&!reload_.captureForSave(slide_))spdlog::info("Reload scene leaving its recorded item; retaining the last completed ammunition state");
     native_casing::manual(0);native_ammo_hud::replace(false);ammoUI_.hide();hudAnchor_.clear();
     reportSlide(slide_.clear());cleanupPending_=!reload_.clear();slide_.externalControl(false);
     if(cleanupPending_)report(14,"reload cleanup pending on provider owner thread");
+}
+void Runtime::recover(const rock::api::core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paper,
+    const rock::api::weapon::EquippedWeaponStateV1& weapon) {
+    clearMechanisms();checkedWeapon_=checkedComposition_=0;
+    recoveryInterval_=recovering_?std::min(2.f,recoveryInterval_*2):.25f;
+    recoveryDelay_=recoveryInterval_;recovering_=true;
+    recoveryWeapon_=weapon.weaponFormId;recoveryGeneration_=weapon.weaponGenerationKey;
+    const bool guarded=reload_.guardRecovery(frame,paper,recoveryWeapon_,recoveryGeneration_,profile_&&profile_->mechanism==Mechanism::ManualBolt);
+    report(15,"physical reload interrupted; recovering recorded state automatically");
+    spdlog::info("Reload recovery scheduled on frame loop: weapon={:08X} delay={:.2f}s inputGuard={}",recoveryWeapon_,recoveryDelay_,guarded);
 }
 void Runtime::reportSlide(const SlideUpdate& update) {
     if(update.event==SlideEvent::None)return;
@@ -153,7 +165,11 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
     runtime.magazinePersistence_.applyIdentityEvents();
     if(runtime.reload_.bound()&&!runtime.reload_.ammunitionBound())runtime.reset();
     if(runtime.magazineEpoch_!=runtime.magazinePersistence_.epoch()){runtime.magazineEpoch_=runtime.magazinePersistence_.epoch();runtime.reset();}
-    if(runtime.faulted_){runtime.magazineRest_.suspend(runtime.objectRest_,runtime.rock_.owner());native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.hideMagazineHUD();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();return;}
+    if(runtime.faulted_){
+        runtime.recoveryDelay_=std::max(0.f,runtime.recoveryDelay_-std::clamp(snapshot->deltaSeconds,0.f,.1f));
+        if(runtime.recoveryDelay_>0)return;
+        runtime.reset(); // reacquire through normal identity/lifecycle gates
+    }
     try {
         runtime.samplePalms(*snapshot);
         runtime.pouchGrab_=runtime.pouchInput(*snapshot);
@@ -182,7 +198,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
         const bool failed=!runtime.magazineHands_.update(*snapshot,runtime.reload_.ownsMagazineHand()?runtime.reload_.supplyHand():rock::api::Hand::None,runtime.slide_.operatingHand());
         if(failed&&!runtime.magazineGripFailed_)spdlog::warn("Saved world-magazine grip rejected; released its visual/drive leases");
         runtime.magazineGripFailed_=failed;
-    }catch(...){runtime.magazineRest_.suspend(runtime.objectRest_,runtime.rock_.owner());native_casing::manual(0);native_ammo_hud::replace(false);runtime.ammoUI_.hide();runtime.hideMagazineHUD();runtime.slide_.clear();runtime.reload_.clear();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;OutputDebugStringA("DIAMOND reload control stopped after callback failure\n");}
+    }catch(...){runtime.magazineRest_.suspend(runtime.objectRest_,runtime.rock_.owner());runtime.clearMechanisms();runtime.hideMagazineHUD();runtime.magazineHands_.clear();runtime.pouch_.detach();runtime.pouchUI_.hide();runtime.faulted_=true;runtime.recoveryDelay_=.25f;spdlog::error("DIAMOND callback failed; preserving recorded ammunition and retrying through lifecycle admission");}
 }
 void Runtime::prepareSave() {
     auto lock=magazinePersistence_.pauseFrames();
@@ -357,10 +373,19 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
         composition.weaponGenerationKey!=equipped.weaponGenerationKey||!composition.compositionSignature){clearMechanisms();checkedWeapon_=0;report(4,"waiting for weapon composition");return;}
     SampleV1 partsSample;
     if(parts_->getSample(rock_.owner(),&partsSample)!=Status::Ok){clearMechanisms();checkedWeapon_=0;report(4,"waiting for weapon-part publication");return;}
+    if(recovering_&&(recoveryWeapon_!=equipped.weaponFormId||recoveryGeneration_!=equipped.weaponGenerationKey)){
+        recovering_=false;recoveryDelay_=recoveryInterval_=0;
+    }
+    if(recovering_){
+        (void)reload_.guardRecovery(snapshot,paperState,equipped.weaponFormId,equipped.weaponGenerationKey,profile_&&profile_->mechanism==Mechanism::ManualBolt);
+        recoveryDelay_=std::max(0.f,recoveryDelay_-std::clamp(snapshot.deltaSeconds,0.f,.1f));
+        if(recoveryDelay_>0)return;
+    }
     if(checkedWeapon_==composition.weaponGenerationKey&&checkedComposition_==composition.compositionSignature&&checkedCollision_==partsSample.collisionGeneration){
         const bool fullReload=reload_.bound(),wasBound=slide_.bound();const auto update=fullReload?reload_.update(snapshot,paperState,slide_,pouchGrab_,hudPalms_[1]?&*hudPalms_[1]:nullptr,hudPalms_[0]?&*hudPalms_[0]:nullptr):slide_.update(snapshot,paperState);reportSlide(update);
-        if(fullReload&&update.event==SlideEvent::Failed){clearMechanisms();report(15,"reload stopped; redraw/reconfigure after resolving the logged failure");return;}
+        if(fullReload&&update.event==SlideEvent::Failed){recover(snapshot,paperState,equipped);return;}
         if((wasBound||update.event==SlideEvent::Cancelled)&&!slide_.bound())checkedWeapon_=0;
+        if(fullReload&&recovering_){recovering_=false;recoveryInterval_=0;spdlog::info("Reload recovered automatically weapon={:08X}",equipped.weaponFormId);}
         return;
     }
     clearMechanisms();
@@ -369,13 +394,13 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     std::uint32_t count{};
     if(weapon_->copyWeaponCompositionEntriesV1(rock_.owner(),entries.data(),static_cast<std::uint32_t>(entries.size()),&count)!=Status::Ok||count>entries.size())return;
     const auto selection=selectContentVariant(catalog_,composition,std::span(entries).first(count));
-    if(selection.ambiguous){pack_=nullptr;forms_=nullptr;profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;report(5,"multiple reload packs claim this configuration; interaction is disabled until the conflict is resolved");return;}
+    if(selection.ambiguous){recovering_=false;pack_=nullptr;forms_=nullptr;profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;report(5,"multiple reload packs claim this configuration; interaction is disabled until the conflict is resolved");return;}
     const int selected=selection.variant;
     if(selected<0){
         profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
         report(5,"equipped magazine is unsupported, missing or ambiguous");
         for(const auto& entry:std::span(entries).first(count))spdlog::info("Equipped mod {:08X} attachPoint={:08X} flags={}",entry.omodFormId,entry.attachPointFormId,entry.flags);
-        return;
+        recovering_=false;return;
     }
     const auto* selectedWeapon=&catalog_[selection.index];pack_=&selectedWeapon->pack;forms_=&selectedWeapon->forms;
     profile_=&pack_->variants[static_cast<std::size_t>(selected)].profile;
@@ -391,8 +416,8 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     if(resolved.status!=SourceBindingStatus::Ready) {
         report(7,"native slide binding incomplete; control remains inactive");
         spdlog::warn("Slide sources status={} failedTrack={} colliders={} catalog={}",static_cast<unsigned>(resolved.status),resolved.failedTrack,resolved.count,copied);
-        for(std::uint32_t n=0;n<copied;++n)spdlog::info("Source key={} parent={} body={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].bodyId,sources_[n].name);
-        return;
+        if(!recovering_)for(std::uint32_t n=0;n<copied;++n)spdlog::info("Source key={} parent={} body={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].bodyId,sources_[n].name);
+        recover(snapshot,paperState,equipped);return;
     }
     SlideBinding binding;binding.generation=equipped.weaponGenerationKey;binding.weaponForm=equipped.weaponFormId;
     binding.anchorKey=resolved.anchor;binding.trackKeys=resolved.tracks;
@@ -400,7 +425,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     if(profile_->mechanism==Mechanism::ManualBolt&&!casingReady_){report(16,"manual bolt casing event unavailable; weapon authority not acquired");return;}
     const auto& targets=resolved.targets;const auto targetCount=resolved.count;
     const auto status=slide_.bind(*profile_,binding,std::span(targets).first(targetCount));
-    if(status!=Status::Ok){report(11,"slide grab target admission failed");spdlog::warn("Slide bind status={} colliders={}",static_cast<unsigned>(status),targetCount);return;}
+    if(status!=Status::Ok){report(11,"slide grab target admission failed");spdlog::warn("Slide bind status={} colliders={}",static_cast<unsigned>(status),targetCount);recover(snapshot,paperState,equipped);return;}
     if(profile_->grabPoints){
         spdlog::info("Operating grab locations registered: points={} source={} generation={}; whole-part acquisition disabled",profile_->grabPoints->size(),binding.trackKeys[profile_->slideTrack],binding.generation);
         for(const auto& point:*profile_->grabPoints)spdlog::info("Grab location '{}' xyz=({:.4f},{:.4f},{:.4f}) radius={:.2f} hands={}",point.name,point.position[0],point.position[1],point.position[2],point.radius,point.hands);
@@ -415,7 +440,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
             target.sourceKey,target.bodyId,static_cast<unsigned>(result),resolution.matched,resolution.winningOwnerToken,resolution.groupId,static_cast<unsigned>(resolution.grabMode),won);
         accepted=accepted&&won;
     }
-    if(!accepted){clearMechanisms();report(12,"ROCK did not grant every slide grab target");return;}
+    if(!accepted){report(12,"ROCK did not grant every slide grab target");recover(snapshot,paperState,equipped);return;}
     const auto& magazineRecord=pack_->variants[static_cast<std::size_t>(selected)].magazine;
     const auto& magazines=selectedWeapon->magazines;const auto& sounds=selectedWeapon->sounds;
     const auto magazine=std::find_if(magazines.begin(),magazines.end(),[&](const auto& value){return value.record==magazineRecord;});
@@ -424,8 +449,8 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
         if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds.end()?nullptr:&*sound)) {
             // One dump per binding attempt, like operating-source rejection.
             // Preserve the real ancestry when a native clone cannot be built.
-            for(std::uint32_t n=0;n<copied;++n)spdlog::info("Reload source key={} parent={} body={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].bodyId,sources_[n].name);
-            clearMechanisms();report(13,"reload scene/native binding failed; no physical reload authority acquired");return;
+            if(!recovering_)for(std::uint32_t n=0;n<copied;++n)spdlog::info("Reload source key={} parent={} body={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].bodyId,sources_[n].name);
+            report(13,"reload scene/native binding failed; retrying native scene admission");recover(snapshot,paperState,equipped);return;
         }
         slide_.externalControl(true);
     }else spdlog::info("No authored left-hand magazine grip; retaining slide-only behavior for {:06X}",magazineRecord.localId);
@@ -433,6 +458,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     report(8,"slide grab and full follower motion ready");
     const bool fullReload=reload_.bound();
     const auto update=fullReload?reload_.update(snapshot,paperState,slide_,pouchGrab_,hudPalms_[1]?&*hudPalms_[1]:nullptr,hudPalms_[0]?&*hudPalms_[0]:nullptr):slide_.update(snapshot,paperState);reportSlide(update);
-    if(fullReload&&update.event==SlideEvent::Failed){clearMechanisms();report(15,"reload stopped; redraw/reconfigure after resolving the logged failure");}
+    if(fullReload&&update.event==SlideEvent::Failed){recover(snapshot,paperState,equipped);return;}
+    if(fullReload&&recovering_){recovering_=false;recoveryInterval_=0;spdlog::info("Reload recovered automatically weapon={:08X}",equipped.weaponFormId);}
 }
 }

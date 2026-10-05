@@ -43,6 +43,7 @@ namespace diamond {
             std::span<const rock::api::weaponparts::WeaponPartTargetV1> targets) noexcept;
         SlideUpdate update(const rock::api::core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState);
         SlideUpdate clear() noexcept;
+        bool suspend() noexcept {return releaseControl()==0;}
         bool bound() const noexcept {return profile_!=nullptr;}
         float progress() const noexcept {return motion_.progress();}
         float boltProgress() const noexcept {return mechanism()==Mechanism::ChargingHandle?boltPull_:motion_.progress();}

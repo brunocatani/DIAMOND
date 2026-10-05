@@ -33,11 +33,13 @@ namespace diamond {
             const rock::api::Transform* leftPalm=nullptr,const rock::api::Transform* rightPalm=nullptr);
         // Until a queued supply is adopted, ordinary world-magazine posing can
         // handle its actual grab. Only the active insertion path owns the hand.
-        bool ownsMagazineHand() const noexcept {return insertedHold_||mountedHeld_||withdrawing_||retainedHandoff_||magazine_.carried();}
+        bool ownsMagazineHand() const noexcept {return magazineWait_!=rock::api::Status::Ok||insertedHold_||mountedHeld_||withdrawing_||retainedHandoff_||magazine_.carried();}
         rock::api::Hand supplyHand() const noexcept {return magazineHand_;}
         bool supportsRightMagazine() const noexcept {return profile_&&profile_->rightGrip.hand==rock::api::Hand::Right;}
         bool canSupplyMagazine() const noexcept {return profile_&&!ownsMagazineHand()&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
         bool clear() noexcept;
+        bool guardRecovery(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,
+            std::uint32_t weapon,std::uint64_t generation,bool manualCycle);
         bool bound() const noexcept {return profile_!=nullptr;}
         WeaponAmmo ammo() const noexcept {
             const bool present=magazine_.phase()==MagazinePhase::Seated;
@@ -49,6 +51,8 @@ namespace diamond {
         bool clearAuthoredHand() noexcept;
         bool leaseAuthoredHand(const rock::api::core::SnapshotV1&,const rock::api::Transform& magazineWorld);
         bool grabHeld(bool validHand) const noexcept;
+        bool waitForMagazine(rock::api::Status);
+        rock::api::Status updateMagazineCollision();
         bool configureMountedTargets(std::span<const rock::api::weaponparts::SourceV1>);
         bool clearMountedTargets() noexcept;
         bool reserveMagazineHand(const rock::api::core::SnapshotV1&);
@@ -92,6 +96,8 @@ namespace diamond {
         std::uint32_t mountedTargetCount_{},cooldownReference_{};
         bool mountedTargetsActive_{},mountedHeld_{},withdrawing_{},retainedHandoff_{},abandonHandoff_{},abandonRelease_{},reservationLease_{};
         bool insertedHold_{},authoredHandLease_{};
+        rock::api::Status magazineWait_{rock::api::Status::Ok};
+        bool paperWaiting_{};
         Point withdrawalStart_{};
         float withdrawalDistance_{},handoffSeconds_{},captureCooldown_{};
         // Bounded evidence for the installed-grip -> loose-reference handoff.

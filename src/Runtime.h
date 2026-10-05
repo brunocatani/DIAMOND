@@ -36,6 +36,8 @@ namespace diamond {
         void report(int state,const char* message);
         void reportSlide(const SlideUpdate& update);
         void clearMechanisms();
+        void recover(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,
+            const rock::api::weapon::EquippedWeaponStateV1&);
         bool pouchInput(const rock::api::core::SnapshotV1&);
         void samplePalms(const rock::api::core::SnapshotV1&);
         void updateAmmoHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
@@ -73,6 +75,10 @@ namespace diamond {
         std::uint32_t world_{},skeleton_{},provider_{};
         int reported_{-1};
         bool faulted_{};
+        bool recovering_{};
+        float recoveryDelay_{},recoveryInterval_{};
+        std::uint32_t recoveryWeapon_{};
+        std::uint64_t recoveryGeneration_{};
         bool resetPending_{};
         SlideDriver slide_;
         MagazinePersistence magazinePersistence_;
