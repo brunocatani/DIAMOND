@@ -22,35 +22,29 @@ std::string readFile(const fs::path& path){std::ifstream stream(path,std::ios::b
 void writeFile(const fs::path& path,const std::string& bytes){fs::create_directories(path.parent_path());std::ofstream(path,std::ios::binary)<<bytes;}
 Json readJson(const fs::path& path){return Json::parse(readFile(path));}
 // Assembles the Data view Maker's builder installs, from the frozen testbed
-// fixtures. DIAMOND verifies ESP and model digests, never their contents, so
-// placeholder bytes exercise the complete generated-catalog contract.
+// fixtures. DIAMOND never reads finished models or the generated ESP's bytes,
+// so placeholder bytes exercise the complete generated-catalog contract.
 std::map<std::string,std::string> install(const fs::path& fixtures,const fs::path& data) {
-    std::map<std::string,std::string> names;Json packs=Json::object(),objects=Json::object();std::uint32_t form=0x800;
+    std::map<std::string,std::string> names;Json objects=Json::object(),ids=Json::array();std::uint32_t form=0x800;
     for(const std::string name:testbeds) {
-        const auto metadata=readJson(fixtures/(name+"Pack.json"));const auto id=metadata.at("id").get<std::string>();names[id]=name;
-        Json files=Json::object(),weapon={{"template",metadata.at("template")},{"sourceRequirements",metadata.at("sourceRequirements")},{"magazineObjects",metadata.at("magazineObjects")}};
+        const auto metadata=readJson(fixtures/(name+"Pack.json"));const auto id=metadata.at("id").get<std::string>();names[id]=name;ids.push_back(id);
+        Json files=Json::array(),weapon={{"template",metadata.at("template")},{"magazineObjects",metadata.at("magazineObjects")}};
         for(const auto& [kind,suffix]:std::array<std::pair<const char*,const char*>,4>{{{"profiles",""},{"magazines","Magazines"},{"sounds","Sounds"},{"grabs","Grabs"}}}) {
-            const auto path=packsPath+id+"/"+kind+".json";const auto bytes=readFile(fixtures/(name+suffix+".json"));
-            writeFile(data/path,bytes);files[path]=diamond::contentSha256(bytes);weapon[kind]=path;
+            const auto path=packsPath+id+"/"+kind+".json";
+            writeFile(data/path,readFile(fixtures/(name+suffix+".json")));files.push_back(path);weapon[kind]=path;
         }
         for(const auto& [object,objectName]:metadata.at("objects").items()) {
-            const auto model="DIAMOND/Packs/"+object+".nif",bytes="model "+object;
-            writeFile(data/"Meshes"/model,bytes);files["Meshes/"+model]=diamond::contentSha256(bytes);
+            const auto model="DIAMOND/Packs/"+object+".nif";
+            writeFile(data/"Meshes"/model,"model "+object);files.push_back("Meshes/"+model);
             char key[32];std::snprintf(key,sizeof key,"DIAMOND_Generated.esp:%06x",form++);
-            objects[object]={{"form",key},{"model",model},{"modelSha256",diamond::contentSha256(bytes)},{"name",objectName},{"active",true}};
+            objects[object]={{"form",key},{"model",model},{"name",objectName},{"active",true}};
         }
-        const auto manifest=Json{{"format","diamond-content-pack"},{"version",1},{"id",id},{"files",files},{"weapons",Json::array({weapon})}}.dump();
-        writeFile(data/(packsPath+id+"/manifest.json"),manifest);packs[id]=diamond::contentSha256(manifest);
+        writeFile(data/(packsPath+id+"/manifest.json"),Json{{"format","diamond-content-pack"},{"version",1},{"id",id},{"files",files},{"weapons",Json::array({weapon})}}.dump());
     }
-    const std::string plugin="placeholder generated plugin";writeFile(data/"DIAMOND_Generated.esp",plugin);
+    writeFile(data/"DIAMOND_Generated.esp","placeholder generated plugin");
     writeFile(data/bindingsPath,Json{{"format","diamond-object-bindings"},{"version",1},{"plugin","DIAMOND_Generated.esp"},
-        {"pluginSha256",diamond::contentSha256(plugin)},{"packs",packs},{"objects",objects}}.dump());
+        {"packs",ids},{"objects",objects}}.dump());
     return names;
-}
-// Rewrites a manifest and records its digest in the bindings, as a rebuild would.
-void rebind(const fs::path& data,const std::string& id,const Json& manifest) {
-    const auto bytes=manifest.dump();writeFile(data/(packsPath+id+"/manifest.json"),bytes);
-    auto bindings=readJson(data/bindingsPath);bindings["packs"][id]=diamond::contentSha256(bytes);writeFile(data/bindingsPath,bindings.dump());
 }
 std::string issueFor(const diamond::ContentCatalog& catalog,std::string_view pack) {
     const auto found=std::find_if(catalog.issues.begin(),catalog.issues.end(),[&](const auto& issue){return issue.packId==pack;});
@@ -68,8 +62,6 @@ int main(int argc,char** argv) {
             const auto original=diamond::loadSlidePack(source/(entry.packId.substr(8)+".json"));
             const auto grips=diamond::loadMagazines(source/(entry.packId.substr(8)+"Magazines.json"));
             assert(original.weapon==entry.profile.weapon&&original.variants.size()==entry.profile.variants.size());
-            assert(entry.variantSources.size()==entry.profile.variants.size());
-            for(const auto& requirements:entry.variantSources)assert(!requirements.empty());
             assert(grips.size()==entry.magazines.size());
             for(std::size_t i=0;i<grips.size();++i) {
                 const auto& a=grips[i];const auto& b=entry.magazines[i];
@@ -115,10 +107,10 @@ int main(int argc,char** argv) {
         auto direct=diamond::loadSlidePack(fixtures/(name+".json"));std::vector<diamond::GrabLocations> points;
         for(const auto& point:diamond::loadGrabLocations(fixtures/(name+"Grabs.json")))if(diamond::matchesGrabSource(direct,point))points.push_back(point);
         diamond::applyGrabLocations(direct,points);
-        assert(direct.weapon==entry.profile.weapon&&direct.variants.size()==entry.profile.variants.size()&&entry.variantSources.size()==direct.variants.size());
+        assert(direct.weapon==entry.profile.weapon&&direct.variants.size()==entry.profile.variants.size());
         for(std::size_t i=0;i<direct.variants.size();++i) {
             const auto& x=direct.variants[i].profile;const auto& y=entry.profile.variants[i].profile;
-            assert(x.grabPoints.has_value()==y.grabPoints.has_value()&&x.tracks.size()==y.tracks.size()&&!entry.variantSources[i].empty());
+            assert(x.grabPoints.has_value()==y.grabPoints.has_value()&&x.tracks.size()==y.tracks.size());
             if(x.grabPoints){assert(x.grabPoints->size()==y.grabPoints->size());for(std::size_t k=0;k<x.grabPoints->size();++k)assert((*x.grabPoints)[k].id==(*y.grabPoints)[k].id&&(*x.grabPoints)[k].position==(*y.grabPoints)[k].position);}
         }
         for(const auto& magazine:entry.magazines) {
@@ -134,33 +126,44 @@ int main(int argc,char** argv) {
     writeFile(packs/"bad.pack/manifest.json",R"({"format":"invalid","version":99})");
     auto next=diamond::loadContentCatalog(packs,data);
     assert(next.weapons.size()==12&&next.issues.size()==1);
-    const auto stolen=packsPath+"testbed.glock/profiles.json";const auto stolenDigest=diamond::contentSha256(readFile(data/stolen));
-    rebind(data,"bad.pack",{{"format","diamond-content-pack"},{"version",1},{"id","bad.pack"},{"files",{{stolen,stolenDigest}}},{"weapons",Json::array()}});
+    // A pack reads only its own files.
+    const auto badPack=[&](const std::string& profiles){
+        writeFile(packs/"bad.pack/manifest.json",Json{{"format","diamond-content-pack"},{"version",1},{"id","bad.pack"},
+            {"weapons",Json::array({{{"template","pistol.slide-detachable.v1"},{"profiles",profiles}}})}}.dump());};
+    badPack(packsPath+"testbed.glock/profiles.json");
     next=diamond::loadContentCatalog(packs,data);
     assert(next.weapons.size()==12&&issueFor(next,"bad.pack")=="Content file is outside its pack namespace");
-    rebind(data,"bad.pack",{{"format","diamond-content-pack"},{"version",1},{"id","bad.pack"},{"files",{{packsPath+"bad.pack/../testbed.glock/profiles.json",stolenDigest}}},{"weapons",Json::array()}});
+    badPack(packsPath+"bad.pack/../testbed.glock/profiles.json");
     next=diamond::loadContentCatalog(packs,data);
     assert(next.weapons.size()==12&&issueFor(next,"bad.pack")=="Pack path escapes its namespace");
-    writeFile(data/stolen,"{}");
-    next=diamond::loadContentCatalog(packs,data);
-    assert(next.weapons.size()==11&&issueFor(next,"testbed.glock")=="Content differs from its manifest; re-export the complete pack");
     auto manifest=readJson(packs/"testbed.m1a/manifest.json");manifest["weapons"][0]["template"]="future.unsupported.v1";
     writeFile(packs/"testbed.m1a/manifest.json",manifest.dump());
     next=diamond::loadContentCatalog(packs,data);
-    assert(next.weapons.size()==10&&issueFor(next,"testbed.m1a")=="Pack and generated object bindings are from different builds");
-    rebind(data,"testbed.m1a",manifest);
-    next=diamond::loadContentCatalog(packs,data);
-    assert(next.weapons.size()==10&&issueFor(next,"testbed.m1a")=="Unsupported reload template/version");
-    // A replaced finished model deactivates only the pack that ships it.
+    assert(next.weapons.size()==11&&issueFor(next,"testbed.m1a")=="Unsupported reload template/version");
+    // No hash verification (owner, 2026-10-05): a rewritten behavior
+    // document, a replaced finished model and a rebuilt generated ESP keep
+    // every pack active, and so do digest fields written by older exports.
+    const auto glock=data/(packsPath+"testbed.glock/profiles.json");writeFile(glock,readJson(glock).dump(2));
     const auto bindings=readJson(data/bindingsPath);
     const auto model=std::find_if(bindings["objects"].begin(),bindings["objects"].end(),[](const auto& object){return object["model"].template get<std::string>().starts_with("DIAMOND/Packs/testbed.ru556/");});
     assert(model!=bindings["objects"].end());
     std::ofstream(data/"Meshes"/(*model)["model"].get<std::string>(),std::ios::binary|std::ios::app)<<'x';
-    next=diamond::loadContentCatalog(packs,data);
-    assert(next.weapons.size()==9&&issueFor(next,"testbed.ru556")=="Content differs from its manifest; re-export the complete pack");
-    // A stale generated ESP invalidates every installed pack.
     std::ofstream(data/"DIAMOND_Generated.esp",std::ios::binary|std::ios::app)<<'x';
+    auto older=readJson(packs/"testbed.l118a2/manifest.json");older["files"]=Json{{packsPath+"testbed.l118a2/profiles.json",std::string(64,'0')}};
+    older["weapons"][0]["sourceRequirements"]=Json::array();writeFile(packs/"testbed.l118a2/manifest.json",older.dump());
+    auto stamped=bindings;stamped["pluginSha256"]=std::string(64,'0');
+    for(auto& object:stamped["objects"])object["modelSha256"]=std::string(64,'0');
+    writeFile(data/bindingsPath,stamped.dump());
     next=diamond::loadContentCatalog(packs,data);
-    assert(next.weapons.empty()&&issueFor(next,"testbed.timberwolf")=="Generated ESP and object bindings are from different builds");
-    std::cout<<"PASS twelve generated packs, 852 variants, 135 magazines, 270 bound objects, moving grab preservation, isolated digest/namespace/template/model rejection and stale ESP rejection\n";
+    for(const auto& issue:next.issues)if(issue.packId!="bad.pack"&&issue.packId!="testbed.m1a")std::cerr<<issue.packId<<": "<<issue.message<<'\n';
+    assert(next.weapons.size()==11);
+    // A missing finished model deactivates only the pack that ships it.
+    fs::remove(data/"Meshes"/(*model)["model"].get<std::string>());
+    next=diamond::loadContentCatalog(packs,data);
+    assert(next.weapons.size()==10&&issueFor(next,"testbed.ru556")=="Finished magazine model is missing");
+    // Without the generated ESP no pack can bind its world objects.
+    fs::remove(data/"DIAMOND_Generated.esp");
+    next=diamond::loadContentCatalog(packs,data);
+    assert(next.weapons.empty()&&issueFor(next,"testbed.timberwolf")=="The generated ESP is missing");
+    std::cout<<"PASS twelve generated packs, 852 variants, 135 magazines, 270 bound objects, moving grab preservation, isolated namespace/template/model rejection, and no digest checks on documents, models or the ESP\n";
 }

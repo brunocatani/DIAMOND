@@ -8,7 +8,6 @@
 #include "AmmoUI.h"
 #include "PalmSample.h"
 #include "MagazineHands.h"
-#include "ContentSources.h"
 #include "MagazinePersistence.h"
 #include "MagazineRest.h"
 #include <ROCK/Client.h>
@@ -43,7 +42,7 @@ namespace diamond {
         void updateMagazineHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
         void hideMagazineHUD() noexcept;
         void updateMagazineRest(const rock::api::core::SnapshotV1&);
-        struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;std::vector<std::vector<ContentSource>> variantSources;};
+        struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;};
         std::vector<WeaponEntry> catalog_;
         const SlidePack* pack_{};
         const Profile* profile_{};

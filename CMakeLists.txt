@@ -20,10 +20,10 @@ add_subdirectory("${COMMON_LIB_F4VR_PATH}/CommonLibF4" "CommonLibF4" EXCLUDE_FRO
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
 
-add_library(DiamondProfile STATIC src/Profile.cpp src/WeaponPack.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/PouchConfig.cpp src/ReloadSounds.cpp src/GrabLocations.cpp src/ContentCatalog.cpp src/ContentSources.cpp)
+add_library(DiamondProfile STATIC src/Profile.cpp src/WeaponPack.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/PouchConfig.cpp src/ReloadSounds.cpp src/GrabLocations.cpp src/ContentCatalog.cpp)
 target_compile_features(DiamondProfile PUBLIC cxx_std_23)
 target_include_directories(DiamondProfile PUBLIC src include "${RPS_SDK_ROOT}/SDK/ROCK/include")
-target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json bcrypt)
+target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json)
 
 set(IMGUI "${WORKSPACE_ROOT}/../devtools/imgui")
 add_library(DiamondUI STATIC src/PouchUI.cpp src/AmmoUI.cpp "${IMGUI}/imgui.cpp" "${IMGUI}/imgui_draw.cpp" "${IMGUI}/imgui_tables.cpp" "${IMGUI}/imgui_widgets.cpp" "${IMGUI}/backends/imgui_impl_dx11.cpp")
@@ -33,7 +33,7 @@ target_compile_definitions(DiamondUI PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(DiamondUI PRIVATE /utf-8 /MP2)
 target_link_libraries(DiamondUI PUBLIC DiamondProfile PRIVATE spdlog::spdlog d3d11 d3dcompiler)
 
-add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeAmmoHUD.cpp src/NativeMagazineHUD.cpp src/NativeCasing.cpp src/NativeResources.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/MagazinePersistence.cpp src/exports.def)
+add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeAmmoHUD.cpp src/NativeMagazineHUD.cpp src/NativeCasing.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/MagazinePersistence.cpp src/exports.def)
 target_compile_features(DIAMOND PRIVATE cxx_std_23)
 target_compile_definitions(DIAMOND PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 target_include_directories(DIAMOND PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")
@@ -65,11 +65,6 @@ target_link_libraries(DiamondProfileCheck PRIVATE DiamondProfile nlohmann_json::
 enable_testing()
 # Frozen authored data from the twelve published testbed packs.
 set(DIAMOND_FIXTURES "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/testbeds")
-add_executable(DiamondContentSourceTests tests/ContentSourceTests.cpp)
-target_link_libraries(DiamondContentSourceTests PRIVATE DiamondProfile)
-target_compile_options(DiamondContentSourceTests PRIVATE /UNDEBUG)
-add_dependencies(DIAMOND DiamondContentSourceTests)
-add_test(NAME DiamondContentSourceTests COMMAND DiamondContentSourceTests)
 add_executable(DiamondContentTests tests/ContentTests.cpp)
 target_link_libraries(DiamondContentTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
 target_compile_options(DiamondContentTests PRIVATE /UNDEBUG)

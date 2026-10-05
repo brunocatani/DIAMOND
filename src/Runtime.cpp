@@ -7,7 +7,6 @@
 #include "LoadedFormID.h"
 #include "ContentCatalog.h"
 #include "ContentSelection.h"
-#include "NativeResources.h"
 #include <Windows.h>
 #include <spdlog/spdlog.h>
 #include <cstring>
@@ -30,7 +29,7 @@ void Runtime::load(const std::filesystem::path& path) {
     for(const auto& issue:content.issues)spdlog::error("Content {} rejected: {}",issue.packId,issue.message);
     for(auto& entry:content.weapons) {
         spdlog::info("Imported content {} template={} variants={} magazines={}",entry.packId,entry.templateId,entry.profile.variants.size(),entry.magazines.size());
-        catalog_.push_back({std::move(entry.profile),{},std::move(entry.magazines),std::move(entry.sounds),std::move(entry.variantSources)});
+        catalog_.push_back({std::move(entry.profile),{},std::move(entry.magazines),std::move(entry.sounds)});
     }
 }
 
@@ -99,7 +98,6 @@ void Runtime::resolveForms() {
     forms_=nullptr;pack_=nullptr;reset();
     auto* handler=RE::TESDataHandler::GetSingleton();if(!handler)return;
     const auto resolve=[&](const FormKey& key){return loadedFormID<RE::TESForm>(*handler,key);};
-    ContentSourceAudit sourceAudit(readNativeSource);
     for(auto& entry:catalog_) {
         entry.forms={};auto& forms=entry.forms;
         const bool matchesOverride=!entry.pack.overrideMarker.localId||((resolve(entry.pack.overrideMarker)!=0)==entry.pack.requiresOverride);
@@ -112,12 +110,7 @@ void Runtime::resolveForms() {
         for(const auto& key:entry.pack.embeddedMagazineReceivers){const auto id=resolve(key);if(!id)forms.weapon=0;forms.embeddedMagazineReceivers.push_back(id);}
         for(const auto& key:entry.pack.blockedMods){const auto id=resolve(key);if(!id)forms.weapon=0;forms.blockedMods.push_back(id);}
         for(const auto& key:entry.pack.magazineCollections){const auto id=resolve(key);if(!id)forms.weapon=0;forms.magazineCollections.push_back(id);}
-        std::set<std::string> sourceIssues;
-        for(std::size_t index=0;index<entry.pack.variants.size();++index){const auto& v=entry.pack.variants[index];
-            const auto issue=entry.variantSources.empty()?std::string():sourceAudit.verify(entry.variantSources[index]);
-            if(!issue.empty()){sourceIssues.insert(issue);forms.variants.push_back({});}
-            else forms.variants.push_back({resolve(v.receiver),resolve(v.magazine),v.operatingPart.localId?resolve(v.operatingPart):0});}
-        for(const auto& issue:sourceIssues)spdlog::error("Authored configurations for {} {:06X} rejected: {}",entry.pack.weapon.plugin,entry.pack.weapon.localId,issue);
+        for(const auto& v:entry.pack.variants)forms.variants.push_back({resolve(v.receiver),resolve(v.magazine),v.operatingPart.localId?resolve(v.operatingPart):0});
         spdlog::info("Resolved {} {:06X}: liveWeapon={:08X} variants={}",entry.pack.weapon.plugin,entry.pack.weapon.localId,forms.weapon,forms.variants.size());
     }
     std::array<WorldMagazineGrip,MagazineHands::kMaxProfiles> grips{};std::size_t gripCount{};magazineTypeCount_=0;

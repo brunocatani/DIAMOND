@@ -1,7 +1,6 @@
 #pragma once
 #include "Magazine.h"
 #include "ReloadSounds.h"
-#include "ContentSources.h"
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -12,7 +11,6 @@ struct ContentWeapon {
     SlidePack profile;
     std::vector<MagazineProfile> magazines;
     std::vector<SoundProfile> sounds;
-    std::vector<std::vector<ContentSource>> variantSources;
 };
 struct ContentIssue {std::string packId,message;};
 struct ContentCatalog {
@@ -21,6 +19,8 @@ struct ContentCatalog {
 };
 // Called during startup, before any runtime lease is acquired. Each manifest
 // owns its files and fails independently. dataRoot is the effective Data view
-// holding the generated ESP, its object bindings and finished models.
+// holding the generated ESP, its object bindings and finished models. No file
+// is compared with a digest (owner, 2026-10-05); digest fields in packs made
+// before that are ignored.
 ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot);
 }

@@ -88,8 +88,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         for(const auto& s:pack.slots){const auto& selected=s.name=="Receiver"?variant.receiver:s.name=="Magazine"?variant.magazine:variant.operatingPart;
             require(std::find(s.records.begin(),s.records.end(),selected)!=s.records.end(),"Variant is outside its selector catalog");}
         require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& x){return x.receiver==variant.receiver&&x.magazine==variant.magazine&&x.operatingPart==variant.operatingPart;}),"Duplicate weapon receiver/magazine/operating variant");
-        p.weapon=pack.weapon;p.mods={variant.receiver,variant.magazine};p.recipeId=v.at("recipeId");p.animation=v.at("animation");p.animationHash=v.at("animationSha256");
-        require(p.animationHash.size()==64&&p.animationHash.find_first_not_of("0123456789abcdefABCDEF")==std::string::npos,"Invalid animation digest");
+        p.weapon=pack.weapon;p.mods={variant.receiver,variant.magazine};p.recipeId=v.at("recipeId");p.animation=v.at("animation");
         const std::string type=j.at("mechanism");
         if(type=="ar15")p.mechanism=Mechanism::ChargingHandle;
         else if(type=="m1a")p.mechanism=Mechanism::OperatingHandle;

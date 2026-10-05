@@ -47,7 +47,7 @@ namespace diamond {
             float radius{};
             std::uint32_t hands{};
         };
-        std::string recipeId, animation, animationHash;
+        std::string recipeId, animation;
         FormKey weapon;
         std::vector<FormKey> mods;
         std::vector<Track> tracks;

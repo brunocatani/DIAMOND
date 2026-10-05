@@ -106,8 +106,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
         require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==variant.receiver&&v.magazine==variant.magazine;}),"Duplicate variant selector");
         auto& p=variant.profile;const auto& source=data.at("source");p.weapon=form(source.at("weaponRecord"));
         require(p.weapon==pack.weapon,"Mismatched weapon in slide pack");p.recipeId=text(data.at("recipeId"));
-        p.animation=text(source.at("animation"));p.animationHash=text(source.at("animationSha256"));
-        require(p.animationHash.size()==64&&p.animationHash.find_first_not_of("0123456789abcdefABCDEF")==std::string::npos,"Invalid source animation digest");
+        p.animation=text(source.at("animation"));
         const auto& mods=source.at("mods");require(mods.is_array()&&!mods.empty()&&mods.size()<=64,"Invalid profile mod list");
         for(const auto& mod:mods){auto key=form(mod.at("record"));require(std::find(catalog.begin(),catalog.end(),key)!=catalog.end()&&std::find(p.mods.begin(),p.mods.end(),key)==p.mods.end(),"Unknown/duplicate profile mod");p.mods.push_back(std::move(key));}
         for(const auto& key:{variant.receiver,variant.magazine})require(std::find(p.mods.begin(),p.mods.end(),key)!=p.mods.end(),"Selector absent from sampled configuration");

@@ -36,7 +36,6 @@ int main(int argc,char** argv) {
     rejects([](auto& d){d["version"]=2;});
     rejects([](auto& d){d["weapon"]="Other.esp:123";});
     rejects([](auto& d){d["profiles"][0]["source"]["weaponRecord"]="Other.esp:123";});
-    rejects([](auto& d){d["profiles"][0]["source"]["animationSha256"]="bad";});
     rejects([](auto& d){d["profiles"][0]["space"]="world";});
     rejects([](auto& d){d["profiles"][0]["openFrame"]=99;});
     rejects([](auto& d){d["profiles"][0]["openFrame"]=.5;});
