@@ -14,6 +14,7 @@ int main(int argc,char** argv) {
     assert(argc==2);const std::filesystem::path path=argv[1];std::filesystem::remove(path);
     const auto config=loadPouchConfig(path,true);
     assert((config.ammoHudOffset==Point{0,0,6}));
+    assert((config.indicatorOffset==Point{0,0,8})&&config.indicatorFacePlayer&&validTransform(config.indicatorRotation));
     const auto read=[&]{std::ifstream input(path);return std::string(std::istreambuf_iterator<char>(input),{});};
     const auto created=read();assert(created.find("fUpGame = 6.7656")!=std::string::npos);
     loadPouchConfig(path,true);assert(read()==created); // Existing files are never regenerated.
@@ -31,11 +32,16 @@ int main(int argc,char** argv) {
     assert(!gesture.update(true,false,true,true));assert(gesture.update(true,true,true,true));
     for(int i=0;i<20;++i)assert(!gesture.update(true,true,true,true));
     assert(!gesture.update(true,false,false,true));assert(!gesture.update(true,true,false,true));
-    assert(!gesture.update(true,true,true,true)); // entering while held cannot draw
+    assert(gesture.update(true,true,true,true)); // crossing the zone while already squeezing draws once
+    for(int i=0;i<20;++i)assert(!gesture.update(true,true,true,true));
+    assert(!gesture.update(true,true,false,true));assert(gesture.update(true,true,true,true));
     assert(!gesture.update(false,false,true,true));assert(!gesture.update(true,true,true,true));
     assert(!gesture.update(true,false,true,true));assert(!gesture.update(true,true,true,false));
     assert(!gesture.update(true,true,true,true)); // becoming enabled does not replay input
     gesture.reset();assert(!gesture.update(true,false,true,true));assert(gesture.update(true,true,true,true));
+    gesture.reset();assert(!gesture.update(true,false,false,true));assert(!gesture.update(true,false,true,true)); // open hand never draws
+    assert(!gesture.update(true,true,false,false));assert(!gesture.update(true,true,true,false));
+    assert(!gesture.update(true,true,true,true)); // occupied/unsupported entry is not a deferred draw
     PouchFeedback haptic;assert(haptic.update(true,.01f,.12f));
     for(int i=0;i<10;++i)assert(!haptic.update(true,.01f,.12f));
     assert(haptic.update(true,.03f,.12f));assert(!haptic.update(false,.01f,.12f));assert(haptic.update(true,.01f,.12f));
@@ -51,6 +57,9 @@ int main(int argc,char** argv) {
     {std::ofstream out(path,std::ios::app);out<<"[AmmoHUD]\nfOffsetRightGame = -2.5\nfOffsetUpGame = 4\nfOffsetOutwardGame = 8.1\n";}
     const auto withHud=loadPouchConfig(path);assert((withHud.ammoHudOffset==Point{-2.5f,4,8.1f}));
     assert(withHud.chestLocal.translate[0]==changed.chestLocal.translate[0]);
+    {std::ofstream out(path,std::ios::app);out<<"[PouchUI]\nfIndicatorRightGame = 2\nfIndicatorUpGame = 3\nfIndicatorOutwardGame = 4\nfIndicatorTurnDegrees = 90\nbIndicatorFacePlayer = false\n";}
+    const auto withIndicator=loadPouchConfig(path);assert((withIndicator.indicatorOffset==Point{2,3,4})&&!withIndicator.indicatorFacePlayer);
+    assert(withIndicator.ammoHudOffset==withHud.ammoHudOffset&&withIndicator.chestLocal.translate[0]==withHud.chestLocal.translate[0]);
     // PALM's settings caller and ROCK's frame callback are different threads.
     // The production mailbox publishes complete snapshots and keeps the latest.
     PouchSettingsMailbox mailbox;std::atomic_bool done{};
@@ -59,6 +68,7 @@ int main(int argc,char** argv) {
     while(!done.load()){if(const auto value=mailbox.take()){assert(value->chestLocal.translate[0]==-value->grabCenter[0]);last=static_cast<int>(value->chestLocal.translate[0]);}std::this_thread::yield();}
     producer.join();if(const auto value=mailbox.take())last=static_cast<int>(value->chestLocal.translate[0]);assert(last==1000&&!mailbox.take());
     mailbox.publish(withHud);assert(mailbox.take()->ammoHudOffset==withHud.ammoHudOffset);
+    mailbox.publish(withIndicator);assert(mailbox.take()->indicatorOffset==withIndicator.indicatorOffset);
     const auto lines=pouchBoundary(config,pouch,PouchHint::Ready);
     assert(lines.size()==12);
     for(const auto& line:lines)for(const auto* endpoint:{line.startGame,line.endGame}) {
@@ -71,10 +81,30 @@ int main(int argc,char** argv) {
     }
     const Point viewer{2400,-400,150};const auto hint=pouchHintPose(config,pouch,viewer);assert(hint&&std::abs(hint->physicalWidth/hint->physicalHeight-4.f)<.001f);
     float facing=0;for(int i=0;i<3;++i)facing+=hint->front[i]*(viewer[i]-hint->center[i]);assert(facing>0);
+    // Independent six-axis placement: rotation changes the panel axes, never
+    // its anchor/offset or the real pickup volume. Fixed mode ignores the head.
+    const auto identity=transform(Pose{});
+    auto placed=withIndicator;placed.grabCenter={0,4,3};placed.grabHalfExtents={4,3,3};
+    const auto fixed=pouchHintPose(placed,identity,{0,20,30});const auto turnedHead=pouchHintPose(placed,identity,{50,-20,10});
+    assert(fixed&&turnedHead);
+    assert(fixed->center[0]==2&&fixed->center[1]==7&&fixed->center[2]==7);
+    assert(std::abs(fixed->front[0]-1)<.001f&&std::abs(fixed->right[2]+1)<.001f&&fixed->up[1]==1);
+    for(int i=0;i<3;++i)assert(fixed->center[i]==turnedHead->center[i]&&fixed->front[i]==turnedHead->front[i]);
+    auto neutral=placed;neutral.indicatorRotation=identity;neutral.indicatorOffset={0,0,0};
+    const auto beforeLines=pouchBoundary(neutral,identity,PouchHint::Ready),afterLines=pouchBoundary(placed,identity,PouchHint::Ready);
+    for(unsigned n=0;n<12;++n)for(int i=0;i<3;++i)assert(beforeLines[n].startGame[i]==afterLines[n].startGame[i]&&beforeLines[n].endGame[i]==afterLines[n].endGame[i]);
+    // Outward comfort distance stays eight game units even on a resized bag.
+    auto billboard=config;billboard.grabCenter={0,0,0};auto scaled=identity;scaled.scale=2;
+    const auto front=pouchHintPose(billboard,scaled,{0,30,0});assert(front&&std::abs(front->center[1]-8)<.001f&&front->front[1]>.999f);
+    billboard.indicatorRotation=transform({{}, {0,0,.70710678f,.70710678f},1});
+    const auto rolled=pouchHintPose(billboard,scaled,{0,30,0});assert(rolled&&std::abs(rolled->right[2]-1)<.001f);
+    for(int i=0;i<3;++i)assert(std::abs(rolled->center[i]-front->center[i])<.001f);
     for(const auto invalid:{"nan","999","invalid"}) {
         {std::ofstream out(path);out<<"[Pouch]\nfScale = "<<invalid<<'\n';}
         bool rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
         {std::ofstream out(path);out<<"[AmmoHUD]\nfOffsetOutwardGame = "<<invalid<<'\n';}
+        rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
+        {std::ofstream out(path);out<<"[PouchUI]\nfIndicatorTiltDegrees = "<<invalid<<'\n';}
         rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
     }
     {

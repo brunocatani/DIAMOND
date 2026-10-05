@@ -32,7 +32,14 @@ namespace diamond::configuration {
         Setting{"Feedback","bShowGrabZone","Show grab zone boundary","true",true,0,1,1},
         Setting{"AmmoHUD","fOffsetRightGame","HUD right / left","0.0",false,-30,30,.1},
         Setting{"AmmoHUD","fOffsetUpGame","HUD up / down","0.0",false,-30,30,.1},
-        Setting{"AmmoHUD","fOffsetOutwardGame","HUD outward from palm","6.0",false,-30,30,.1}
+        Setting{"AmmoHUD","fOffsetOutwardGame","HUD outward from palm","6.0",false,-30,30,.1},
+        Setting{"PouchUI","fIndicatorRightGame","Indicator right / left","0.0",false,-50,50,.1},
+        Setting{"PouchUI","fIndicatorUpGame","Indicator up / down","0.0",false,-50,50,.1},
+        Setting{"PouchUI","fIndicatorOutwardGame","Indicator outward","8.0",false,-50,50,.1},
+        Setting{"PouchUI","fIndicatorTiltDegrees","Indicator tilt","0.0",false,-180,180,1},
+        Setting{"PouchUI","fIndicatorTurnDegrees","Indicator turn","0.0",false,-180,180,1},
+        Setting{"PouchUI","fIndicatorRollDegrees","Indicator roll","0.0",false,-180,180,1},
+        Setting{"PouchUI","bIndicatorFacePlayer","Indicator faces you","true",true,0,1,1}
     };
     constexpr const Setting* find(std::string_view key) noexcept {
         for(const auto& setting:kSettings)if(key==setting.key)return &setting;return nullptr;

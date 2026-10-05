@@ -11,6 +11,9 @@ namespace diamond {
         rock::api::Transform chestLocal;
         Point grabCenter{},grabHalfExtents{};
         Point ammoHudOffset{0,0,6}; // Panel-local right, up, outward; game units.
+        Point indicatorOffset{0,0,8};
+        rock::api::Transform indicatorRotation{transform(Pose{})};
+        bool indicatorFacePlayer{true};
         bool enabled{true},haptics{true},showGrabZone{true};
         float hapticIntensity{.35f},hapticInterval{.12f};
     };
@@ -37,11 +40,13 @@ namespace diamond {
         bool update(bool available,bool held,bool inside,bool enabled) noexcept {
             if(!available){seen_=false;return false;}
             const bool pressed=seen_&&!held_&&held;
-            seen_=true;held_=held;return pressed&&inside&&enabled;
+            const bool entered=seen_&&!inside_&&inside;
+            seen_=true;held_=held;inside_=inside;
+            return held&&inside&&enabled&&(pressed||entered);
         }
         void reset() noexcept {*this={};}
     private:
-        bool seen_{},held_{};
+        bool seen_{},held_{},inside_{};
     };
     // Owns only the visual pouch. All magazine creation/grabs stay in the
     // existing reload/native provider path. No scene lookup or file I/O loops.
