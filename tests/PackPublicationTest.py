@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 async def run(maker,projects):
     sys.path.insert(0, str(maker/'tools'))
     from product_backend import Backends
-    from product_export import export_pack, inspect_project
-    from product_packs import build, read, digest, write
+    from product_export import export_pack, inspect_project, project_source
+    from product_packs import build, read, write
     work = ROOT/'local/published-packs'/uuid.uuid4().hex
     backend = Backends(maker/'build-fast/dist/ReloadMakerV2', work)
     published = []
@@ -28,7 +28,7 @@ async def run(maker,projects):
         manifest = read(Path(result['manifest']))
         for old, new in zip(project['weapons'], manifest['weapons']):
             for kind in ('profiles', 'magazines', 'sounds', 'grabs'):
-                assert digest(published[-1]/new[kind]) == old[kind]['sha256']
+                assert (published[-1]/new[kind]).read_bytes() == project_source(path, old[kind]).read_bytes()
         print('EXPORTED', project['id'], result['variants'], result['objects'], flush=True)
     result = await build(published, work/'installation', backend, True)
     assert not (Path(result['output'])/'Meshes').exists(), 'Generated companion must not mask updated pack assets'
@@ -40,25 +40,23 @@ async def run(maker,projects):
     (work/'runtime-validation.log').write_text(process.stdout+process.stderr)
     assert process.returncode == 0, process.stdout+process.stderr
     print(process.stdout.strip(), flush=True)
-    # A stale edited input cannot publish a partial replacement.
+    # An edited input publishes as edited: nothing compares it with a digest
+    # (owner, 2026-10-05).
     first = Path(read(projects/'projects.json')[0]['path']);project = read(first)
     source = first.parent/project['weapons'][0]['sounds']['path'];original = source.read_bytes()
     try:
         source.write_bytes(original+b' ')
-        try:export_pack(first, work/'must-not-publish', backend)
-        except ValueError as error:assert 'changed' in str(error)
-        else:raise AssertionError('Stale input was accepted')
-        assert not (work/'must-not-publish').exists()
+        edited = export_pack(first, work/'edited', backend)
+        assert (work/'edited'/read(Path(edited['manifest']))['weapons'][0]['sounds']).read_bytes() == original+b' '
     finally:source.write_bytes(original)
-    # Correct hashes cannot make malformed finger data valid. The publisher
-    # must run the bundled runtime parser before promoting any output.
+    # Malformed finger data never publishes. The publisher must run the
+    # bundled runtime parser before promoting any output.
     project_bytes = first.read_bytes()
     magazine_file = first.parent/project['weapons'][0]['magazines']['path']
     magazine_bytes = magazine_file.read_bytes()
     try:
         invalid = read(magazine_file);invalid['magazines'][0]['grip']['fingerLocalTransforms'].pop()
         write(magazine_file, invalid)
-        project['weapons'][0]['magazines']['sha256'] = digest(magazine_file);write(first, project)
         try:export_pack(first, work/'invalid-fingers', backend)
         except ValueError as error:assert 'DIAMOND rejected authored content' in str(error)
         else:raise AssertionError('Malformed fingers passed the publication validator')
