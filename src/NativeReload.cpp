@@ -175,6 +175,31 @@ WeaponMagazineKey equippedMagazineKey(std::uint32_t weapon,bool assign=true) noe
     }
     return {weapon,owner,unique};
 }
+RE::NiAVObject* magazinePart(RE::NiAVObject* root,const MagazineProfile::Part& part) noexcept {
+    if(!root)return nullptr;
+    if(!part.path.empty()) {
+        std::string_view path=part.path;const auto first=path.find('/');
+        if(first==std::string_view::npos)return root;
+        path.remove_prefix(first+1);auto* object=root;
+        for(unsigned depth=0;depth<64;++depth) {
+            const auto slash=path.find('/');const auto name=path.substr(0,slash);
+            auto* parent=object?object->IsNode():nullptr;if(!parent||parent->children.size()>8192)return nullptr;
+            object=nullptr;
+            for(const auto& child:parent->children)if(child&&child->name.c_str()&&name==child->name.c_str()) {
+                if(object||child->parent!=parent)return nullptr;object=child.get();
+            }
+            if(slash==std::string_view::npos)return object;
+            path.remove_prefix(slash+1);
+        }
+        return nullptr;
+    }
+    std::array<RE::NiAVObject*,512> nodes{};nodes[0]=root;std::size_t count=1;RE::NiAVObject* match{};
+    for(std::size_t i=0;i<count;++i) {
+        auto* node=nodes[i];if(node->name.c_str()&&part.name==node->name.c_str()){if(match)return nullptr;match=node;}
+        if(auto* parent=node->IsNode())for(const auto& child:parent->children)if(child){if(count==nodes.size()||child->parent!=parent)return nullptr;nodes[count++]=child.get();}
+    }
+    return match;
+}
 RE::NiAVObject* magazinePiece(RE::NiAVObject* root,std::string_view path) noexcept {
     // The profile parser validates the root name. Cloning can rename that root;
     // every descendant component must still match uniquely in either tree.
@@ -380,11 +405,8 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     // motion and collision. Held magazines never use this visual clone.
     for(std::size_t i=0;i<s.cloneCount;++i){s.cloneNodes[i]->collisionObject.reset();s.cloneNodes[i]->controllers.reset();}
     for(const auto& part:p.parts) {
-        RE::NiAVObject* match{};
-        for(std::size_t i=0;i<s.cloneCount;++i)if(s.cloneNodes[i]->name.c_str()&&part.name==s.cloneNodes[i]->name.c_str()) {
-            if(match)return reject("authored magazine part name is ambiguous in clone");match=s.cloneNodes[i];
-        }
-        if(!match){spdlog::warn("Missing magazine clone part '{}' for magazine {:06X} model '{}'",part.name,p.record.localId,p.model);return reject("authored magazine part is absent in clone");}
+        auto* match=magazinePart(s.clone.get(),part);
+        if(!match){spdlog::warn("Unresolved magazine clone part '{}' path '{}' for magazine {:06X}",part.name,part.path,p.record.localId);return reject("authored magazine part is absent or ambiguous in clone");}
         match->world=copy(part.weaponLocal); // temporary authored coordinate frame
         if(p.sharedBody&&!p.hasPayloadSelector())setCull(match,false); // Restore the exported loaded presentation, not a post-shot cull.
     }
@@ -392,7 +414,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     // unanimated helpers retain the cloned local transform.
     for(std::size_t i=0;i<s.cloneCount;++i) {
         auto* current=s.cloneNodes[i];
-        const auto found=std::find_if(p.parts.begin(),p.parts.end(),[&](const auto& part){return current->name.c_str()&&part.name==current->name.c_str();});
+        const auto found=std::find_if(p.parts.begin(),p.parts.end(),[&](const auto& part){return magazinePart(s.clone.get(),part)==current;});
         if(current==s.clone.get()){current->world=copy(p.seat);current->local=copy(transform(Pose{}));}
         else if(found!=p.parts.end())current->local=copy(compose(inverse(copy(current->parent->world)),found->weaponLocal));
         else current->world=copy(compose(copy(current->parent->world),copy(current->local)));
@@ -424,7 +446,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     s.emptyClone->world=copy(p.seat);
     for(std::size_t i=emptyStart+1;i<s.cloneCount;++i) {
         auto* current=s.cloneNodes[i];
-        const auto found=std::find_if(p.emptyParts.begin(),p.emptyParts.end(),[&](const auto& part){return current->name.c_str()&&part.name==current->name.c_str();});
+        const auto found=std::find_if(p.emptyParts.begin(),p.emptyParts.end(),[&](const auto& part){return magazinePart(s.emptyClone.get(),part)==current;});
         if(found!=p.emptyParts.end()) {current->world=copy(found->weaponLocal);current->local=copy(compose(inverse(copy(current->parent->world)),found->weaponLocal));}
         else current->world=copy(compose(copy(current->parent->world),copy(current->local)));
     }

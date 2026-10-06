@@ -142,8 +142,10 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
             // reconstructed from a rail alone. Fresh Maker exports restore it.
         }
         require(j.at("parts").is_array()&&!j.at("parts").empty()&&j.at("parts").size()<=16,"Missing magazine part poses");
-        for(const auto& part:j.at("parts"))p.parts.push_back({part.at("name").get<std::string>(),pose(part.at("pose"))});
-        if(j.contains("emptyParts"))for(const auto& part:j.at("emptyParts"))p.emptyParts.push_back({part.at("name").get<std::string>(),pose(part.at("pose"))});
+        for(const auto& part:j.at("parts"))p.parts.push_back({part.at("name").get<std::string>(),pose(part.at("pose")),part.value("path",std::string{})});
+        if(j.contains("emptyParts"))for(const auto& part:j.at("emptyParts"))p.emptyParts.push_back({part.at("name").get<std::string>(),pose(part.at("pose")),part.value("path",std::string{})});
+        for(const auto* list:{&p.parts,&p.emptyParts})for(const auto& part:*list)
+            require(part.path.empty()||(validSourcePath("Weapon/"+part.path)&&sourceLeaf(part.path)==part.name),"Invalid magazine part path");
         result.push_back(std::move(p));
     }
     return result;

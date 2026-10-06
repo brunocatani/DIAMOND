@@ -24,7 +24,7 @@ namespace diamond {
         SavedHand rightGrip;
         struct RailKey {float progress;Pose delta;};
         std::vector<RailKey> motion;
-        struct Part {std::string name;rock::api::Transform weaponLocal;};
+        struct Part {std::string name;rock::api::Transform weaponLocal;std::string path;};
         std::vector<Part> parts;
         std::vector<Part> emptyParts;
         Point outward{};
