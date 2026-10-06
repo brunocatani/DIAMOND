@@ -70,7 +70,7 @@ std::uint32_t SlideDriver::releaseControl() noexcept {
     return 0;
 }
 SlideUpdate SlideDriver::clear() noexcept {
-    notched_=false;slapFrames_={};
+    notched_=notchAllowed_=notchReleasedGrip_=false;slapFrames_={};
     auto result=SlideUpdate{motion_.active()?SlideEvent::Cancelled:SlideEvent::None,"lifecycle/configuration changed",0,motion_.progress(),motion_.peak()};
     if(gripSequence_){blockedSequence_=gripSequence_;blockedHand_=hand_;}
     auto status=releaseControl();
@@ -86,7 +86,7 @@ SlideUpdate SlideDriver::clear() noexcept {
     return result;
 }
 SlideUpdate SlideDriver::fail(const char* reason,std::uint32_t status) noexcept {
-    notched_=false;slapFrames_={};
+    notched_=notchAllowed_=notchReleasedGrip_=false;slapFrames_={};
     auto result=SlideUpdate{SlideEvent::Failed,reason,status,motion_.progress(),motion_.peak()};
     if(gripSequence_){blockedSequence_=gripSequence_;blockedHand_=hand_;}
     const auto cleanup=releaseControl();motion_.reset();hand_=Hand::None;gripSequence_=0;locked_=rackLatched_=rackPending_=fired_=ejectLatched_=ejectPending_=closedReported_=false;boltPull_=0;fireSeconds_=-1;
@@ -179,7 +179,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     if(holding!=Hand::None&&!motion_.held()) {
         hands::HandFrameV1 hand;
         if(!readHand(frame,holding,hand))return fail("tracked hand unavailable");
-        hand_=holding;gripSequence_=grip.gripSequence;firing_=firing;closing_=false;
+        notchReleasedGrip_=false;hand_=holding;gripSequence_=grip.gripSequence;firing_=firing;closing_=false;
         if(!motion_.begin(*profile_,transformPoint(inverse(anchor.world),position(hand.transform))))
             return fail("operating controller stroke is degenerate");
         if(locked_&&mechanism()!=Mechanism::ChargingHandle)rackLatched_=true;
@@ -190,13 +190,14 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         hands::HandFrameV1 hand;
         if(!readHand(frame,hand_,hand))return fail("tracked hand lost while pulling");
         motion_.pull(transformPoint(inverse(anchor.world),position(hand.transform)));
+        if(notched_&&manualUnlock_&&motion_.displaced()){releaseLock();notchReleasedGrip_=true;}
         if(locked_&&!openBolt()&&!notched_&&manualUnlock_&&(motion_.overpulled()||(mechanism()==Mechanism::ChargingHandle&&motion_.progress()>=.95f)))locked_=false;
         if(locked_&&mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();
     }else if(notched_||(locked_&&mechanism()!=Mechanism::ChargingHandle))motion_.holdOpen();
     else if(mechanism()!=Mechanism::ManualBolt)motion_.tick(frame.deltaSeconds);
     if(mechanism()==Mechanism::ManualBolt)motion_.tick(frame.deltaSeconds);
     if(openBolt()&&motion_.held()&&motion_.progress()>=.98f)lockOpen();
-    if(usesSlap()&&motion_.held()&&motion_.progress()>=.98f)latchNotch();
+    if(usesSlap()&&notchAllowed_&&!notchReleasedGrip_&&motion_.held()&&motion_.progress()>=.98f)latchNotch();
     if(notched_)motion_.holdOpen();
     if(motion_.held()||mechanism()==Mechanism::ManualBolt) {
         if(!ejectLatched_&&motion_.progress()>=profile_->ejectProgress){ejectPending_=true;ejectLatched_=true;}

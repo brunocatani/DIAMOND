@@ -18,8 +18,9 @@ namespace diamond {
         void pull(const Point& handInAuthoringSpace) noexcept;
         void release() noexcept { held_=false; }
         void tick(float seconds) noexcept;
-        void reset() noexcept {progress_=peak_=manualTarget_=0;held_=manual_=closing_=overpulled_=false;}
+        void reset() noexcept {progress_=peak_=manualTarget_=0;held_=manual_=closing_=overpulled_=displaced_=false;}
         void holdOpen() noexcept {progress_=1;peak_=1;}
+        bool displaced() const noexcept {return displaced_;}
         bool overpulled() const noexcept {return overpulled_;}
         float progress() const noexcept {return progress_;}
         float peak() const noexcept {return peak_;}
@@ -29,7 +30,7 @@ namespace diamond {
     private:
         Point handStart_{};
         float progress_{},peak_{};
-        bool held_{},overpulled_{};
+        bool held_{},overpulled_{},displaced_{};
         bool manual_{},closing_{};
         Point axis_{};
         float travel_{},startProgress_{},manualTarget_{},manualDuration_{};

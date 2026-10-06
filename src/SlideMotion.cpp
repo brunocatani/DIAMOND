@@ -36,7 +36,7 @@ bool validTransform(const rock::api::Transform& t) noexcept {
     return true;
 }
 bool SlideMotion::begin(const Profile& profile,const Point& hand) {
-    handStart_=hand;held_=true;overpulled_=false;startProgress_=progress_;
+    handStart_=hand;held_=true;overpulled_=displaced_=false;startProgress_=progress_;
     manual_=profile.mechanism==Mechanism::ManualBolt;
     if(manual_){axis_=profile.inputAxis;travel_=profile.inputTravel;manualDuration_=profile.duration;return true;}
     const auto current=transform(sampleSlide(profile,profile.slideTrack,progress_));
@@ -66,6 +66,8 @@ bool SlideMotion::begin(const Profile& profile,const Point& hand) {
 void SlideMotion::pull(const Point& hand) noexcept {
     if(!held_)return;
     float movement=0;for(int i=0;i<3;++i){if(!std::isfinite(hand[i]))return;movement+=(hand[i]-handStart_[i])*axis_[i];}
+    float displacement2=0;for(int i=0;i<3;++i){const float d=hand[i]-handStart_[i];displacement2+=d*d;}
+    displaced_=displaced_||displacement2>=travel_*travel_*.0025f;
     const float requested=startProgress_+movement/travel_;
     if(manual_) {
         // Manual bolts have two resting positions. Crossing halfway commits
