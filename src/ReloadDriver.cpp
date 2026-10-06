@@ -213,7 +213,7 @@ void ReloadDriver::traceMagazine(const char* event,bool force) {
     const bool looseReady=reference&&native_.magazinePose(reference,loose);
     spdlog::info("Magazine trace event={} frame={} generations={}/{}/{} weapon={:08X} magazine={:06X} hand={} phase={} mounted={} withdrawing={} handoff={} abandon={}/{} targets={} reservation={} poseLease={} distance={:.3f} clearance={:.3f} wait={:.3f} dropping={} ref={:08X} loose3D={} command={}",
         event,traceFrame_.frameIndex,traceFrame_.worldGeneration,traceFrame_.skeletonGeneration,traceFrame_.providerGeneration,binding_.weaponForm,profile_->record.localId,static_cast<unsigned>(magazineHand_),static_cast<unsigned>(magazine_.phase()),
-        mountedHeld_,withdrawing_,retainedHandoff_,abandonHandoff_,abandonRelease_,mountedTargetsActive_,reservationLease_,handLease_,withdrawalDistance_,profile_->travel+profile_->releaseMargin,handoffSeconds_,native_.dropping(),reference,looseReady,magazineCommand_);
+        mountedHeld_,withdrawing_,retainedHandoff_,abandonHandoff_,abandonRelease_,mountedTargetsActive_,reservationLease_,handLease_,withdrawalDistance_,profile_->travel*.1f,handoffSeconds_,native_.dropping(),reference,looseReady,magazineCommand_);
     spdlog::info("Magazine trace ownership frame={} partStatus={} active={} attachOnly={} owner={} group={} grip={} weaponGeneration={} expectedOwner={} expectedGeneration={} heldStatus={} heldFrame={} heldGenerations={}/{}/{} phase={} flags={:08X} target={:08X} bodies={} heldGrip={} handoffAvailable={} buttonStatus={} available={} held={} reason={} ageMs={:.2f}",
         traceFrame_.frameIndex,static_cast<unsigned>(partStatus),part.active,part.attachOnly,part.providerOwnerToken,part.providerGroupId,part.gripSequence,part.weaponGenerationKey,api_.magazineOwner,binding_.generation,
         static_cast<unsigned>(heldStatus),held.frameIndex,held.worldGeneration,held.skeletonGeneration,held.providerGeneration,static_cast<unsigned>(held.phase),held.flags,held.targetFormId,held.heldBodyCount,held.gripSequence,
@@ -706,6 +706,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         const auto* palm=free?(side==Hand::Left?rawLeftPalm:rawRightPalm):nullptr;
         if(slide.slapContact(frame,side,palm)){soundEvent(SoundTrigger::BoltRelease);manualLock_=false;emptyLatched_=true;spdlog::info("Reload: free-palm slap released handle notch");}
     }
+    slide.allowNotch(lastCount_==0);
     slide.allowManualUnlock(magazine_.phase()==MagazinePhase::Seated&&lastCount_>0);
     const auto roundsInMagazine=magazine_.phase()==MagazinePhase::Seated?lastCount_-(chambered_&&lastCount_?1u:0u):0u;
     slide.payload(roundsInMagazine>0,feedOnClose_&&roundsInMagazine>0);

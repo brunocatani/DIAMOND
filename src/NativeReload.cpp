@@ -514,26 +514,26 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     if(!s.dropping){setCull(s.clone.get(),true);setCull(s.emptyClone.get(),true);return true;}
     const auto parent=copy(s.worldRoot->world);
     if(!validTransform(world)||!validTransform(parent)||!std::isfinite(delta)||delta<0)return reject("invalid weapon/root transform or frame delta");
-    // Play the authored clearance path at double speed; native gravity takes
-    // over at the same physical exit point, with no change to the loose body.
+    // Constrain only the first tenth of extraction, at the existing drop speed.
+    // Insertion retains its complete rail; gravity or the held object takes over.
     constexpr float extractionSpeed=2.f;
     const auto& p=*s.profile;
     if(!s.retainedDrop){
-        s.dropElapsed=std::min(p.dropSeconds,s.dropElapsed+delta*extractionSpeed);
-        const float t=s.dropElapsed/p.dropSeconds;
-        s.dropDistance=s.dropStartDistance+(std::max(p.travel,s.dropStartDistance)-s.dropStartDistance)*t*t*(3-2*t);
+        s.dropElapsed=std::min(p.dropSeconds*.1f,s.dropElapsed+delta*extractionSpeed);
+        const float t=s.dropElapsed/(p.dropSeconds*.1f);
+        s.dropDistance=s.dropStartDistance+(std::max(p.travel*.1f,s.dropStartDistance)-s.dropStartDistance)*t*t*(3-2*t);
     }
     const float distance=s.dropDistance;
     const auto local=magazineRailPose(p,distance);
     const auto dropWorld=compose(world,local);
     auto* pending=ammo_?ammo_->find(s.ammoKey):nullptr;if(!pending)return reject("installed ammunition record unavailable");
-    if(pending->pendingRoundsPlusOne)pending->dropWorld=compose(world,magazineRailPose(p,p.travel));
+    if(pending->pendingRoundsPlusOne)pending->dropWorld=compose(world,magazineRailPose(p,p.travel*.1f));
     auto* visual=s.dropFull?s.clone.get():s.emptyClone.get();
     if(!visual->parent)s.worldRoot->AttachChild(visual,true);
     if(visual->parent!=s.worldRoot.get())return reject("extraction clone parent changed");
     visual->local=copy(compose(inverse(parent),dropWorld));setCull(visual,false);
     for(std::size_t i=0;i<s.cloneCount;++i)s.cloneNodes[i]->UpdateWorldData(nullptr);
-    if(s.retainedDrop?distance>=p.travel+p.releaseMargin:s.dropElapsed>=p.dropSeconds) {
+    if(s.retainedDrop?distance>=p.travel*.1f:s.dropElapsed>=p.dropSeconds*.1f) {
         if(!s.dropReference) {
             s.dropReference=spawnCounted(ammo_,s.fullForm,s.emptyForm,p.capacity,s.dropRounds,dropWorld);
             if(!s.dropReference){
@@ -566,7 +566,7 @@ void NativeReload::clear() noexcept {
 }
 float NativeReload::extractionProgress() const noexcept {
     if(!scene_||!scene_->profile||scene_->profile->dropSeconds<=0)return 0;
-    return std::clamp(scene_->dropDistance/scene_->profile->travel,0.f,1.f);
+    return std::clamp(scene_->dropDistance/(scene_->profile->travel*.1f),0.f,1.f);
 }
 std::uint32_t NativeReload::soundForm(const FormKey& key) const noexcept {
     auto* data=RE::TESDataHandler::GetSingleton();
