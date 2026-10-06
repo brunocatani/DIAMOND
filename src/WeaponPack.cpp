@@ -103,9 +103,12 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         else if(type=="reciprocating-bolt")p.mechanism=Mechanism::ReciprocatingBolt;
         else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
         p.springReturn=p.mechanism!=Mechanism::ManualBolt;p.framePath="Weapon";
-        p.hkSlap=j.value("hkSlap",false);p.lastShotHoldOpen=j.value("lastShotHoldOpen",true);p.singleHandle=j.value("singleHandle",false);
+        p.openBolt=v.value("openBolt",false);
+        require(!p.openBolt||p.mechanism==Mechanism::ChargingHandle,"Open-bolt action requires an independent charging handle");
+        p.hkSlap=j.value("hkSlap",false);p.lastShotHoldOpen=v.value("lastShotHoldOpen",j.value("lastShotHoldOpen",true));p.singleHandle=j.value("singleHandle",false);
         require(!p.hkSlap||p.mechanism==Mechanism::ChargingHandle,"Locking handle requires independent bolt motion");
         require(!p.singleHandle||p.hkSlap,"A single visible handle requires explicit locking-handle behavior");
+        require(!p.openBolt||!p.hkSlap,"Open-bolt sear and HK handle notch cannot share one action");
         p.manualBoltFromReload=j.value("manualBoltFromReload",false);
         require(!p.manualBoltFromReload||p.mechanism==Mechanism::ChargingHandle,"Reload bolt path needs an independent charging handle");
         for(const auto& t:v.at("tracks")) {
@@ -158,7 +161,10 @@ Pose sampleMechanism(const Profile& p,std::uint32_t track,float pull,bool closin
         return closing?sample(t.closing,p.closingProgress,pull):sample(t.opening,p.openingProgress,pull);
     }
     if(fireSeconds>=0) {
-        const auto bolt=sample(p.fireCycle,fireSeconds/p.fireDuration*float(p.fireCycle.size()-1));
+        const float last=float(p.fireCycle.size()-1);
+        float sampleIndex=fireSeconds/p.fireDuration*last;
+        if(p.openBolt)sampleIndex=std::fmod(sampleIndex+float(p.fireOpen),last);
+        const auto bolt=sample(p.fireCycle,sampleIndex);
         if(track==p.boltTrack)return bolt;
         if(p.mechanism==Mechanism::ChargingHandle)return sampleSlide(p,track,0);
         float distance=0,travel=0;

@@ -190,11 +190,12 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         hands::HandFrameV1 hand;
         if(!readHand(frame,hand_,hand))return fail("tracked hand lost while pulling");
         motion_.pull(transformPoint(inverse(anchor.world),position(hand.transform)));
-        if(locked_&&!notched_&&manualUnlock_&&(motion_.overpulled()||(mechanism()==Mechanism::ChargingHandle&&motion_.progress()>=.95f)))locked_=false;
+        if(locked_&&!openBolt()&&!notched_&&manualUnlock_&&(motion_.overpulled()||(mechanism()==Mechanism::ChargingHandle&&motion_.progress()>=.95f)))locked_=false;
         if(locked_&&mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();
     }else if(notched_||(locked_&&mechanism()!=Mechanism::ChargingHandle))motion_.holdOpen();
     else if(mechanism()!=Mechanism::ManualBolt)motion_.tick(frame.deltaSeconds);
     if(mechanism()==Mechanism::ManualBolt)motion_.tick(frame.deltaSeconds);
+    if(openBolt()&&motion_.held()&&motion_.progress()>=.98f)lockOpen();
     if(usesSlap()&&motion_.held()&&motion_.progress()>=.98f)latchNotch();
     if(notched_)motion_.holdOpen();
     if(motion_.held()||mechanism()==Mechanism::ManualBolt) {
@@ -206,13 +207,13 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     }
 
     if(mechanism()==Mechanism::ChargingHandle) {
-        if(locked_)boltPull_=1;
+        if(locked_||(openBolt()&&fireSeconds_>=0))boltPull_=1;
         else if(motion_.held())boltPull_=motion_.progress();
         else boltPull_=std::max(motion_.progress(),boltPull_-frame.deltaSeconds*4.f);
     }else boltPull_=0;
     if(fireSeconds_>=0) {
         fireSeconds_+=frame.deltaSeconds;
-        const float limit=locked_?profile_->fireDuration*float(profile_->fireOpen)/float(profile_->fireCycle.size()-1):profile_->fireDuration;
+        const float limit=locked_&&!openBolt()?profile_->fireDuration*float(profile_->fireOpen)/float(profile_->fireCycle.size()-1):profile_->fireDuration;
         if(fireSeconds_>=limit)fireSeconds_=-1;
     }
     if(motion_.progress()>0||boltPull_>0||locked_)closedReported_=false;

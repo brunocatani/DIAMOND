@@ -28,7 +28,7 @@ namespace diamond {
         void recoverPendingDrops() noexcept {native_.recoverPendingDrops();}
         bool ammunitionBound() const noexcept {return native_.ammunitionBound();}
         bool captureForSave(const SlideDriver&) noexcept;
-        bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr);
+        bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr,bool openBolt=false);
         SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&,bool pouchGrab=false,
             const rock::api::Transform* leftPalm=nullptr,const rock::api::Transform* rightPalm=nullptr,
             const rock::api::Transform* rawLeftPalm=nullptr,const rock::api::Transform* rawRightPalm=nullptr);
@@ -90,7 +90,8 @@ namespace diamond {
         bool releasingMagazine_{},targetLease_{},contactLease_{};
         bool inputLease_{},paperLease_{},handLease_{};
         bool spentCase_{},cycleArmed_{};
-        bool restoreCatch_{};
+        bool restoreCatch_{},openBolt_{};
+        bool firingBlocked(const SlideDriver&) const noexcept;
         rock::api::Hand magazineHand_{rock::api::Hand::Left},inputHand_{rock::api::Hand::None};
         bool inputSeen_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{},manualLock_{};
         std::array<rock::api::weaponparts::WeaponPartTargetV1,rock::api::weaponparts::kMaxTargets> mountedTargets_{};

@@ -51,6 +51,8 @@ namespace diamond {
         void externalControl(bool value) noexcept {api_.externalControl=value;}
         void lockOpen() noexcept {if(mechanism()==Mechanism::ManualBolt)return;locked_=true;boltPull_=1;if(mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();}
         void releaseLock() noexcept {locked_=notched_=false;slapFrames_={};}
+        bool openBolt() const noexcept {return profile_&&profile_->openBolt;}
+        bool firingCycle() const noexcept {return fireSeconds_>=0;}
         bool usesSlap() const noexcept {return profile_&&profile_->hkSlap;}
         bool catchesLastShot() const noexcept {return profile_&&profile_->lastShotHoldOpen;}
         bool notched() const noexcept {return notched_;}

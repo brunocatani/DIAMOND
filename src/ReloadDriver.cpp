@@ -24,7 +24,7 @@ bool handoffAvailable(const grab::HandInteractionStateV1& h,const core::Snapshot
         h.frameIndex<=f.frameIndex&&f.frameIndex-h.frameIndex<=1;
 }
 }
-bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& binding,std::span<const weaponparts::SourceV1> sources,const SoundProfile* sounds) {
+bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& binding,std::span<const weaponparts::SourceV1> sources,const SoundProfile* sounds,bool openBolt) {
     if(!clear())return false;
     magazineSources_[0]=resolveSource(profile.fullPath,binding.weaponForm,binding.generation,sources);
     magazineSources_[1]=profile.sharedBody?magazineSources_[0]:resolveSource(profile.emptyPath,binding.weaponForm,binding.generation,sources);
@@ -43,7 +43,14 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
     if(!native_.bindAmmunition(count,stored))return false;
     profile_=&profile;binding_=binding;lastCount_=stored.loaded();chambered_=(stored.flags&Chamber)!=0;
     spentCase_=(stored.flags&SpentCase)!=0;manualLock_=(stored.flags&ManualCatch)!=0;inserted_=(stored.flags&NeedsCycle)!=0;
-    restoreCatch_=(stored.flags&CatchOpen)!=0;
+    restoreCatch_=(stored.flags&CatchOpen)!=0;openBolt_=openBolt;
+    // First binding starts from the native ready count. An open action has
+    // no reserved chamber round: retain the total in its magazine instead.
+    if(openBolt_){
+        if(chambered_&&(stored.flags&Installed)&&lastCount_<=profile.capacity){restoreCatch_=true;chambered_=false;}
+        else if(chambered_)restoreCatch_=false; // Preserve an existing +1 until the first manual extraction.
+        spentCase_=false;
+    }
     if(!(stored.flags&Installed))magazine_.eject();
     if(api_.magazineOwner&&!configureMountedTargets(sources)) {
         spdlog::warn("Installed magazine grip has no valid collider set: weapon={:08X} magazine={:06X} source={} path={}",binding.weaponForm,profile.record.localId,magazineSources_[0],profile.fullPath);
@@ -335,6 +342,10 @@ bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Tra
     }
     return !mountedHeld_||handPose(frame,compose(weaponWorld,profile_->seat));
 }
+bool ReloadDriver::firingBlocked(const SlideDriver& slide) const noexcept {
+    if(openBolt_)return chambered_||magazine_.phase()!=MagazinePhase::Seated||!lastCount_||!slide.locked()||slide.held()||slide.progress()>.001f;
+    return !chambered_||slide.active();
+}
 bool ReloadDriver::captureForSave(const SlideDriver& slide) noexcept {
     if(!profile_)return true;
     std::uint32_t count{};if(!native_.countForSave(count))return false;
@@ -343,8 +354,8 @@ bool ReloadDriver::captureForSave(const SlideDriver& slide) noexcept {
     count=std::min(count,lastCount_);
     const bool present=magazine_.phase()==MagazinePhase::Seated,manual=slide.mechanism()==Mechanism::ManualBolt;
     bool chamber=chambered_,spent=spentCase_;
-    if(count<lastCount_){if(manual){chamber=false;spent=true;}else chamber=present&&count>0;}
-    const bool caught=slide.locked()||(!manual&&present&&!count&&!emptyLatched_);
+    if(count<lastCount_){if(manual){chamber=false;spent=true;}else chamber=!openBolt_&&present&&count>0;}
+    const bool caught=slide.locked()||(!openBolt_&&!manual&&slide.catchesLastShot()&&present&&!count&&!emptyLatched_);
     const auto rounds=present?count-(chamber&&count?1u:0u):0u;
     const auto flags=(chamber?Chamber:0u)|(present?Installed:0u)|(spent?SpentCase:0u)|
         (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(caught?CatchOpen:0u);
@@ -355,7 +366,7 @@ bool ReloadDriver::captureForSave(const SlideDriver& slide) noexcept {
 bool ReloadDriver::clear() noexcept {
     traceMagazine("binding-cleared");traceActive_=false;traceSamples_=0;traceElapsed_=0;poseWitnesses_={};
     sounds_=nullptr;soundGate_.reset();soundForms_.fill(0);soundFailures_=0;dryArmed_=false;soundInsertion_=0;
-    profile_=nullptr;native_.clear();magazine_.reset();
+    profile_=nullptr;openBolt_=false;native_.clear();magazine_.reset();
     bool ok=clearHand();const bool targetsCleared=clearMountedTargets(),reservationCleared=releaseMagazineReservation();ok=targetsCleared&&reservationCleared&&ok;
     if(magazineCollisionLease_) {
         if(cleared(api_.partCollision->clearCollisionSuppression(api_.slide.owner)))magazineCollisionLease_=false;
@@ -616,7 +627,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     }
     paperLease_=true;
     input::v1_3::ReloadGestureRequest capture;capture.weaponFormId=binding_.weaponForm;capture.weaponGenerationKey=binding_.generation;
-    capture.hand=firing;capture.flags=(!chambered_||slide.active())?1u:0u;
+    capture.hand=firing;capture.flags=firingBlocked(slide)?1u:0u;
     if(api_.input->v1_3.v1_2.v1_1.v1.getSample(api_.slide.owner,&capture.sample)!=Status::Ok||api_.input->setGameplayReloadGesture(api_.slide.owner,&capture)!=Status::Ok)
         return fail("firing-hand reload gesture lease unavailable",slide);
     inputLease_=true;input::v1_3::ReloadGestureState button;
@@ -636,13 +647,18 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     if(count<lastCount_) {
         slide.shot();
         if(manualBolt){chambered_=false;spentCase_=true;cycleArmed_=feedOnClose_=false;}
-        else chambered_=magazine_.phase()==MagazinePhase::Seated&&count>0;
+        else if(openBolt_) {
+            chambered_=false;
+            input::RawWandButtonStateV1 trigger;
+            const bool held=api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,firing,33,&trigger)==Status::Ok&&trigger.available&&trigger.sampleAgeMilliseconds<=100&&trigger.held;
+            if(!count&&held)slide.releaseLock();else slide.lockOpen();
+        }else chambered_=magazine_.phase()==MagazinePhase::Seated&&count>0;
     }
     lastCount_=count;
     // A positive load rearms last-round catching. Explicitly releasing an
     // empty catch stays closed until a new load or a fresh manual rack.
     if(count>0)emptyLatched_=false;
-    if(!manualBolt&&slide.catchesLastShot()&&magazine_.phase()==MagazinePhase::Seated&&count==0&&!emptyLatched_) {
+    if(!openBolt_&&!manualBolt&&slide.catchesLastShot()&&magazine_.phase()==MagazinePhase::Seated&&count==0&&!emptyLatched_) {
         slide.lockOpen();emptyLatched_=true;manualLock_=false;chambered_=false;feedOnClose_=false;
         spdlog::info("Reload: empty magazine; full slide/barrel group locked open");
     }
@@ -655,7 +671,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     float soundExtractionBefore=native_.extractionProgress();
     if(!updateMountedMagazine(frame,anchor.world,hand,handValid,magazineHand_==Hand::Left?leftPalm:rightPalm))return fail("installed magazine grip or retained extraction failed",slide);
     if(pressed&&!slide.held()) {
-        if(slide.locked()&&!slide.notched()&&(inserted_||manualLock_||magazine_.phase()!=MagazinePhase::Seated)&&!mountedHeld_) {
+        if(!openBolt_&&slide.locked()&&!slide.notched()&&(inserted_||manualLock_||magazine_.phase()!=MagazinePhase::Seated)&&!mountedHeld_) {
             slide.releaseLock();manualLock_=false;emptyLatched_=true;
             if(slide.mechanism()==Mechanism::ChargingHandle&&slide.progress()<=.001f)soundEvent(SoundTrigger::BoltRelease);
             feedOnClose_=magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;
@@ -713,15 +729,15 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         spdlog::info("Reload: ejected {} at authored progress; rounds={}",kind==ChamberEjection::LiveRound?"live cartridge":"spent case",lastCount_);
     }
     if(rack) {
-        cycleArmed_=true;feedOnClose_=magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;
-        if(!manualBolt&&!slide.usesSlap()&&!feedOnClose_&&!wasLocked) {
+        cycleArmed_=!openBolt_;feedOnClose_=!openBolt_&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;
+        if(!openBolt_&&!manualBolt&&slide.catchesLastShot()&&!slide.usesSlap()&&!feedOnClose_&&!wasLocked) {
             slide.lockOpen();manualLock_=true;emptyLatched_=true;
             spdlog::info("Reload: full manual pull on empty weapon; catch held until release");
         }
     }
-    if(wasLocked&&!slide.locked()&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0){feedOnClose_=true;manualLock_=false;spdlog::info("Reload: manual pull released slide catch");}
+    if(!openBolt_&&wasLocked&&!slide.locked()&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0){feedOnClose_=true;manualLock_=false;spdlog::info("Reload: manual pull released slide catch");}
     if(update.event==SlideEvent::Returned) {
-        if(feedOnClose_||(manualBolt&&cycleArmed_&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0)) {
+        if(!openBolt_&&(feedOnClose_||(manualBolt&&cycleArmed_&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0))) {
             chambered_=true;inserted_=false;spdlog::info("Reload: completed cycle chambered a round");
         }
         feedOnClose_=cycleArmed_=false;if(!spentCase_)slide.cocked();
@@ -742,10 +758,13 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         const auto status=api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,firing,33,&trigger);
         const bool available=status==Status::Ok&&trigger.available&&trigger.availabilityReason==input::InputAvailabilityReasonV1::Available&&trigger.sampleAgeMilliseconds<=100;
         if(!available)dryArmed_=false;
-        else if(!trigger.held)dryArmed_=true;
-        else if(dryArmed_){dryArmed_=false;if(!wasChambered&&!chambered_&&!slide.held()&&slide.progress()<=.001f&&slide.boltProgress()<=.001f)soundEvent(SoundTrigger::DryFire);}
+        else if(!trigger.held){dryArmed_=true;if(openBolt_&&slide.firingCycle())slide.lockOpen();}
+        else if(dryArmed_){dryArmed_=false;
+            if(openBolt_&&!lastCount_&&!slide.held()&&slide.progress()<=.001f){slide.releaseLock();soundEvent(SoundTrigger::DryFire);}
+            else if(!wasChambered&&!chambered_&&!slide.held()&&slide.progress()<=.001f&&slide.boltProgress()<=.001f)soundEvent(SoundTrigger::DryFire);
+        }
     }
-    capture.flags=(!chambered_||slide.active())?1u:0u;
+    capture.flags=firingBlocked(slide)?1u:0u;
     if(api_.input->setGameplayReloadGesture(api_.slide.owner,&capture)!=Status::Ok)return fail("physical reload trigger gate rejected",slide);
     const auto savedAmmo=ammo();
     const auto flags=(savedAmmo.chambered?Chamber:0u)|(savedAmmo.magazinePresent?Installed:0u)|(spentCase_?SpentCase:0u)|

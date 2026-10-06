@@ -59,7 +59,7 @@ namespace diamond {
         Mechanism mechanism{Mechanism::Pistol};
         std::uint32_t boltTrack{};
         bool manualBoltFromReload{};
-        bool hkSlap{},lastShotHoldOpen{true},singleHandle{};
+        bool hkSlap{},lastShotHoldOpen{true},singleHandle{},openBolt{};
         std::vector<Pose> fireCycle;
         float fireDuration{},ejectProgress{.98f},inputTravel{};
         std::uint32_t fireOpen{};
