@@ -171,6 +171,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
         runtime.reset(); // reacquire through normal identity/lifecycle gates
     }
     try {
+        native_casing::update(*snapshot,runtime.grab_,runtime.rock_.owner());
         runtime.samplePalms(*snapshot);
         runtime.pouchGrab_=runtime.pouchInput(*snapshot);
         runtime.frame(*snapshot);
@@ -204,7 +205,7 @@ void Runtime::prepareSave() {
     auto lock=magazinePersistence_.pauseFrames();
     if(magazinePersistence_.ready()&&!reload_.captureForSave(slide_))spdlog::warn("Pre-save ammunition sample no longer matches bound weapon; retaining its completed instance state");
 }
-void Runtime::prepareLoad() {auto lock=magazinePersistence_.pauseFrames();reset();}
+void Runtime::prepareLoad() {auto lock=magazinePersistence_.pauseFrames();native_casing::resetMotion();reset();}
 void Runtime::hideMagazineHUD() noexcept {
     for(unsigned i=0;i<2;++i){magazineUI_[i].hide();native_magazine_hud::replace(i,0,false);}
 }

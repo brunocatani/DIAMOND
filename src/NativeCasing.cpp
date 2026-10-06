@@ -1,10 +1,14 @@
 #include "PCH.h"
 #include "NativeCasing.h"
+#include "LiveRoundMotion.h"
+#include <ROCK/Core.h>
+#include <ROCK/GrabV1_3.h>
 #include <Windows.h>
+#include <intrin.h>
 #include <atomic>
 #include <array>
+#include <cmath>
 #include <cstring>
-#include <memory>
 #include <utility>
 #include <spdlog/spdlog.h>
 
@@ -14,13 +18,15 @@ namespace {
     Eject original{};
     using Debris=void*(*)(void*,RE::TESObjectCELL*,float,const char*,RE::TESObjectREFR*,
         const RE::NiPoint3*,const RE::NiMatrix3*,const RE::NiPoint3*,const RE::NiPoint3*,float,bool,bool,bool);
-    using Clone=RE::NiAVObject*(*)(RE::NiAVObject*,void*);
     Debris debris{};
-    Clone clone{};
+    // Accessed only by the ROCK frame owner, including its synchronous eject
+    // call. prepareLoad clears tickets while the existing frame lock is held.
+    LiveRoundMotion motion;
     struct LiveEjection {
         RE::TESObjectREFR* actor{};
-        const char* model{}; // borrowed from the current ammo form for this synchronous call only
-        bool clonePending{},selected{};
+        RE::TESAmmo* ammo{}; // borrowed only for this synchronous call
+        std::uint32_t reference{};
+        bool intercepted{};
     };
     // Only the explicit manual-ejection call owns this scope. Native shots,
     // NPCs, other threads and nested unrelated debris retain their originals.
@@ -32,50 +38,91 @@ namespace {
         Scope(const Scope&)=delete;Scope& operator=(const Scope&)=delete;
     private:T& slot_;T previous_;
     };
-    bool singleCartridge(RE::NiAVObject* root) noexcept {
-        if(!root)return false;
-        std::array<RE::NiAVObject*,128> nodes{};nodes[0]=root;std::size_t count=1,slots=0;
-        RE::NiAVObject* single{};RE::NiAVObject* multiple{};
-        for(std::size_t i=0;i<count;++i) {
-            auto* node=nodes[i];const auto* name=node->name.c_str();
-            if(name&&std::strcmp(name,"AmmoSingle")==0){if(single)return false;single=node;}
-            if(name&&std::strcmp(name,"AmmoMultiple")==0){if(multiple)return false;multiple=node;}
-            if(auto* parent=node->IsNode())for(const auto& child:parent->children) {
-                if(++slots>nodes.size())return false;
-                if(child){if(count==nodes.size()||child->parent!=parent)return false;nodes[count++]=child.get();}
-            }
-        }
-        // Require the actual single-round branch and its collision. Never
-        // substitute a projectile trail, an ammunition box or a spent case.
-        if(!single||!single->collisionObject||single==root||!single->parent)return false;
-        if(multiple) {
-            if(multiple==root||!multiple->parent||multiple->parent!=single->parent)return false;
-            multiple->parent->DetachChild(multiple);
-            // TESAmmo::Load3D at 2F2F67-2F2F8F does these same three operations:
-            // detach AmmoMultiple, rebuild the shared physics system without
-            // its bodies, then move the remaining collision to the root.
-            using Prune=bool(*)(RE::NiAVObject**);
-            reinterpret_cast<Prune>(REL::Module::get().base()+0x2F3AD0)(&root);
-        }
-        using Promote=void(*)(RE::NiAVObject*,RE::NiAVObject*);
-        reinterpret_cast<Promote>(REL::Module::get().base()+0x1E17050)(root,nullptr);
-        return root->collisionObject!=nullptr;
+    RE::NiPoint3 referenceAngles(const RE::NiMatrix3& rotation) noexcept {
+        // Same reference-Euler convention as NativeReload's magazine spawns.
+        const auto& r=rotation.entry;const double horizontal=std::hypot(double(r[0][0]),double(r[1][0]));
+        const float pitch=static_cast<float>(std::atan2(-double(r[2][0]),horizontal));
+        if(horizontal>1e-6)return {static_cast<float>(std::atan2(double(r[2][1]),double(r[2][2]))),pitch,static_cast<float>(std::atan2(double(r[1][0]),double(r[0][0])))};
+        return {0,pitch,static_cast<float>(std::atan2(-double(r[0][1]),double(r[1][1])))};
     }
-    RE::NiAVObject* cloneDebris(RE::NiAVObject* source,void* process) noexcept {
-        if(!live||!std::exchange(live->clonePending,false))return clone(source,process);
-        // CreateClone returns an unowned object. The debris constructor takes
-        // its reference after this call; dispose only a rejected new clone.
-        const auto destroy=[](RE::NiAVObject* value){if(value)value->DeleteThis();};
-        std::unique_ptr<RE::NiAVObject,decltype(destroy)> result(source?clone(source,process):nullptr,destroy);
-        if(!singleCartridge(result.get()))return nullptr;
-        live->selected=true;return result.release();
+    bool finite(const RE::NiPoint3& v) noexcept {return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);}
+    std::uint32_t spawnRound(RE::TESObjectCELL* cell,const RE::NiPoint3& position,const RE::NiMatrix3& rotation,
+        const RE::NiPoint3& velocity,const RE::NiPoint3& spin) {
+        auto* handler=RE::TESDataHandler::GetSingleton();
+        if(!handler||!cell||!motion.available()||!finite(position)||!finite(velocity)||!finite(spin))return 0;
+        RE::NEW_REFR_DATA data{};data.location=position;data.direction=referenceAngles(rotation);
+        if(!finite(data.direction))return 0;
+        data.object=live->ammo;data.interior=cell->IsInterior()?cell:nullptr;data.world=cell->IsExterior()?cell->worldSpace:nullptr;
+        if(!data.interior&&!data.world)return 0;
+        // No ExtraCount means exactly ONE (native 08BF60). TESAmmo::Load3D
+        // selects AmmoSingle and rebuilds its collision for that count. This
+        // real AMMO reference uses ordinary ROCK grabbing and native pickup.
+        data.forcePersist=true;data.clearStillLoadingFlag=true;data.initializeScripts=false;
+        const auto handle=handler->CreateReferenceAtLocation(data);const auto ref=handle.get();
+        if(!ref)return 0;
+        const auto id=ref->GetFormID();auto* actualCell=ref->GetParentCell();
+        // An exterior ejection can cross the shooter's current cell boundary.
+        if(!actualCell||!motion.add({id,live->ammo->formID,actualCell->formID,{velocity.x,velocity.y,velocity.z},{spin.x,spin.y,spin.z}})) {
+            ref->Disable();ref->SetWantsDelete(true);return 0;
+        }
+        live->reference=id; // commit before logging can throw across the hook
+        spdlog::info("Live round created: ref={:08X} ammo={:08X} count=1 persistent=true",id,live->ammo->formID);
+        return id;
     }
     void* constructDebris(void* storage,RE::TESObjectCELL* cell,float lifetime,const char* model,
         RE::TESObjectREFR* actor,const RE::NiPoint3* position,const RE::NiMatrix3* rotation,
         const RE::NiPoint3* velocity,const RE::NiPoint3* spin,float scale,bool reserved,bool shell,bool firstPerson) noexcept {
         if(!live||live->actor!=actor)return debris(storage,cell,lifetime,model,actor,position,rotation,velocity,spin,scale,reserved,shell,firstPerson);
-        Scope pending(live->clonePending,true);
-        return debris(storage,cell,lifetime,live->model,actor,position,rotation,velocity,spin,scale,false,shell,firstPerson);
+        // 331057 allocated raw storage through the game heap, but no ctor has
+        // run. 331115 explicitly accepts nullptr; free this unused allocation
+        // and replace the temporary effect with exactly one persistent item.
+        RE::free(storage);
+        if(std::exchange(live->intercepted,true)||!position||!rotation||!velocity||!spin)return nullptr;
+        try {live->reference=spawnRound(cell,*position,*rotation,*velocity,*spin);}
+        catch(...){spdlog::error("Live-round creation interrupted: committed reference={:08X}",live->reference);}
+        return nullptr;
+    }
+    class WorldWriteLock {
+    public:
+        explicit WorldWriteLock(void* world) noexcept {
+            const auto base=REL::Module::get().base();
+            const auto* tls=reinterpret_cast<const std::uintptr_t*>(__readgsqword(0x58));
+            const auto slot=tls?tls[*reinterpret_cast<const std::uint32_t*>(base+0x689CACC)]:0;
+            if(slot&&*reinterpret_cast<const std::uint8_t*>(slot+0x1529))return;
+            reinterpret_cast<void(*)(void*)>(base+0x1DF5FB0)(world);world_=world;
+        }
+        ~WorldWriteLock(){if(world_)reinterpret_cast<void(*)(void*)>(REL::Module::get().base()+0x1DF5FD0)(world_);}
+        WorldWriteLock(const WorldWriteLock&)=delete;WorldWriteLock& operator=(const WorldWriteLock&)=delete;
+    private:void* world_{};
+    };
+    bool launchRound(RE::TESObjectREFR* ref,const LiveRoundLaunch& entry) noexcept {
+        auto* root=ref->Get3D();auto* cell=ref->GetParentCell();
+        if(!root||!root->collisionObject||!cell)return false;
+        const auto base=REL::Module::get().base();
+        const auto* bhk=reinterpret_cast<void*(*)(RE::TESObjectCELL*)>(base+0x39B070)(cell);
+        auto* world=bhk?*reinterpret_cast<void* const*>(static_cast<const std::byte*>(bhk)+0x60):nullptr;
+        if(!world)return false;
+        WorldWriteLock lock(world);
+        // Use the VR slot verified at 1E1B474; CommonLib's flat NiObject slot
+        // number differs. Never write an uninstantiated or another-world body.
+        auto* collision=root->collisionObject.get();
+        const auto table=*reinterpret_cast<std::uintptr_t* const*>(collision);
+        auto* object=reinterpret_cast<void*(*)(void*)>(table[0xD8/8])(collision);
+        if(!object)return false;
+        auto* system=*reinterpret_cast<void**>(static_cast<std::byte*>(object)+0x20);
+        if(!system||reinterpret_cast<void*(*)(void*)>(base+0x1E0C530)(system)!=world)return false;
+        std::uint32_t id=0x7fffffff;
+        reinterpret_cast<std::uint32_t*(*)(void*,std::uint32_t*)>(base+0x1E07EE0)(object,&id);
+        if(id==0x7fffffff)return false;
+        const auto* body=reinterpret_cast<void*(*)(void*)>(base+0x1E07D80)(object);
+        if(!body||(*reinterpret_cast<const std::uint8_t*>(static_cast<const std::byte*>(body)+0x40)&5))return false;
+        const RE::NiPoint3 velocity{entry.velocity[0],entry.velocity[1],entry.velocity[2]},spin{entry.spin[0],entry.spin[1],entry.spin[2]};
+        using Set=void(*)(RE::NiAVObject*,const RE::NiPoint3*,bool);
+        // Native debris uses these same scene setters, including its exact
+        // game/Havok unit conversion and linear/angular velocity semantics.
+        reinterpret_cast<Set>(base+0x1E15630)(root,&velocity,true);
+        reinterpret_cast<Set>(base+0x1E156D0)(root,&spin,true);
+        return true;
     }
     // Frame owner publishes a short lease; an engine event can read it on
     // another thread without borrowing frame, actor or equipped-item pointers.
@@ -105,31 +152,44 @@ bool install() noexcept {
         return code[0]==0xe8&&base+call+5+relative==base+target;
     };
     constexpr std::uint8_t ammoGetter[]{0x48,0x83,0xec,0x28,0x48,0x8b,0x89,0x00,0x03,0x00,0x00};
-    constexpr std::uint8_t prune[]{0x48,0x89,0x5c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x55,0x57,0x41,0x56};
-    constexpr std::uint8_t promote[]{0x40,0x53,0x56,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0x01};
-    if(!callMatches(0x331110,0x71D520)||!callMatches(0x71D63B,0x1C13FF0)||
+    const auto matches=[base]<std::size_t N>(std::uintptr_t rva,const std::array<std::uint8_t,N>& expected) {
+        const bool valid=std::memcmp(reinterpret_cast<const void*>(base+rva),expected.data(),N)==0;
+        if(!valid)spdlog::error("Chamber ejection native signature mismatch RVA={:X}",rva);
+        return valid;
+    };
+    if(!callMatches(0x331110,0x71D520)||!callMatches(0x331057,0x30D0)||
        std::memcmp(reinterpret_cast<const void*>(base+0xE05BA0),ammoGetter,sizeof(ammoGetter))||
-       std::memcmp(reinterpret_cast<const void*>(base+0x2F3AD0),prune,sizeof(prune))||
-       std::memcmp(reinterpret_cast<const void*>(base+0x1E17050),promote,sizeof(promote))) {
-        spdlog::error("Chamber ejection rejected: native cartridge/debris functions differ from FO4VR");return false;
+       !matches(0x331115,std::to_array<std::uint8_t>({0x48,0x85,0xc0,0x74,0x13}))||
+       !matches(0x48E0,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xec,0x20,0x83,0x3d,0x93,0x9f,0x92,0x03,0x02}))||
+       !matches(0x1B91C60,std::to_array<std::uint8_t>({0x48,0x85,0xd2,0x0f,0x84,0x0a,0x01,0,0}))||
+       !matches(0x11BD80,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x54,0x24,0x10,0x55,0x56,0x57,0x41,0x54,0x41}))||
+       !matches(0x11C1F5,std::to_array<std::uint8_t>({0x45,0x38,0x7e,0x6a}))||
+       !matches(0x39B070,std::to_array<std::uint8_t>({0xf6,0x41,0x40,0x01,0x74,0x09,0x48,0x8b,0x49,0x48}))||
+       !matches(0x1E15630,std::to_array<std::uint8_t>({0x48,0x83,0xec,0x48,0xf3,0x0f,0x10,0x15,0xdc,0xf8,0x78,0x04}))||
+       !matches(0x1E156D0,std::to_array<std::uint8_t>({0x48,0x83,0xec,0x48,0xf3,0x0f,0x10,0x15,0x3c,0xf8,0x78,0x04}))||
+       !matches(0x1DF5FB0,std::to_array<std::uint8_t>({0x48,0x81,0xc1,0xd8,0x06,0,0,0xe9,0x74,0xd3,0xd9,0xff}))||
+       !matches(0x1DF5FD0,std::to_array<std::uint8_t>({0x48,0x81,0xc1,0xd8,0x06,0,0,0xe9,0xa4,0xd5,0xd9,0xff}))||
+       !matches(0x1E0C530,std::to_array<std::uint8_t>({0x48,0x8b,0x41,0x18,0x48,0x85,0xc0,0x74,0x05,0x48,0x8b,0x40,0x18,0xc3}))||
+       !matches(0x1E07EE0,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x20}))||
+       !matches(0x1E07D80,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x20}))||
+       !matches(0x1E1B474,std::to_array<std::uint8_t>({0x41,0xff,0x90,0xd8,0,0,0}))) {
+        spdlog::error("Chamber ejection rejected: native persistent ammo/motion functions differ from FO4VR");return false;
     }
-    std::array<std::uint8_t,5> eventBytes{},debrisBytes{},cloneBytes{};
+    std::array<std::uint8_t,5> eventBytes{},debrisBytes{};
     std::memcpy(eventBytes.data(),bytes,5);std::memcpy(debrisBytes.data(),reinterpret_cast<void*>(base+0x331110),5);
-    std::memcpy(cloneBytes.data(),reinterpret_cast<void*>(base+0x71D63B),5);
-    debris=reinterpret_cast<Debris>(base+0x71D520);clone=reinterpret_cast<Clone>(base+0x1C13FF0);
+    debris=reinterpret_cast<Debris>(base+0x71D520);
     try {
         F4SE::AllocTrampoline(96);
         auto& trampoline=F4SE::GetTrampoline();
-        trampoline.write_call<5>(base+0x71D63B,&cloneDebris);
         trampoline.write_call<5>(base+0x331110,&constructDebris);
         original=reinterpret_cast<Eject>(base+0x330C80);
         trampoline.write_call<5>(site,&event);
     }catch(...) {
         REL::safe_write(site,eventBytes.data(),5);REL::safe_write(base+0x331110,debrisBytes.data(),5);
-        REL::safe_write(base+0x71D63B,cloneBytes.data(),5);original=nullptr;
+        original=nullptr;
         spdlog::error("Chamber ejection hook installation failed; native behavior preserved");return false;
     }
-    spdlog::info("Chamber ejection qualified: live AmmoSingle cartridge or native spent casing; ROCK collision grace retained");return true;
+    spdlog::info("Chamber ejection qualified: persistent recoverable AMMO rounds; native spent casings and ROCK casing hook retained");return true;
 }
 void manual(std::uint32_t form) noexcept {
     lease.store(form&&original?(std::uint64_t(GetTickCount()+250)<<32)|form:0,std::memory_order_release);
@@ -139,11 +199,36 @@ bool eject(RE::TESObjectREFR* actor,const void* instance,ChamberEjection kind) n
     if(kind==ChamberEjection::SpentCase){Scope scope(live,static_cast<LiveEjection*>(nullptr));original(actor,instance,0);return true;}
     if(kind!=ChamberEjection::LiveRound)return false;
     using Ammo=RE::TESAmmo*(*)(RE::TESObjectREFR*,std::uint32_t);
-    const auto* ammo=reinterpret_cast<Ammo>(REL::Module::get().base()+0xE05BA0)(actor,0);
+    auto* ammo=reinterpret_cast<Ammo>(REL::Module::get().base()+0xE05BA0)(actor,0);
     if(!ammo||ammo->formType!=RE::ENUM_FORM_ID::kAMMO||ammo->model.empty())return false;
-    LiveEjection context{actor,ammo->model.c_str()};Scope scope(live,&context);
+    LiveEjection context{actor,ammo};Scope scope(live,&context);
     original(actor,instance,0);
-    if(!context.selected)spdlog::warn("Live cartridge ejection failed: ammo={:08X} model={} has no usable single-round scene or ejection point",ammo->formID,context.model);
-    return context.selected;
+    if(!context.reference)spdlog::warn("Live cartridge ejection failed: ammo={:08X} model={} reference not created; chamber round retained",ammo->formID,ammo->model.c_str());
+    return context.reference!=0;
+}
+void resetMotion() noexcept {motion.clear();}
+void update(const rock::api::core::SnapshotV1& frame,const rock::api::grab::v1_3::Api* grab,std::uint64_t owner) noexcept {
+    using namespace rock::api;
+    motion.world(frame.worldGeneration);
+    constexpr auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
+    if(motion.empty()||!grab||!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||(frame.lifecycleFlags&writes)!=writes)return;
+    std::array<std::uint32_t,2> targeted{};bool handsReady=true;
+    for(unsigned i=0;i<2;++i) {
+        grab::HandInteractionStateV1 state;
+        if(grab->v1_2.v1_1.v1.getHandInteractionStateV1(owner,i?Hand::Left:Hand::Right,&state)!=Status::Ok||
+           state.worldGeneration!=frame.worldGeneration||state.skeletonGeneration!=frame.skeletonGeneration||state.providerGeneration!=frame.providerGeneration||
+           state.frameIndex>frame.frameIndex||frame.frameIndex-state.frameIndex>1){handsReady=false;break;}
+        // Even an approaching grab wins over delayed ejection motion.
+        targeted[i]=state.targetFormId;
+    }
+    motion.update(frame.deltaSeconds,[&](const LiveRoundLaunch& entry,bool expired) {
+        auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(entry.reference);
+        auto* ammo=ref?ref->GetObjectReference():nullptr;auto* cell=ref?ref->GetParentCell():nullptr;
+        if(!ref||!ammo||ammo->formID!=entry.ammo||ref->IsDeleted()||ref->IsDisabled()||!cell||cell->formID!=entry.cell||
+           targeted[0]==entry.reference||targeted[1]==entry.reference)return true;
+        if(handsReady&&launchRound(ref,entry)){spdlog::info("Live round launched: ref={:08X} ammo={:08X} wait={:.3f}s",entry.reference,entry.ammo,entry.age);return true;}
+        if(expired)spdlog::warn("Live round launch timed out: ref={:08X} ammo={:08X} handsReady={}; recoverable reference retained",entry.reference,entry.ammo,handsReady);
+        return false;
+    });
 }
 }

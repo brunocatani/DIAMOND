@@ -693,8 +693,15 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     const bool rack=slide.takeRack(),eject=slide.takeEject();
     if((manualBolt?eject:rack)&&(chambered_||spentCase_)) {
         const auto kind=chambered_?ChamberEjection::LiveRound:ChamberEjection::SpentCase;
-        if(!native_.count(binding_.weaponForm,count)||(chambered_&&!count)||!native_.ejectChamber(binding_.weaponForm,kind))return fail("manual chamber ejection failed",slide);
-        if(chambered_) {if(!count||!native_.fill(binding_.weaponForm,count-1))return fail("manual live-round removal failed",slide);lastCount_=count-1;}
+        if(!native_.count(binding_.weaponForm,count)||(chambered_&&!count))return fail("manual chamber ejection count unavailable",slide);
+        // A live ejection creates a recoverable item. Debit first so a failed
+        // native count write cannot leave both that item and a loaded round.
+        if(chambered_&&!native_.fill(binding_.weaponForm,count-1))return fail("manual live-round removal failed",slide);
+        if(!native_.ejectChamber(binding_.weaponForm,kind)) {
+            if(chambered_&&!native_.fill(binding_.weaponForm,count))spdlog::error("Live round spawn rejected and chamber count could not be restored");
+            return fail("manual chamber ejection failed",slide);
+        }
+        if(chambered_)lastCount_=count-1;
         chambered_=false;spentCase_=false;
         spdlog::info("Reload: ejected {} at authored progress; rounds={}",kind==ChamberEjection::LiveRound?"live cartridge":"spent case",lastCount_);
     }

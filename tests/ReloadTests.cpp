@@ -1,6 +1,7 @@
 #include "ReloadDriver.h"
 #include "Admission.h"
 #include "GrabLocations.h"
+#include "LiveRoundMotion.h"
 #include <cassert>
 #include <cmath>
 #include <cstring>
@@ -16,7 +17,7 @@ weapon::EquippedWeaponStateV1 weapon;
 Transform hand;
 std::uint64_t gripSequence=1;
 std::uint32_t rounds=2,shells{},drives{};
-std::uint32_t liveRounds{},spentCases{};
+std::uint32_t liveRounds{},spentCases{},ejectionCount{};
 bool failEject{},restoreSpent{};
 bool restoreRecordedAmmo{};
 Status guideResult=Status::Ok;
@@ -194,6 +195,7 @@ bool NativeReload::initialize() noexcept{return true;}
 bool NativeReload::count(std::uint32_t,std::uint32_t& out) const noexcept{out=test::rounds;return true;}
 bool NativeReload::fill(std::uint32_t,std::uint32_t n) const noexcept{if(test::failFill)return false;test::rounds=n;return true;}
 bool NativeReload::ejectChamber(std::uint32_t,ChamberEjection kind) const noexcept {
+    test::ejectionCount=test::rounds;
     if(test::failEject)return false;
     ++test::shells;
     if(kind==ChamberEjection::LiveRound)++test::liveRounds;else {assert(kind==ChamberEjection::SpentCase);++test::spentCases;}
@@ -421,6 +423,31 @@ int main(int argc,char** argv) {
         std::cout<<"PASS: retained insertion/extraction, continuous grab, explicit unlock, lease cleanup, pose arbitration, exact handoffs and magazine rounds\n";return 0;
     }
     if(ejectionTest) {
+        // Native 3D can arrive after the ejection call. Tickets apply once,
+        // survive a short load wait, and cannot launch a picked-up/old-world
+        // object or grow without bound. The world item outlives the ticket.
+        LiveRoundMotion pending;pending.world(7);
+        const LiveRoundLaunch round{400,500,600,{90,20,-10},{1,2,3}};
+        assert(!pending.add({})&&pending.add(round)&&!pending.add(round));
+        unsigned launched{},expired{},cancelled{};
+        bool loaded=false,pickedUp=false;
+        const auto apply=[&](const LiveRoundLaunch& e,bool timeout) {
+            assert(e.ammo==round.ammo&&e.cell==round.cell&&e.velocity==round.velocity&&e.spin==round.spin);
+            if(pickedUp){++cancelled;return true;}
+            if(loaded){++launched;return true;}
+            if(timeout)++expired;return false;
+        };
+        pending.update(.02f,apply);assert(!pending.empty()&&!launched);
+        loaded=true;pending.update(.02f,apply);pending.update(.02f,apply);assert(pending.empty()&&launched==1);
+        assert(pending.add(round));pickedUp=true;pending.update(.02f,apply);assert(cancelled==1&&launched==1&&pending.empty());
+        pickedUp=false;loaded=false;assert(pending.add(round));
+        for(unsigned i=0;i<30;++i)pending.update(.1f,apply);
+        assert(expired==1&&pending.empty()&&launched==1);
+        assert(pending.add(round));pending.world(8);loaded=true;pending.update(.02f,apply);assert(launched==1&&pending.empty());
+        assert(pending.add(round));pending.clear();pending.update(.02f,apply);assert(launched==1&&pending.empty());
+        for(unsigned i=0;i<LiveRoundMotion::capacity;++i){auto entry=round;entry.reference+=i;assert(pending.add(entry));}
+        auto excess=round;excess.reference+=100;assert(!pending.available()&&!pending.add(excess));
+        pending.clear();assert(pending.available());
         const bool manual=profile.mechanism==Mechanism::ManualBolt;
         const auto repeat=[&](int n){for(int i=0;i<n;++i)step();};
         const auto pull=[&](float u){
@@ -438,6 +465,7 @@ int main(int argc,char** argv) {
             open();
             assert(liveRounds==oldLive+(live?1:0)&&spentCases==oldSpent+(live?0:1));
             assert(rounds==before-(live?1:0)&&!reload.ammo().chambered);
+            assert(ejectionCount==before-(live?1:0)); // debit BEFORE creating a recoverable item
             repeat(60);assert(liveRounds+spentCases==oldLive+oldSpent+1); // holding rearward never ejects twice
             close();assert(rounds==before-(live?1:0)&&reload.ammo().chambered);
             assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
@@ -446,13 +474,21 @@ int main(int argc,char** argv) {
         const auto oldEjections=liveRounds+spentCases;
         open();grip=false;repeat(60);assert(liveRounds+spentCases==oldEjections&&rounds==0);
         assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
-        // A rejected native visual must not consume the chambered round.
+        // Rejected reference creation restores the original chamber count.
         rounds=3;bind();step();failEject=true;++gripSequence;grip=true;pull(0);step();pull(1);
         bool failed=false;
         for(int i=0;i<90&&!failed;++i){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;failed=reload.update(frame,test::paper,slide,false).event==SlideEvent::Failed;}
         assert(failed&&rounds==3&&liveRounds+spentCases==oldEjections);
         grip=false;failEject=false;assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
-        std::cout<<"PASS: live/spent/empty chamber ejection, one object per pull, conserved ammunition, restored spent case and native failure\n";
+        // A failed debit must never create a world item in the first place.
+        rounds=3;bind();step();failFill=true;++gripSequence;grip=true;pull(0);step();pull(1);failed=false;
+        for(int i=0;i<90&&!failed;++i){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;failed=reload.update(frame,test::paper,slide,false).event==SlideEvent::Failed;}
+        assert(failed&&rounds==3&&liveRounds+spentCases==oldEjections);
+        grip=false;failFill=false;assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
+        // Ejecting the last live round still creates one item after debit to 0.
+        rounds=1;bind();step();open();assert(rounds==0&&ejectionCount==0&&liveRounds+spentCases==oldEjections+1);
+        assert(!reload.ammo().chambered);grip=false;assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
+        std::cout<<"PASS: live/spent/empty ejection, debit-before-spawn, rollback, last live round, one object per pull and bounded delayed physics lifecycle\n";
         return 0;
     }
     if(ammoTest) {
