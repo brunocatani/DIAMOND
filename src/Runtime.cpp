@@ -125,6 +125,10 @@ void Runtime::resolveForms() {
         entry.forms={};auto& forms=entry.forms;
         const bool matchesOverride=!entry.pack.overrideMarker.localId||((resolve(entry.pack.overrideMarker)!=0)==entry.pack.requiresOverride);
         forms.weapon=matchesOverride?resolve(entry.pack.weapon):0;
+        for(const auto& key:entry.pack.weaponAliases)if(const auto id=loadedFormID<RE::TESObjectWEAP>(*handler,key)) {
+            forms.weaponAliases.push_back(id);
+            spdlog::info("Resolved reload alias {} {:06X}: liveWeapon={:08X} authored={:08X}",key.plugin,key.localId,id,forms.weapon);
+        }
         forms.magazineAttachPoint=resolve(entry.pack.magazineAttachPoint);
         if(entry.pack.operatingAttachPoint.localId)forms.operatingAttachPoint=resolve(entry.pack.operatingAttachPoint);
         if(!forms.magazineAttachPoint||(entry.pack.operatingAttachPoint.localId&&!forms.operatingAttachPoint))forms.weapon=0;
@@ -206,7 +210,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
         constexpr auto magazineWrites=static_cast<std::uint32_t>(rock::api::core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(rock::api::core::LifecycleFlag::VisualWriteAllowed);
         if(runtime.magazinePersistence_.ready()&&snapshot->providerReady&&snapshot->frikSkeletonReady&&!snapshot->menuBlocking&&!snapshot->configBlocking&&
             (snapshot->lifecycleFlags&magazineWrites)==magazineWrites)runtime.reload_.recoverPendingDrops();
-        native_casing::manual(runtime.reload_.bound()&&runtime.slide_.mechanism()==Mechanism::ManualBolt&&runtime.casingReady_&&runtime.forms_?runtime.forms_->weapon:0);
+        native_casing::manual(runtime.reload_.bound()&&runtime.slide_.mechanism()==Mechanism::ManualBolt&&runtime.casingReady_?runtime.slide_.weaponForm():0);
         const auto& pouch=runtime.pouch_.config();
         const bool feedback=runtime.pouchAvailable_&&runtime.reload_.canSupplyMagazine()&&pouch.haptics&&pouch.hapticIntensity>0;
         if(runtime.pouchFeedback_.update(feedback,snapshot->deltaSeconds,pouch.hapticInterval))pulsePouchHaptic(pouch.hapticIntensity,runtime.reload_.supplyHand()==rock::api::Hand::Right);
@@ -303,7 +307,7 @@ void Runtime::samplePalms(const rock::api::core::SnapshotV1& frame) {
 }
 void Runtime::updateAmmoHUD(const rock::api::core::SnapshotV1& frame,const Point* viewer) {
     using namespace rock::api;
-    const auto report=[&](const char* reason){if(reason!=hudReason_&&(!hudReason_||frame.frameIndex<hudLogFrame_||frame.frameIndex-hudLogFrame_>=90)){hudReason_=reason;hudLogFrame_=frame.frameIndex;spdlog::info("Ammo HUD: {} weapon={:08X} frame={}",reason,forms_?forms_->weapon:0,frame.frameIndex);}};
+    const auto report=[&](const char* reason){if(reason!=hudReason_&&(!hudReason_||frame.frameIndex<hudLogFrame_||frame.frameIndex-hudLogFrame_>=90)){hudReason_=reason;hudLogFrame_=frame.frameIndex;spdlog::info("Ammo HUD: {} weapon={:08X} frame={}",reason,slide_.weaponForm(),frame.frameIndex);}};
     const auto close=[&](const char* reason){ammoUI_.hide();native_ammo_hud::replace(false);report(reason);};
     if(!forms_||!reload_.bound()){hudAnchor_.clear();close("no active physical reload; native counter retained");return;}
     if(!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||
@@ -316,7 +320,7 @@ void Runtime::updateAmmoHUD(const rock::api::core::SnapshotV1& frame,const Point
     constexpr auto required=static_cast<unsigned>(weapon::EquippedWeaponGripStateFlagV1::Valid)|
         static_cast<unsigned>(weapon::EquippedWeaponGripStateFlagV1::WeaponWorldValid);
     if(weapon_->getEquippedWeaponGripStateV1(rock_.owner(),&grip)!=Status::Ok||(grip.flags&required)!=required||
-        grip.weaponGenerationKey!=checkedWeapon_||grip.weaponFormId!=forms_->weapon||!validTransform(grip.weaponWorld)){close("weapon pose unavailable; native counter retained");return;}
+        grip.weaponGenerationKey!=checkedWeapon_||grip.weaponFormId!=slide_.weaponForm()||!validTransform(grip.weaponWorld)){close("weapon pose unavailable; native counter retained");return;}
     weapon::EquippedWeaponHandlingStateV1 handling;
     const bool attached=weapon_->getEquippedWeaponHandlingStateV1(rock_.owner(),&handling)==Status::Ok&&
         handling.weaponFormId==grip.weaponFormId&&handling.weaponGenerationKey==grip.weaponGenerationKey&&
@@ -388,7 +392,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
         clearMechanisms();
         checkedWeapon_=checkedComposition_=0;report(2,"supported weapon is not equipped");return;
     }
-    if(std::none_of(catalog_.begin(),catalog_.end(),[&](const auto& value){return value.forms.weapon&&value.forms.weapon==equipped.weaponFormId;})) {clearMechanisms();pack_=nullptr;forms_=nullptr;checkedWeapon_=checkedComposition_=0;report(2,"supported weapon is not equipped");return;}
+    if(std::none_of(catalog_.begin(),catalog_.end(),[&](const auto& value){return value.forms.acceptsWeapon(equipped.weaponFormId);})) {clearMechanisms();pack_=nullptr;forms_=nullptr;checkedWeapon_=checkedComposition_=0;report(2,"equipped weapon record has no authored reload");return;}
     paper::api::PaperRuntimeStateV1 paperState;
     if(!paper_->getRuntimeStateV1(paperOwner_,&paperState)||paperState.weaponFormId!=equipped.weaponFormId||
         paperState.weaponGenerationKey!=equipped.weaponGenerationKey||paperState.worldGeneration!=snapshot.worldGeneration||

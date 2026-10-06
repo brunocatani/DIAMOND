@@ -14,6 +14,8 @@ namespace diamond {
         bool strictReceiver{};
         std::vector<std::uint32_t> embeddedMagazineReceivers,blockedMods;
         std::vector<std::uint32_t> magazineCollections;
+        std::vector<std::uint32_t> weaponAliases;
+        bool acceptsWeapon(std::uint32_t actual) const noexcept;
     };
     // Only magazine compatibility gates admission. Prefer a known receiver's
     // complete curve; otherwise use the tested standard curve for that magazine.

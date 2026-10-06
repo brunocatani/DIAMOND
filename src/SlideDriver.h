@@ -45,6 +45,7 @@ namespace diamond {
         SlideUpdate clear() noexcept;
         bool suspend() noexcept {return releaseControl()==0;}
         bool bound() const noexcept {return profile_!=nullptr;}
+        std::uint32_t weaponForm() const noexcept {return profile_?binding_.weaponForm:0;}
         float progress() const noexcept {return motion_.progress();}
         float boltProgress() const noexcept {return mechanism()==Mechanism::ChargingHandle?boltPull_:motion_.progress();}
         void externalControl(bool value) noexcept {api_.externalControl=value;}

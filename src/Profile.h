@@ -87,6 +87,7 @@ namespace diamond {
         // Native random-selection containers retained alongside their chosen
         // physical magazine. These never select a magazine by themselves.
         std::vector<FormKey> magazineCollections;
+        std::vector<FormKey> weaponAliases; // Explicitly authored records sharing this reload and magazine objects.
     };
     SlidePack parseSlidePack(std::string_view json);
     // One bounded startup read. Never call from a provider/frame callback.

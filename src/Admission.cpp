@@ -3,9 +3,12 @@
 #include <charconv>
 
 namespace diamond {
+bool ResolvedSlidePack::acceptsWeapon(std::uint32_t actual) const noexcept {
+    return weapon&&actual&&(actual==weapon||std::find(weaponAliases.begin(),weaponAliases.end(),actual)!=weaponAliases.end());
+}
 int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::WeaponCompositionStateV1& state,
     std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries,CompatiblePart compatible) noexcept {
-    if(!pack.weapon||state.weaponFormId!=pack.weapon||!state.weaponGenerationKey||state.entryCount!=entries.size()||
+    if(!pack.acceptsWeapon(state.weaponFormId)||!state.weaponGenerationKey||state.entryCount!=entries.size()||
         entries.size()>64)return -1;
     std::uint32_t magazine{},receiver{},operatingPart{};bool ambiguousReceiver=false;
     constexpr auto active=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Active);

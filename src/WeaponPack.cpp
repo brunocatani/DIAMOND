@@ -51,6 +51,14 @@ Pose sample(const std::vector<Pose>& p,const std::vector<float>& keys,float u) {
 SlidePack parseWeaponPack(std::string_view bytes) {
     const auto j=Json::parse(bytes);require(j.at("version")==1,"Unsupported weapon pack version");
     SlidePack pack;pack.weapon=key(j.at("weapon"));pack.standardReceiver=key(j.at("standardReceiver"));
+    if(j.contains("weaponAliases")) {
+        const auto& list=j.at("weaponAliases");require(list.is_array()&&list.size()<=32,"Invalid weapon aliases");
+        for(const auto& item:list) {
+            const auto value=key(item);
+            require(value!=pack.weapon&&std::find(pack.weaponAliases.begin(),pack.weaponAliases.end(),value)==pack.weaponAliases.end(),"Duplicate weapon alias");
+            pack.weaponAliases.push_back(value);
+        }
+    }
     if(j.contains("magazineAttachPoint"))pack.magazineAttachPoint=key(j.at("magazineAttachPoint"));
     if(j.contains("operatingAttachPoint"))pack.operatingAttachPoint=key(j.at("operatingAttachPoint"));
     if(j.contains("sourceOverride")){pack.overrideMarker=key(j.at("sourceOverride").at("marker"));pack.requiresOverride=j.at("sourceOverride").at("present").get<bool>();}
