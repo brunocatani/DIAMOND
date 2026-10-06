@@ -12,7 +12,7 @@
 namespace diamond {
 namespace {
     using Json=nlohmann::json;
-    constexpr std::size_t maximumBytes=16*1024*1024;
+    constexpr std::size_t maximumBytes=static_cast<std::size_t>(content_limits::fileBytes);
     void require(bool condition,const char* message) {if(!condition)throw std::runtime_error(message);}
     std::string text(const Json& value) {
         auto result=value.get<std::string>();
@@ -65,7 +65,7 @@ namespace {
 namespace {
 std::string readProfile(const std::filesystem::path& path) {
     const auto size=std::filesystem::file_size(path);
-    require(size>0&&size<=maximumBytes,"Profile exceeds 16 MiB or is empty");
+    require(size>0&&size<=maximumBytes,"Profile exceeds the content file budget or is empty");
     std::ifstream file(path,std::ios::binary);
     std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(file.read(bytes.data(),static_cast<std::streamsize>(size))),"Could not read complete profile");
@@ -74,7 +74,7 @@ std::string readProfile(const std::filesystem::path& path) {
 }
 SlidePack loadSlidePack(const std::filesystem::path& path) {return parseSlidePack(readProfile(path));}
 SlidePack parseSlidePack(std::string_view bytes) {
-    require(!bytes.empty()&&bytes.size()<=maximumBytes,"Slide pack exceeds 16 MiB or is empty");
+    require(!bytes.empty()&&bytes.size()<=maximumBytes,"Slide pack exceeds the content file budget or is empty");
     const auto root=Json::parse(bytes);
     if(root.at("format")=="diamond-weapon-pack")return parseWeaponPack(bytes);
     require(root.at("format")=="diamond-pistol-pack"&&root.at("version")==1,"Expected native pistol pack version 1");
