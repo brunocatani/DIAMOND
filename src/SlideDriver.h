@@ -50,7 +50,12 @@ namespace diamond {
         float boltProgress() const noexcept {return mechanism()==Mechanism::ChargingHandle?boltPull_:motion_.progress();}
         void externalControl(bool value) noexcept {api_.externalControl=value;}
         void lockOpen() noexcept {if(mechanism()==Mechanism::ManualBolt)return;locked_=true;boltPull_=1;if(mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();}
-        void releaseLock() noexcept {locked_=false;}
+        void releaseLock() noexcept {locked_=notched_=false;slapFrames_={};}
+        bool usesSlap() const noexcept {return profile_&&profile_->hkSlap;}
+        bool catchesLastShot() const noexcept {return profile_&&profile_->lastShotHoldOpen;}
+        bool notched() const noexcept {return notched_;}
+        void latchNotch() noexcept {if(!usesSlap())return;notched_=locked_=true;boltPull_=1;motion_.holdOpen();}
+        bool slapContact(const rock::api::core::SnapshotV1&,rock::api::Hand,const rock::api::Transform* palm) noexcept;
         void allowManualUnlock(bool value) noexcept {manualUnlock_=value;}
         bool locked() const noexcept {return locked_;}
         bool held() const noexcept {return motion_.held();}
@@ -80,6 +85,9 @@ namespace diamond {
         rock::api::Hand fingerHand_{rock::api::Hand::None};
         bool targets_{},control_{},inputGate_{},drive_{},applied_{},closing_{},cleanupPending_{},clearTargetsPending_{};
         bool locked_{},rackLatched_{},rackPending_{},manualUnlock_{true};
+        bool notched_{};
+        std::array<Point,2> slapPrevious_{};
+        std::array<std::uint64_t,2> slapFrames_{};
         bool fired_{},ejectLatched_{},ejectPending_{},closedReported_{};
         bool payloadLoaded_{true},payloadFeeding_{};
         float boltPull_{},fireSeconds_{-1};

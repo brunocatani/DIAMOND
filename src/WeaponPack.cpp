@@ -103,6 +103,9 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         else if(type=="reciprocating-bolt")p.mechanism=Mechanism::ReciprocatingBolt;
         else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
         p.springReturn=p.mechanism!=Mechanism::ManualBolt;p.framePath="Weapon";
+        p.hkSlap=j.value("hkSlap",false);p.lastShotHoldOpen=j.value("lastShotHoldOpen",true);p.singleHandle=j.value("singleHandle",false);
+        require(!p.hkSlap||p.mechanism==Mechanism::ChargingHandle,"Locking handle requires independent bolt motion");
+        require(!p.singleHandle||p.hkSlap,"A single visible handle requires explicit locking-handle behavior");
         p.manualBoltFromReload=j.value("manualBoltFromReload",false);
         require(!p.manualBoltFromReload||p.mechanism==Mechanism::ChargingHandle,"Reload bolt path needs an independent charging handle");
         for(const auto& t:v.at("tracks")) {
@@ -125,7 +128,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         for(const auto& t:p.tracks)require(t.poses.size()==p.frames,"Mechanism track length mismatch");
         p.slideTrack=v.at("slideTrack");p.boltTrack=v.at("boltTrack");
         require(p.slideTrack<p.tracks.size()&&p.boltTrack<p.tracks.size()&&!p.tracks[p.slideTrack].payload&&!p.tracks[p.boltTrack].payload,"Invalid operating tracks");
-        require(p.mechanism!=Mechanism::ChargingHandle||p.slideTrack!=p.boltTrack,"Charging handle must be independent from bolt");
+        require(p.mechanism!=Mechanism::ChargingHandle||(p.singleHandle?p.slideTrack==p.boltTrack:p.slideTrack!=p.boltTrack),"Charging handle and visible bolt roles disagree");
         require(std::isfinite(p.duration)&&p.duration>0&&p.duration<=120,"Invalid operating duration");
         for(std::size_t i=0;i<p.tracks.size();++i)if(p.tracks[i].boltFollower)
             require(p.mechanism==Mechanism::ChargingHandle&&i!=p.slideTrack&&i!=p.boltTrack&&!p.tracks[i].payload,"Invalid independent bolt follower");
@@ -149,6 +152,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
 Pose sampleMechanism(const Profile& p,std::uint32_t track,float pull,bool closing,bool fired,float fireSeconds) {
     if(p.mechanism==Mechanism::Pistol)return sampleSlide(p,track,pull);
     const auto& t=p.tracks.at(track);pull=std::clamp(pull,0.f,1.f);
+    if(p.singleHandle&&track==p.slideTrack)return sampleSlide(p,track,fireSeconds>=0?0.f:pull);
     if(p.mechanism==Mechanism::ManualBolt) {
         if(pull==0&&fired)return t.firedRest;
         return closing?sample(t.closing,p.closingProgress,pull):sample(t.opening,p.openingProgress,pull);

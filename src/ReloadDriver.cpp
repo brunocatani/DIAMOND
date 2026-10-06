@@ -575,10 +575,10 @@ SlideUpdate ReloadDriver::fail(const char* reason,SlideDriver& slide,std::uint32
     slide.clear();clear();slide.externalControl(false);
     return {SlideEvent::Failed,reason,status};
 }
-SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState,SlideDriver& slide,bool pouchGrab,const Transform* leftPalm,const Transform* rightPalm) {
+SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState,SlideDriver& slide,bool pouchGrab,const Transform* leftPalm,const Transform* rightPalm,const Transform* rawLeftPalm,const Transform* rawRightPalm) {
     traceFrame_=frame;
     if(!profile_)return slide.update(frame,paperState);
-    if(restoreCatch_){slide.lockOpen();restoreCatch_=false;emptyLatched_=true;}
+    if(restoreCatch_){if(manualLock_&&slide.usesSlap())slide.latchNotch();else slide.lockOpen();restoreCatch_=false;emptyLatched_=true;}
     // Restore the sampled spent/uncocked presentation after save or rebind.
     if(spentCase_&&slide.mechanism()==Mechanism::ManualBolt)slide.shot();
     const float soundSlideBefore=slide.progress();const bool manualBefore=slide.held()||slide.active();const bool wasChambered=chambered_;
@@ -642,7 +642,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     // A positive load rearms last-round catching. Explicitly releasing an
     // empty catch stays closed until a new load or a fresh manual rack.
     if(count>0)emptyLatched_=false;
-    if(!manualBolt&&magazine_.phase()==MagazinePhase::Seated&&count==0&&!emptyLatched_) {
+    if(!manualBolt&&slide.catchesLastShot()&&magazine_.phase()==MagazinePhase::Seated&&count==0&&!emptyLatched_) {
         slide.lockOpen();emptyLatched_=true;manualLock_=false;chambered_=false;feedOnClose_=false;
         spdlog::info("Reload: empty magazine; full slide/barrel group locked open");
     }
@@ -655,7 +655,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     float soundExtractionBefore=native_.extractionProgress();
     if(!updateMountedMagazine(frame,anchor.world,hand,handValid,magazineHand_==Hand::Left?leftPalm:rightPalm))return fail("installed magazine grip or retained extraction failed",slide);
     if(pressed&&!slide.held()) {
-        if(slide.locked()&&(inserted_||manualLock_||magazine_.phase()!=MagazinePhase::Seated)&&!mountedHeld_) {
+        if(slide.locked()&&!slide.notched()&&(inserted_||manualLock_||magazine_.phase()!=MagazinePhase::Seated)&&!mountedHeld_) {
             slide.releaseLock();manualLock_=false;emptyLatched_=true;
             if(slide.mechanism()==Mechanism::ChargingHandle&&slide.progress()<=.001f)soundEvent(SoundTrigger::BoltRelease);
             feedOnClose_=magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;
@@ -684,10 +684,17 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     if(!updateMagazine(frame,anchor.world,hand,handValid,pouchGrab))return fail("physical magazine handoff or guide failed",slide);
     if(handLease_)slide.yieldFingerPose(magazineHand_);
     const bool wasLocked=slide.locked();
+    if(slide.usesSlap())for(const auto side:{Hand::Left,Hand::Right}) {
+        grab::HandInteractionStateV1 state;
+        const bool free=side!=firing&&api_.grab->v1_2.v1_1.v1.getHandInteractionStateV1(api_.slide.owner,side,&state)==Status::Ok&&handoffAvailable(state,frame,side);
+        const auto* palm=free?(side==Hand::Left?rawLeftPalm:rawRightPalm):nullptr;
+        if(slide.slapContact(frame,side,palm)){soundEvent(SoundTrigger::BoltRelease);manualLock_=false;emptyLatched_=true;spdlog::info("Reload: free-palm slap released handle notch");}
+    }
     slide.allowManualUnlock(magazine_.phase()==MagazinePhase::Seated&&lastCount_>0);
     const auto roundsInMagazine=magazine_.phase()==MagazinePhase::Seated?lastCount_-(chambered_&&lastCount_?1u:0u):0u;
     slide.payload(roundsInMagazine>0,feedOnClose_&&roundsInMagazine>0);
     auto update=slide.update(frame,paperState);
+    if(slide.notched()){manualLock_=true;emptyLatched_=true;}
     if(update.event==SlideEvent::Failed){if(wasLocked)slide.lockOpen();auto failure=fail(update.reason,slide);failure.status=update.status;return failure;}
     if(!slide.bound())return fail("slide control interrupted physical reload",slide);
     const bool rack=slide.takeRack(),eject=slide.takeEject();
@@ -707,7 +714,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     }
     if(rack) {
         cycleArmed_=true;feedOnClose_=magazine_.phase()==MagazinePhase::Seated&&lastCount_>0;
-        if(!manualBolt&&!feedOnClose_&&!wasLocked) {
+        if(!manualBolt&&!slide.usesSlap()&&!feedOnClose_&&!wasLocked) {
             slide.lockOpen();manualLock_=true;emptyLatched_=true;
             spdlog::info("Reload: full manual pull on empty weapon; catch held until release");
         }

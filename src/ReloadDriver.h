@@ -30,7 +30,8 @@ namespace diamond {
         bool captureForSave(const SlideDriver&) noexcept;
         bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr);
         SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&,bool pouchGrab=false,
-            const rock::api::Transform* leftPalm=nullptr,const rock::api::Transform* rightPalm=nullptr);
+            const rock::api::Transform* leftPalm=nullptr,const rock::api::Transform* rightPalm=nullptr,
+            const rock::api::Transform* rawLeftPalm=nullptr,const rock::api::Transform* rawRightPalm=nullptr);
         // Until a queued supply is adopted, ordinary world-magazine posing can
         // handle its actual grab. Only the active insertion path owns the hand.
         bool ownsMagazineHand() const noexcept {return magazineWait_!=rock::api::Status::Ok||insertedHold_||mountedHeld_||withdrawing_||retainedHandoff_||magazine_.carried();}

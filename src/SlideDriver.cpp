@@ -70,6 +70,7 @@ std::uint32_t SlideDriver::releaseControl() noexcept {
     return 0;
 }
 SlideUpdate SlideDriver::clear() noexcept {
+    notched_=false;slapFrames_={};
     auto result=SlideUpdate{motion_.active()?SlideEvent::Cancelled:SlideEvent::None,"lifecycle/configuration changed",0,motion_.progress(),motion_.peak()};
     if(gripSequence_){blockedSequence_=gripSequence_;blockedHand_=hand_;}
     auto status=releaseControl();
@@ -85,6 +86,7 @@ SlideUpdate SlideDriver::clear() noexcept {
     return result;
 }
 SlideUpdate SlideDriver::fail(const char* reason,std::uint32_t status) noexcept {
+    notched_=false;slapFrames_={};
     auto result=SlideUpdate{SlideEvent::Failed,reason,status,motion_.progress(),motion_.peak()};
     if(gripSequence_){blockedSequence_=gripSequence_;blockedHand_=hand_;}
     const auto cleanup=releaseControl();motion_.reset();hand_=Hand::None;gripSequence_=0;locked_=rackLatched_=rackPending_=fired_=ejectLatched_=ejectPending_=closedReported_=false;boltPull_=0;fireSeconds_=-1;
@@ -97,6 +99,33 @@ bool SlideDriver::readHand(const core::SnapshotV1& frame,Hand hand,hands::HandFr
     return api_.hands->getHandFrameV1(api_.owner,hand,&out)==Status::Ok&&(out.flags&1)&&
         out.frameIndex==frame.frameIndex&&out.worldGeneration==frame.worldGeneration&&
         out.skeletonGeneration==frame.skeletonGeneration&&out.providerGeneration==frame.providerGeneration&&validTransform(out.transform);
+}
+bool SlideDriver::slapContact(const core::SnapshotV1& frame,Hand hand,const Transform* palm) noexcept {
+    if(hand!=Hand::Left&&hand!=Hand::Right)return false;
+    const auto slot=hand==Hand::Left?1u:0u;
+    if(!usesSlap()||!notched_||motion_.held()||!palm||!validTransform(*palm)||!profile_->grabPoints||
+        !std::isfinite(frame.deltaSeconds)||frame.deltaSeconds<=0||frame.deltaSeconds>.1f){slapFrames_[slot]=0;return false;}
+    parts::SourcePoseV1 source;
+    if(api_.parts->querySourcePose(api_.owner,binding_.generation,binding_.trackKeys[profile_->slideTrack],&source)!=Status::Ok||!validTransform(source.world)){slapFrames_[slot]=0;return false;}
+    const Point current=transformPoint(inverse(source.world),position(*palm)),previous=slapPrevious_[slot];
+    const bool consecutive=slapFrames_[slot]&&frame.frameIndex==slapFrames_[slot]+1;
+    slapFrames_[slot]=frame.frameIndex;slapPrevious_[slot]=current;
+    if(!consecutive)return false;
+    Point delta{};float length2=0;for(int i=0;i<3;++i){delta[i]=current[i]-previous[i];length2+=delta[i]*delta[i];}
+    // Swept palm contact avoids tunnelling. A stationary hover or a newly
+    // acquired/teleported sample cannot release a latched handle.
+    if(length2<625.f*frame.deltaSeconds*frame.deltaSeconds||length2>400)return false;
+    const auto mask=hand==Hand::Left?1u:2u;
+    for(const auto& point:*profile_->grabPoints) {
+        if(!(point.hands&mask))continue;
+        float start2=0,projection=0;for(int i=0;i<3;++i){const float d=point.position[i]-previous[i];start2+=d*d;projection+=d*delta[i];}
+        const float radius=point.radius;
+        if(start2<=radius*radius)continue;
+        const float u=std::clamp(projection/length2,0.f,1.f);float distance2=0;
+        for(int i=0;i<3;++i){const float d=previous[i]+u*delta[i]-point.position[i];distance2+=d*d;}
+        if(distance2<=radius*radius){releaseLock();return true;}
+    }
+    return false;
 }
 SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState) {
     if(cleanupPending_){
@@ -161,11 +190,13 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         hands::HandFrameV1 hand;
         if(!readHand(frame,hand_,hand))return fail("tracked hand lost while pulling");
         motion_.pull(transformPoint(inverse(anchor.world),position(hand.transform)));
-        if(locked_&&manualUnlock_&&(motion_.overpulled()||(mechanism()==Mechanism::ChargingHandle&&motion_.progress()>=.95f)))locked_=false;
+        if(locked_&&!notched_&&manualUnlock_&&(motion_.overpulled()||(mechanism()==Mechanism::ChargingHandle&&motion_.progress()>=.95f)))locked_=false;
         if(locked_&&mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();
-    }else if(locked_&&mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();
+    }else if(notched_||(locked_&&mechanism()!=Mechanism::ChargingHandle))motion_.holdOpen();
     else if(mechanism()!=Mechanism::ManualBolt)motion_.tick(frame.deltaSeconds);
     if(mechanism()==Mechanism::ManualBolt)motion_.tick(frame.deltaSeconds);
+    if(usesSlap()&&motion_.held()&&motion_.progress()>=.98f)latchNotch();
+    if(notched_)motion_.holdOpen();
     if(motion_.held()||mechanism()==Mechanism::ManualBolt) {
         if(!ejectLatched_&&motion_.progress()>=profile_->ejectProgress){ejectPending_=true;ejectLatched_=true;}
         const float rear=mechanism()==Mechanism::ManualBolt?.999f:(mechanism()==Mechanism::Pistol?.98f:.95f);
@@ -237,7 +268,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     for(auto track:profile_->slideTracks) {
         auto& drive=drives[count++];drive.flags=targetMatch;drive.driveSpace=parts::WeaponPartDriveSpaceV1::WeaponRootLocal;
         drive.weaponGenerationKey=binding_.generation;drive.sourceKey=binding_.trackKeys[track];drive.groupId=group;drive.priority=priority;drive.leaseFrames=2;
-        const float pull=mechanism()==Mechanism::ChargingHandle&&(track==profile_->boltTrack||profile_->tracks[track].boltFollower)?boltPull_:motion_.progress();
+        const float pull=mechanism()==Mechanism::ChargingHandle&&!(profile_->singleHandle&&track==profile_->slideTrack)&&(track==profile_->boltTrack||profile_->tracks[track].boltFollower)?boltPull_:motion_.progress();
         const auto& source=profile_->tracks[track];
         const auto pose=source.payload&&!payloadFeeding_?(payloadLoaded_?source.loadedRest:source.emptyRest):
             sampleMechanism(*profile_,track,pull,motion_.closingPath(),fired_,source.payload?-1.f:fireSeconds_);

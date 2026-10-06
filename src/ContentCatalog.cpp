@@ -37,6 +37,7 @@ std::string read(const std::filesystem::path& file,std::uintmax_t& budget) {
 }
 Mechanism mechanism(std::string_view id) {
     if(id=="pistol.slide-detachable.v1")return Mechanism::Pistol;
+    if(id=="rifle.hk-slap-detachable.v1"||id=="rifle.hk-slap-catch-detachable.v1"||id=="rifle.aug-locking-handle.v1")return Mechanism::ChargingHandle;
     if(id=="rifle.ar15-detachable.v1"||id=="rifle.ar15-stroke-detachable.v1"||id=="rifle.independent-handle-rocking.v1")return Mechanism::ChargingHandle;
     if(id=="rifle.operating-handle-rocking.v1")return Mechanism::OperatingHandle;
     if(id=="rifle.reciprocating-detachable.v1"||id=="rifle.reciprocating-rocking.v1"||
@@ -99,6 +100,8 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
     for(const auto& item:weapons) {
         ContentWeapon entry;entry.packId=id;entry.templateId=item.at("template");const auto expected=mechanism(entry.templateId);
         entry.profile=parseSlidePack(resolve(item.at("profiles")));
+        const bool slap=entry.templateId=="rifle.hk-slap-detachable.v1"||entry.templateId=="rifle.hk-slap-catch-detachable.v1"||entry.templateId=="rifle.aug-locking-handle.v1";
+        require(std::all_of(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& v){return v.profile.hkSlap==slap&&v.profile.singleHandle==(entry.templateId=="rifle.aug-locking-handle.v1")&&(!slap||v.profile.lastShotHoldOpen==(entry.templateId!="rifle.hk-slap-detachable.v1"));}),"Locking-handle behavior differs from its declared template");
         require(std::all_of(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& variant){return variant.profile.mechanism==expected;}),"Profile behavior differs from its declared template");
         const auto locations=parseGrabLocations(resolve(item.at("grabs")));std::vector<GrabLocations> applicable;
         for(const auto& location:locations)if(matchesGrabSource(entry.profile,location))applicable.push_back(location);
