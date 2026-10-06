@@ -90,20 +90,10 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
         p.seat=pose(j.at("seat"));
         const auto& rail=j.at("rail");const auto connectionName=rail.at("connectionName").get<std::string>();
         require((rail.at("version")==1||rail.at("version")==3)&&!connectionName.empty()&&connectionName.size()<128,"Invalid rail source");
-        require(!rail.contains("inputReference")||rail.at("inputReference")=="magazine-connection","Unknown magazine input reference");
+        require(!rail.contains("inputReference")||(rail.at("inputReference")=="magazine-connection"||rail.at("inputReference")=="magazine-carrier"),"Unknown magazine input reference");
         if(j.contains("capturePointInMagazine")) {
             p.capturePointInMagazine=j.at("capturePointInMagazine").get<Point>();
             for(float component:p.capturePointInMagazine)require(std::isfinite(component)&&std::abs(component)<1000,"Invalid magazine capture point");
-        } else {
-            // Old default exports kept the body centre and measured leading
-            // plane. Reconstruct their physical mating point, never the NIF's
-            // arbitrary attachment pivot. Explicit authored points take priority.
-            auto point=rail.at("handleInWeapon").get<Point>();
-            const auto axis=rail.at("outwardInWeapon").get<Point>();
-            const float shift=rail.at("magazineMinProjection").get<float>()-dot(point,axis);
-            for(int i=0;i<3;++i)point[i]+=axis[i]*shift;
-            p.capturePointInMagazine=transformPoint(inverse(p.seat),point);
-            for(float component:p.capturePointInMagazine)require(std::isfinite(component)&&std::abs(component)<1000,"Invalid magazine connection point");
         }
         p.outward=rail.at("outwardInWeapon").get<Point>();p.travel=rail.at("travel");p.captureRadius=rail.at("captureRadius");p.releaseMargin=rail.at("releaseMargin");
         p.dropSeconds=rail.at("animationSeconds");require(std::isfinite(p.dropSeconds)&&p.dropSeconds>0&&p.dropSeconds<=2,"Invalid magazine extraction duration");
@@ -141,16 +131,15 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
             p.motion.push_back({u,{{values[0],values[1],values[2]},{values[3],values[4],values[5],values[6]},values[7]}});
         }
         require(p.motion.empty()||(p.motion.size()>=2&&p.motion.front().progress==0&&p.motion.back().progress==1),"Incomplete magazine path");
-        if(!rail.contains("inputReference")) {
-            // Upgrade the old default input length once, preserving its entire
-            // visible extraction. Newly exported connection guides are already
-            // expressed in the shorter control units and are never scaled twice.
-            if(p.motion.empty()) {
-                Pose end;for(int i=0;i<3;++i)end.position[i]=p.outward[i]*p.travel;
-                p.motion={{0,Pose{}},{1,end}};
-            }
-            p.travel*=.5f;p.captureRadius=std::min(p.captureRadius,p.travel*.2f);
-            p.releaseMargin=std::min(p.releaseMargin,p.captureRadius*.6f);
+        if(rail.value("inputReference",std::string{})=="magazine-connection"&&!rail.contains("inputSetup")) {
+            // Connection-era automatic rails narrowed capture and halved hand
+            // travel. Restore the original carrier reference and clearance
+            // stroke for already installed packs, without changing visual motion.
+            p.capturePointInMagazine={};
+            p.travel=rail.at("weaponMaxProjection").get<float>()-rail.at("magazineMinProjection").get<float>()+rail.at("clearance").get<float>();
+            require(std::isfinite(p.travel)&&p.travel>0&&p.travel<1000,"Invalid restored insertion travel");
+            // Keep exported tolerances; their pre-clamp geometry cannot be
+            // reconstructed from a rail alone. Fresh Maker exports restore it.
         }
         require(j.at("parts").is_array()&&!j.at("parts").empty()&&j.at("parts").size()<=16,"Missing magazine part poses");
         for(const auto& part:j.at("parts"))p.parts.push_back({part.at("name").get<std::string>(),pose(part.at("pose"))});
