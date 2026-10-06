@@ -17,8 +17,9 @@ namespace diamond {
     };
     // Only magazine compatibility gates admission. Prefer a known receiver's
     // complete curve; otherwise use the tested standard curve for that magazine.
+    using CompatiblePart = bool(*)(std::uint32_t actual,std::uint32_t authored) noexcept;
     int selectSlideVariant(const ResolvedSlidePack&,const rock::api::weapon::WeaponCompositionStateV1&,
-        std::span<const rock::api::weapon::WeaponCompositionEntryV1>) noexcept;
+        std::span<const rock::api::weapon::WeaponCompositionEntryV1>,CompatiblePart compatible=nullptr) noexcept;
     enum class SourceBindingStatus {Ready,MissingFrame,MissingPart,NoColliders,TooManyColliders};
     struct SourceBinding {
         SourceBindingStatus status{SourceBindingStatus::MissingFrame};

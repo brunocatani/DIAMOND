@@ -11,8 +11,31 @@
 #include <spdlog/spdlog.h>
 #include <cstring>
 #include <set>
+#include <cctype>
 
 namespace diamond {
+namespace {
+bool sameMovingModel(std::uint32_t actual,std::uint32_t authored) noexcept {
+    if(!actual||!authored)return false;
+    const auto* a=RE::TESForm::GetFormByID<RE::BGSMod::Attachment::Mod>(actual);
+    const auto* b=RE::TESForm::GetFormByID<RE::BGSMod::Attachment::Mod>(authored);
+    if(!a||!b||a->attachPoint.keywordIndex!=b->attachPoint.keywordIndex)return false;
+    // NONE-type collections are not receiver/operating geometry. Read the
+    // existing native OMOD contract; keep no engine pointer beyond this call.
+    RE::BGSMod::Attachment::Mod::Data ad{},bd{};a->GetData(ad);b->GetData(bd);
+    if(ad.targetFormType!=RE::ENUM_FORM_ID::kWEAP||bd.targetFormType!=RE::ENUM_FORM_ID::kWEAP)return false;
+    const auto normalize=[](char c){return c=='\\'?'/':static_cast<char>(std::tolower(static_cast<unsigned char>(c)));};
+    const auto path=[&](const char* text){
+        std::string_view p=text?text:"";
+        constexpr std::string_view prefix="meshes/";
+        if(p.size()>=prefix.size()&&std::equal(prefix.begin(),prefix.end(),p.begin(),[&](char x,char y){return x==normalize(y);}))p.remove_prefix(prefix.size());
+        return p;
+    };
+    const auto x=path(a->model.c_str()),y=path(b->model.c_str());
+    // Empty models are property-only OMODs in the same verified receiver slot.
+    return x.size()==y.size()&&std::equal(x.begin(),x.end(),y.begin(),[&](char l,char r){return normalize(l)==normalize(r);});
+}
+}
 void pulsePouchHaptic(float intensity,bool rightHand) noexcept;
 void Runtime::settings(const std::filesystem::path& path) {settingsPath_=path;reloadSettings(true);}
 bool Runtime::reloadSettings(bool createIfMissing) noexcept {
@@ -107,9 +130,14 @@ void Runtime::resolveForms() {
         if(!forms.magazineAttachPoint||(entry.pack.operatingAttachPoint.localId&&!forms.operatingAttachPoint))forms.weapon=0;
         forms.standardReceiver=resolve(entry.pack.standardReceiver);
         forms.strictReceiver=entry.pack.strictReceiver;
-        for(const auto& key:entry.pack.embeddedMagazineReceivers){const auto id=resolve(key);if(!id)forms.weapon=0;forms.embeddedMagazineReceivers.push_back(id);}
-        for(const auto& key:entry.pack.blockedMods){const auto id=resolve(key);if(!id)forms.weapon=0;forms.blockedMods.push_back(id);}
-        for(const auto& key:entry.pack.magazineCollections){const auto id=resolve(key);if(!id)forms.weapon=0;forms.magazineCollections.push_back(id);}
+        for(const auto& key:entry.pack.embeddedMagazineReceivers)if(const auto id=resolve(key))forms.embeddedMagazineReceivers.push_back(id);
+        for(const auto& key:entry.pack.blockedMods) {
+            // Legacy SREP packs excluded these auxiliary mode selectors. The
+            // owner now requires the regular rifle reload with either fitted.
+            if(key.plugin=="1cas_servicerifle.esp"&&(key.localId==0xc7c0||key.localId==0xd847))continue;
+            if(const auto id=resolve(key))forms.blockedMods.push_back(id);
+        }
+        for(const auto& key:entry.pack.magazineCollections)if(const auto id=resolve(key))forms.magazineCollections.push_back(id);
         for(const auto& v:entry.pack.variants)forms.variants.push_back({resolve(v.receiver),resolve(v.magazine),v.operatingPart.localId?resolve(v.operatingPart):0});
         spdlog::info("Resolved {} {:06X}: liveWeapon={:08X} variants={}",entry.pack.weapon.plugin,entry.pack.weapon.localId,forms.weapon,forms.variants.size());
     }
@@ -394,19 +422,25 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     std::array<weapon::WeaponCompositionEntryV1,weapon::kMaxCompositionEntries> entries;
     std::uint32_t count{};
     if(weapon_->copyWeaponCompositionEntriesV1(rock_.owner(),entries.data(),static_cast<std::uint32_t>(entries.size()),&count)!=Status::Ok||count>entries.size())return;
-    const auto selection=selectContentVariant(catalog_,composition,std::span(entries).first(count));
+    const auto selection=selectContentVariant(catalog_,composition,std::span(entries).first(count),sameMovingModel);
     if(selection.ambiguous){recovering_=false;pack_=nullptr;forms_=nullptr;profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;report(5,"multiple reload packs claim this configuration; interaction is disabled until the conflict is resolved");return;}
     const int selected=selection.variant;
     if(selected<0){
         profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
-        report(5,"equipped magazine is unsupported, missing or ambiguous");
-        for(const auto& entry:std::span(entries).first(count))spdlog::info("Equipped mod {:08X} attachPoint={:08X} flags={}",entry.omodFormId,entry.attachPointFormId,entry.flags);
+        report(5,"no compatible magazine or moving-part configuration");
+        spdlog::info("Reload admission rejected weapon={:08X} generation={}; nonmoving accessories are not selectors",equipped.weaponFormId,equipped.weaponGenerationKey);
+        for(const auto& entry:std::span(entries).first(count)) {
+            const auto* mod=RE::TESForm::GetFormByID<RE::BGSMod::Attachment::Mod>(entry.omodFormId);
+            spdlog::info("Equipped mod {:08X} attachPoint={:08X} flags={} model={}",entry.omodFormId,entry.attachPointFormId,entry.flags,mod&&mod->model.c_str()?mod->model.c_str():"");
+        }
         recovering_=false;return;
     }
     const auto* selectedWeapon=&catalog_[selection.index];pack_=&selectedWeapon->pack;forms_=&selectedWeapon->forms;
     profile_=&pack_->variants[static_cast<std::size_t>(selected)].profile;
-    if(std::none_of(entries.begin(),entries.begin()+count,[&](const auto& e){return (e.flags&1)&&!(e.flags&2)&&e.omodFormId==forms_->variants[selected].receiver;}))
-        spdlog::info("Receiver has no exported match; using complete standard receiver motion for the supported magazine");
+    if(std::none_of(entries.begin(),entries.begin()+count,[&](const auto& e){return (e.flags&1)&&!(e.flags&2)&&e.omodFormId==forms_->variants[selected].receiver;})) {
+        const bool compatible=std::any_of(entries.begin(),entries.begin()+count,[&](const auto& e){return (e.flags&1)&&!(e.flags&2)&&sameMovingModel(e.omodFormId,forms_->variants[selected].receiver);});
+        spdlog::info("Receiver admitted through {} using authored receiver {:08X}",compatible?"matching physical model":"standard receiver policy",forms_->variants[selected].receiver);
+    }
     std::uint32_t copied{},total{};
     if(parts_->copySources(rock_.owner(),equipped.weaponGenerationKey,sources_.data(),static_cast<std::uint32_t>(sources_.size()),&copied,&total)!=Status::Ok||
         !copied||copied!=total||copied>sources_.size()){report(6,"waiting for complete native source catalog");return;}

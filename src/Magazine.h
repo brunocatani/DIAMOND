@@ -28,7 +28,7 @@ namespace diamond {
         std::vector<Part> parts;
         std::vector<Part> emptyParts;
         Point outward{};
-        Point capturePointInMagazine{}; // Explicit authored point; default is the native carrier origin.
+        Point capturePointInMagazine{}; // Magazine-local mating point for the seated weapon socket.
         float travel{},captureRadius{},releaseMargin{},dropSeconds{};
     };
     std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path);

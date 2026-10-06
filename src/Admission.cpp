@@ -4,7 +4,7 @@
 
 namespace diamond {
 int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::WeaponCompositionStateV1& state,
-    std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries) noexcept {
+    std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries,CompatiblePart compatible) noexcept {
     if(!pack.weapon||state.weaponFormId!=pack.weapon||!state.weaponGenerationKey||state.entryCount!=entries.size()||
         entries.size()>64)return -1;
     std::uint32_t magazine{},receiver{},operatingPart{};bool ambiguousReceiver=false;
@@ -35,7 +35,12 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
         }
         if(pack.operatingAttachPoint) {
             const bool known=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.operatingPart&&v.operatingPart==entry.omodFormId;});
-            if((entry.flags&resolvedPoint)&&entry.attachPointFormId==pack.operatingAttachPoint&&!known)return -1;
+            if((entry.flags&resolvedPoint)&&entry.attachPointFormId==pack.operatingAttachPoint&&!known) {
+                std::uint32_t equivalent{};
+                if(compatible)for(const auto& v:pack.variants)if(v.operatingPart&&compatible(entry.omodFormId,v.operatingPart)){equivalent=v.operatingPart;break;}
+                if(!equivalent||(operatingPart&&operatingPart!=equivalent))return -1;
+                operatingPart=equivalent;
+            }
             if(known){if(operatingPart&&operatingPart!=entry.omodFormId)return -1;operatingPart=entry.omodFormId;}
         }
         if(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==entry.omodFormId;})) {
@@ -44,6 +49,17 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
         }
     }
     if(!magazine||(pack.operatingAttachPoint&&!operatingPart))return -1;
+    if(!receiver&&compatible) {
+        // A receiver record is not a geometry identity. Property/material
+        // variations can use the same moving assembly and authored stroke.
+        for(const auto& v:pack.variants) {
+            if(v.magazine!=magazine||v.operatingPart!=operatingPart)continue;
+            for(const auto& entry:entries)if((entry.flags&active)&&!(entry.flags&disabled)&&entry.omodFormId&&compatible(entry.omodFormId,v.receiver)) {
+                receiver=v.receiver;break;
+            }
+            if(receiver)break;
+        }
+    }
     if(pack.strictReceiver&&(!receiver||ambiguousReceiver))return -1;
     if(!receiver||ambiguousReceiver)receiver=pack.standardReceiver;
     int fallback=-1;
