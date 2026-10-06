@@ -37,9 +37,10 @@ std::string read(const std::filesystem::path& file,std::uintmax_t& budget) {
 }
 Mechanism mechanism(std::string_view id) {
     if(id=="pistol.slide-detachable.v1")return Mechanism::Pistol;
-    if(id=="rifle.ar15-detachable.v1")return Mechanism::ChargingHandle;
+    if(id=="rifle.ar15-detachable.v1"||id=="rifle.ar15-stroke-detachable.v1"||id=="rifle.independent-handle-rocking.v1")return Mechanism::ChargingHandle;
     if(id=="rifle.operating-handle-rocking.v1")return Mechanism::OperatingHandle;
-    if(id=="rifle.reciprocating-detachable.v1")return Mechanism::ReciprocatingBolt;
+    if(id=="rifle.reciprocating-detachable.v1"||id=="rifle.reciprocating-rocking.v1"||
+       id=="rifle.rotary-handle-detachable.v1"||id=="shotgun.self-loading-detachable.v1")return Mechanism::ReciprocatingBolt;
     if(id=="sniper.manual-bolt-detachable.v1")return Mechanism::ManualBolt;
     throw std::runtime_error("Unsupported reload template/version");
 }
