@@ -1,7 +1,6 @@
 #include "SlideMotion.h"
 #include <algorithm>
 #include <cmath>
-#include <limits>
 
 namespace diamond {
 rock::api::Transform transform(const Pose& p) noexcept {
@@ -36,48 +35,47 @@ bool validTransform(const rock::api::Transform& t) noexcept {
     for(int r=0;r<3;++r)for(int s=0;s<3;++s){float dot=0;for(int c=0;c<3;++c)dot+=t.rotate[r*3+c]*t.rotate[s*3+c];if(std::abs(dot-(r==s?1.f:0.f))>.01f)return false;}
     return true;
 }
-void SlideMotion::begin(const Profile& profile,const Point& hand) {
-    handStart_=hand;held_=true;overpulled_=false;
+bool SlideMotion::begin(const Profile& profile,const Point& hand) {
+    handStart_=hand;held_=true;overpulled_=false;startProgress_=progress_;
     manual_=profile.mechanism==Mechanism::ManualBolt;
-    if(manual_){axis_=profile.inputAxis;travel_=profile.inputTravel;manualDuration_=profile.duration;startProgress_=progress_;return;}
+    if(manual_){axis_=profile.inputAxis;travel_=profile.inputTravel;manualDuration_=profile.duration;return true;}
     const auto current=transform(sampleSlide(profile,profile.slideTrack,progress_));
-    const auto contact=transformPoint(inverse(current),hand);
-    // Just as in Reload Maker, project the physical grab point onto the source
-    // motion curve. This preserves nonlinear travel and prevents a grab snap.
-    keyCount_=static_cast<std::size_t>(std::abs(static_cast<int>(profile.closedFrame)-static_cast<int>(profile.openFrame)))+1;
-    for(std::size_t i=0;i<keyCount_;++i){const auto p=float(i)/float(keyCount_-1);curve_[i]={transformPoint(transform(sampleSlide(profile,profile.slideTrack,p)),contact),p};}
-    curveStart_=transformPoint(current,contact);
+    // Calibrate rotary-only guides from the primary authored surface point,
+    // not the player's wrist offset. Either hand gets the same gesture.
+    const auto contact=profile.grabPoints&&!profile.grabPoints->empty()?profile.grabPoints->front().position:
+        transformPoint(inverse(current),hand);
+    // Input uses the measured bolt translation, not the folding/rotating
+    // contact curve. The visual part and AttachOnly hand still follow every
+    // source sample. Regrab starts at current progress without snapping.
+    const auto track=profile.mechanism==Mechanism::Pistol?profile.slideTrack:profile.boltTrack;
+    const auto closed=sampleSlide(profile,track,0),open=sampleSlide(profile,track,1);
+    float squared=0;
+    for(int i=0;i<3;++i){axis_[i]=open.position[i]-closed.position[i];squared+=axis_[i]*axis_[i];}
+    if(squared<.0001f) {
+        // A purely rotating lever has no translating bolt. Its endpoint
+        // chord gives one straight gesture without erasing the visual arc.
+        const auto a=transformPoint(transform(sampleSlide(profile,profile.slideTrack,0)),contact);
+        const auto b=transformPoint(transform(sampleSlide(profile,profile.slideTrack,1)),contact);
+        squared=0;for(int i=0;i<3;++i){axis_[i]=b[i]-a[i];squared+=axis_[i]*axis_[i];}
+    }
+    travel_=std::sqrt(squared);
+    if(!std::isfinite(travel_)||travel_<.01f){held_=false;return false;}
+    for(auto& v:axis_)v/=travel_;
+    return true;
 }
 void SlideMotion::pull(const Point& hand) noexcept {
     if(!held_)return;
+    float movement=0;for(int i=0;i<3;++i){if(!std::isfinite(hand[i]))return;movement+=(hand[i]-handStart_[i])*axis_[i];}
+    const float requested=startProgress_+movement/travel_;
     if(manual_) {
-        float movement=0;for(int i=0;i<3;++i){if(!std::isfinite(hand[i]))return;movement+=(hand[i]-handStart_[i])*axis_[i];}
         // Manual bolts have two resting positions. Crossing halfway commits
         // the full stroke; releasing never springs an open bolt closed. Keep
         // the grab origin fixed so sub-threshold input can accumulate.
-        manualTarget_=startProgress_+movement/travel_>.5f?1.f:0.f;
+        manualTarget_=requested>.5f?1.f:0.f;
         return;
     }
-    Point desired{};for(int i=0;i<3;++i){if(!std::isfinite(hand[i]))return;desired[i]=curveStart_[i]+hand[i]-handStart_[i];}
-    if(keyCount_>1) {
-        const auto& end=curve_[keyCount_-1].point;const auto& start=curve_[0].point;
-        float beyond=0,length=0;
-        for(int i=0;i<3;++i){const auto axis=end[i]-start[i];beyond+=(desired[i]-end[i])*axis;length+=axis*axis;}
-        // A catch-held slide is already at the last sampled pose. A deliberate
-        // extra pull releases it without inventing another barrel/slide pose.
-        overpulled_=overpulled_||(length>1e-8f&&beyond>=length*.05f);
-    }
-    float best=std::numeric_limits<float>::max(),progress=progress_;
-    for(std::size_t i=1;i<keyCount_;++i){
-        const auto& a=curve_[i-1];const auto& b=curve_[i];
-        Point delta{};float length=0,projection=0;
-        for(int k=0;k<3;++k){delta[k]=b.point[k]-a.point[k];length+=delta[k]*delta[k];projection+=(desired[k]-a.point[k])*delta[k];}
-        if(length<1e-12f)continue;
-        const auto u=std::clamp(projection/length,0.f,1.f);float distance=0;
-        for(int k=0;k<3;++k){const auto d=desired[k]-a.point[k]-u*delta[k];distance+=d*d;}
-        if(distance<best){best=distance;progress=a.progress+u*(b.progress-a.progress);}
-    }
-    progress_=progress;peak_=std::max(peak_,progress_);
+    overpulled_=overpulled_||requested>=1.05f;
+    progress_=std::clamp(requested,0.f,1.f);peak_=std::max(peak_,progress_);
 }
 void SlideMotion::tick(float seconds) noexcept {
     if(manual_&&std::isfinite(seconds)&&seconds>0) {

@@ -151,7 +151,8 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         hands::HandFrameV1 hand;
         if(!readHand(frame,holding,hand))return fail("tracked hand unavailable");
         hand_=holding;gripSequence_=grip.gripSequence;firing_=firing;closing_=false;
-        motion_.begin(*profile_,transformPoint(inverse(anchor.world),position(hand.transform)));
+        if(!motion_.begin(*profile_,transformPoint(inverse(anchor.world),position(hand.transform))))
+            return fail("operating controller stroke is degenerate");
         if(locked_&&mechanism()!=Mechanism::ChargingHandle)rackLatched_=true;
         event={SlideEvent::Grabbed,"using full exported follower curves",0,motion_.progress(),motion_.peak()};
     }
