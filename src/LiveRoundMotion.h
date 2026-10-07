@@ -5,12 +5,19 @@
 #include <cstdint>
 
 namespace diamond {
+// Native velocity setters require the dynamic-initialized bit. Merely lacking
+// the static/keyframed bits also admits a body whose motion is not ready yet.
+inline bool liveRoundDynamic(std::uint32_t flags,std::uint32_t motionIndex) noexcept {
+    return (flags&7)==2&&motionIndex!=0;
+}
 // This is only the short wait for native 3D/physics creation. The engine owns
 // the persistent ammo reference; expiring/resetting a ticket never deletes it.
 struct LiveRoundLaunch {
     std::uint32_t reference{},ammo{},cell{};
     std::array<float,3> velocity{},spin{};
     float age{};
+    bool prepared{},launched{};
+    float launchAge{};
 };
 class LiveRoundMotion {
 public:

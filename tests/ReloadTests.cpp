@@ -423,6 +423,12 @@ int main(int argc,char** argv) {
         std::cout<<"PASS: retained insertion/extraction, continuous grab, explicit unlock, lease cleanup, pose arbitration, exact handoffs and magazine rounds\n";return 0;
     }
     if(ejectionTest) {
+        // These are the native body's flags, not the NIF collision flags.
+        // The old check accepted 0x400 even though native velocity setters
+        // ignore bodies without dynamic initialization (bit 0x2).
+        assert(!liveRoundDynamic(0x400,12)&&!liveRoundDynamic(0x402,0));
+        assert(!liveRoundDynamic(0x401,0)&&!liveRoundDynamic(0x406,12));
+        assert(liveRoundDynamic(0x402,12)&&liveRoundDynamic(0x40a,12));
         // Native 3D can arrive after the ejection call. Tickets apply once,
         // survive a short load wait, and cannot launch a picked-up/old-world
         // object or grow without bound. The world item outlives the ticket.

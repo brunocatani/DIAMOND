@@ -95,7 +95,7 @@ namespace {
         WorldWriteLock(const WorldWriteLock&)=delete;WorldWriteLock& operator=(const WorldWriteLock&)=delete;
     private:void* world_{};
     };
-    bool launchRound(RE::TESObjectREFR* ref,const LiveRoundLaunch& entry) noexcept {
+    bool updateRoundPhysics(RE::TESObjectREFR* ref,LiveRoundLaunch& entry) noexcept {
         auto* root=ref->Get3D();auto* cell=ref->GetParentCell();
         if(!root||!root->collisionObject||!cell)return false;
         const auto base=REL::Module::get().base();
@@ -115,13 +115,34 @@ namespace {
         reinterpret_cast<std::uint32_t*(*)(void*,std::uint32_t*)>(base+0x1E07EE0)(object,&id);
         if(id==0x7fffffff)return false;
         const auto* body=reinterpret_cast<void*(*)(void*)>(base+0x1E07D80)(object);
-        if(!body||(*reinterpret_cast<const std::uint8_t*>(static_cast<const std::byte*>(body)+0x40)&5))return false;
+        if(!body)return false;
+        if(!entry.prepared) {
+            // A placed AMMO reference is not a debris effect. Prepare the
+            // complete native collision subtree for free simulation only
+            // after validating its instance in the world locked above.
+            // Velocity alone does not change keyframed collision children.
+            using Motion=std::uint8_t(*)(RE::NiAVObject*,std::uint32_t,bool,bool,bool);
+            if(!reinterpret_cast<Motion>(base+0x1DF95B0)(root,1,true,true,true))return false;
+            ref->AddChange(4);entry.prepared=true;
+            return false; // native scene commands may finish on the next step
+        }
+        const auto* raw=static_cast<const std::byte*>(body);
+        const auto flags=*reinterpret_cast<const std::uint32_t*>(raw+0x40);
+        const auto trace=[&](const char* stage) {
+            spdlog::info("Live round physics {}: ref={:08X} body={} flags={:08X} motion={} island={} node=({:.3f},{:.3f},{:.3f}) bodyHavok=({:.3f},{:.3f},{:.3f})",
+                stage,entry.reference,id,flags,*reinterpret_cast<const std::uint32_t*>(raw+0x68),*reinterpret_cast<const std::int32_t*>(raw+0x6C),
+                root->world.translate.x,root->world.translate.y,root->world.translate.z,
+                *reinterpret_cast<const float*>(raw+0x30),*reinterpret_cast<const float*>(raw+0x34),*reinterpret_cast<const float*>(raw+0x38));
+        };
+        if(entry.launched){trace("after-step");return true;}
+        if(!liveRoundDynamic(flags,*reinterpret_cast<const std::uint32_t*>(raw+0x68)))return false;
         const RE::NiPoint3 velocity{entry.velocity[0],entry.velocity[1],entry.velocity[2]},spin{entry.spin[0],entry.spin[1],entry.spin[2]};
         using Set=void(*)(RE::NiAVObject*,const RE::NiPoint3*,bool);
         // Native debris uses these same scene setters, including its exact
         // game/Havok unit conversion and linear/angular velocity semantics.
         reinterpret_cast<Set>(base+0x1E15630)(root,&velocity,true);
         reinterpret_cast<Set>(base+0x1E156D0)(root,&spin,true);
+        trace("initialized");
         return true;
     }
     // Frame owner publishes a short lease; an engine event can read it on
@@ -172,6 +193,7 @@ bool install() noexcept {
        !matches(0x1E0C530,std::to_array<std::uint8_t>({0x48,0x8b,0x41,0x18,0x48,0x85,0xc0,0x74,0x05,0x48,0x8b,0x40,0x18,0xc3}))||
        !matches(0x1E07EE0,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x20}))||
        !matches(0x1E07D80,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x20}))||
+       !matches(0x1DF95B0,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x60}))||
        !matches(0x1E1B474,std::to_array<std::uint8_t>({0x41,0xff,0x90,0xd8,0,0,0}))) {
         spdlog::error("Chamber ejection rejected: native persistent ammo/motion functions differ from FO4VR");return false;
     }
@@ -221,12 +243,17 @@ void update(const rock::api::core::SnapshotV1& frame,const rock::api::grab::v1_3
         // Even an approaching grab wins over delayed ejection motion.
         targeted[i]=state.targetFormId;
     }
-    motion.update(frame.deltaSeconds,[&](const LiveRoundLaunch& entry,bool expired) {
+    motion.update(frame.deltaSeconds,[&](LiveRoundLaunch& entry,bool expired) {
         auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(entry.reference);
         auto* ammo=ref?ref->GetObjectReference():nullptr;auto* cell=ref?ref->GetParentCell():nullptr;
         if(!ref||!ammo||ammo->formID!=entry.ammo||ref->IsDeleted()||ref->IsDisabled()||!cell||cell->formID!=entry.cell||
            targeted[0]==entry.reference||targeted[1]==entry.reference)return true;
-        if(handsReady&&launchRound(ref,entry)){spdlog::info("Live round launched: ref={:08X} ammo={:08X} wait={:.3f}s",entry.reference,entry.ammo,entry.age);return true;}
+        if(entry.launched) {
+            if(entry.age-entry.launchAge<.5f&&!expired)return false;
+            if(!updateRoundPhysics(ref,entry))spdlog::warn("Live round post-launch physics unavailable: ref={:08X} ammo={:08X}",entry.reference,entry.ammo);
+            return true;
+        }
+        if(handsReady&&updateRoundPhysics(ref,entry)){entry.launched=true;entry.launchAge=entry.age;spdlog::info("Live round launched: ref={:08X} ammo={:08X} wait={:.3f}s",entry.reference,entry.ammo,entry.age);return false;}
         if(expired)spdlog::warn("Live round launch timed out: ref={:08X} ammo={:08X} handsReady={}; recoverable reference retained",entry.reference,entry.ammo,handsReady);
         return false;
     });
