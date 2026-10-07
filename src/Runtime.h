@@ -44,8 +44,10 @@ namespace diamond {
         void updateMagazineHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
         void hideMagazineHUD() noexcept;
         void updateMagazineRest(const rock::api::core::SnapshotV1&);
-        struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;};
+        struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;std::string generatedPlugin;};
         std::vector<WeaponEntry> catalog_;
+        std::filesystem::path contentPath_;
+        bool contentLoaded_{};
         const SlidePack* pack_{};
         const Profile* profile_{};
         const ResolvedSlidePack* forms_{};

@@ -58,34 +58,47 @@ struct GeneratedObject {
 };
 struct GeneratedBindings {
     std::map<std::string,GeneratedObject> objects;
-    std::string error;
+    std::string error,plugin,sourcePlugin;
 };
-GeneratedBindings generatedBindings(const std::filesystem::path& dataRoot) {
+GeneratedBindings generatedBindings(const std::filesystem::path& dataRoot,const std::string& path,std::uintmax_t& budget) {
     GeneratedBindings bindings;
     try {
         require(!dataRoot.empty(),"Generated content requires the effective game Data view");
-        std::uintmax_t budget=32*1024*1024;
-        const auto metadata=Json::parse(read(dataRoot/"F4SE/Plugins/DIAMOND/Generated/objects.json",budget));
-        require(metadata.at("format")=="diamond-object-bindings"&&metadata.at("version")==1&&metadata.at("plugin")=="DIAMOND_Generated.esp","Unsupported generated object bindings");
-        require(fileExists(dataRoot/"DIAMOND_Generated.esp"),"The generated ESP is missing");
+        const auto metadata=Json::parse(read(filePath(dataRoot,path),budget));
+        bindings.plugin=metadata.at("plugin").get<std::string>();
+        const auto plugin=formKey(bindings.plugin+":000800").plugin;
+        const bool grouped=metadata.at("version")==2;
+        if(grouped)bindings.sourcePlugin=formKey(metadata.at("sourcePlugin").get<std::string>()+":000800").plugin;
+        require(metadata.at("format")=="diamond-object-bindings"&&
+            (grouped?plugin.ends_with(".esl"):(metadata.at("version")==1&&plugin=="diamond_generated.esp")),"Unsupported generated object bindings");
+        require(fileExists(filePath(dataRoot,bindings.plugin)),"Generated object plugin is missing");
         const auto& objects=metadata.at("objects");require(objects.is_object()&&objects.size()<=8192,"Invalid generated object count");
         std::set<std::uint32_t> ids;
         for(const auto& [id,value]:objects.items()) {
             require(id.size()<201&&id.find('/')!=std::string::npos,"Invalid logical object ID");
             GeneratedObject object;object.identity.form=formKey(value.at("form"));object.identity.model=value.at("model");object.identity.name=value.at("name");
-            require(object.identity.form.plugin=="diamond_generated.esp"&&ids.insert(object.identity.form.localId).second,"Duplicate/foreign generated form");
+            require(object.identity.form.plugin==plugin&&(!grouped||object.identity.form.localId<=0xfff)&&ids.insert(object.identity.form.localId).second,"Duplicate/foreign generated form");
             require(!object.identity.name.empty()&&object.identity.name.size()<=256,"Invalid generated object name");
-            (void)filePath(dataRoot/"Meshes",object.identity.model);object.active=value.at("active").get<bool>();
+            (void)filePath(dataRoot/"Meshes",object.identity.model);
+            if(grouped){auto model=object.identity.model;for(auto& c:model)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));require(model.starts_with(plugin.substr(0,plugin.size()-4)+"/"),"Generated model is outside its ESL namespace");}
+            object.active=value.at("active").get<bool>();
             bindings.objects.emplace(id,std::move(object));
         }
     }catch(const std::exception& error){bindings.objects.clear();bindings.error=error.what();}
     return bindings;
 }
-std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintmax_t& budget,const GeneratedBindings& bindings,const std::filesystem::path& dataRoot) {
-    const auto root=manifest.parent_path();const auto manifestBytes=read(manifest,budget);const auto metadata=Json::parse(manifestBytes);
+std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintmax_t& budget,std::map<std::string,GeneratedBindings>& bindingFiles,const std::filesystem::path& dataRoot,const Json& metadata,const std::set<std::pair<std::string,std::uint32_t>>& groupedWeapons) {
+    const auto root=manifest.parent_path();
     require(metadata.at("format")=="diamond-content-pack"&&metadata.at("version")==1,"Unsupported content manifest");
     const auto id=metadata.at("id").get<std::string>();require(packId(id)&&root.filename().string()==id,"Pack identity does not match its directory");
+    const auto bindingPath=metadata.value("objectBindings",std::string("F4SE/Plugins/DIAMOND/Generated/objects.json"));
+    require(bindingPath.starts_with("F4SE/Plugins/DIAMOND/Generated/"),"Object bindings are outside the generated namespace");
+    if(metadata.contains("generatedPlugin")&&!fileExists(filePath(dataRoot,metadata.at("generatedPlugin").get<std::string>())))return {};
+    auto foundBindings=bindingFiles.find(bindingPath);
+    if(foundBindings==bindingFiles.end())foundBindings=bindingFiles.emplace(bindingPath,generatedBindings(dataRoot,bindingPath,budget)).first;
+    const auto& bindings=foundBindings->second;
     require(bindings.error.empty(),bindings.error.c_str());
+    require(!metadata.contains("generatedPlugin")||metadata.at("generatedPlugin")==bindings.plugin,"Pack and object plugin differ");
     // Each behavior document is read once, from its own pack's namespace.
     std::map<std::string,std::string> documents;
     const auto resolve=[&](const Json& field)->const std::string&{
@@ -99,8 +112,11 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
     std::set<std::string> models;
     std::set<std::string> usedObjects;
     for(const auto& item:weapons) {
-        ContentWeapon entry;entry.packId=id;entry.templateId=item.at("template");const auto expected=mechanism(entry.templateId);
+        const auto declared=formKey(item.at("record"));
+        if(!metadata.contains("generatedPlugin")&&groupedWeapons.contains({declared.plugin,declared.localId}))continue;
+        ContentWeapon entry;entry.packId=id;entry.generatedPlugin=bindings.plugin;entry.templateId=item.at("template");const auto expected=mechanism(entry.templateId);
         entry.profile=parseSlidePack(resolve(item.at("profiles")));
+        require(bindings.sourcePlugin.empty()||entry.profile.weapon.plugin==bindings.sourcePlugin,"Weapon belongs to another generated source group");
         const bool slap=entry.templateId=="rifle.hk-slap-detachable.v1"||entry.templateId=="rifle.hk-slap-catch-detachable.v1"||entry.templateId=="rifle.aug-locking-handle.v1";
         require(std::all_of(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& v){return v.profile.hkSlap==slap&&v.profile.singleHandle==(entry.templateId=="rifle.aug-locking-handle.v1");}),"Locking-handle behavior differs from its declared template");
         require(std::all_of(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& variant){return variant.profile.mechanism==expected;}),"Profile behavior differs from its declared template");
@@ -132,27 +148,45 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
     return result;
 }
 }
-ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot) {
+ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot,const std::function<bool(std::string_view)>& enabledPlugin) {
     ContentCatalog result;std::vector<std::filesystem::path> manifests;
     try {
         auto native=directory;native.make_preferred();
         if(!std::filesystem::exists(native))return result;
         for(const auto& entry:std::filesystem::directory_iterator(native))if(entry.is_directory()&&std::filesystem::is_regular_file(entry.path()/"manifest.json")) {
-            require(manifests.size()<content_limits::packs,"Too many installed content packs; maximum is 256");manifests.push_back(entry.path()/"manifest.json");
+            require(manifests.size()<8192,"Too many installed content pack manifests; maximum is 8192");manifests.push_back(entry.path()/"manifest.json");
         }
         std::sort(manifests.begin(),manifests.end());
     }catch(const std::exception& error){result.issues.push_back({"catalog",error.what()});return result;}
-    const auto bindings=generatedBindings(dataRoot);
-    std::uintmax_t budget=maxCatalogBytes;std::size_t worldObjects=0;
+    std::map<std::string,GeneratedBindings> bindings;
+    std::uintmax_t budget=maxCatalogBytes;std::size_t worldObjects=0,activePacks=0;
+    std::vector<std::pair<std::filesystem::path,Json>> active;
+    std::set<std::pair<std::string,std::uint32_t>> groupedWeapons;
     for(const auto& manifest:manifests) {
         try {
-            const auto available=std::min(budget,content_limits::packBytes);auto remaining=available;
-            auto entries=load(manifest,remaining,bindings,dataRoot);std::size_t objects=0;for(const auto& entry:entries)objects+=entry.magazines.size()*2;
+            auto metadata=Json::parse(read(manifest,budget));
+            const auto plugin=metadata.value("generatedPlugin",std::string("DIAMOND_Generated.esp"));
+            if(enabledPlugin&&!enabledPlugin(plugin))continue;
+            if(metadata.contains("generatedPlugin")) {
+                if(!fileExists(filePath(dataRoot,plugin)))continue;
+                for(const auto& weapon:metadata.at("weapons")) {
+                    const auto key=formKey(weapon.at("record"));groupedWeapons.emplace(key.plugin,key.localId);
+                }
+            }
+            active.emplace_back(manifest,std::move(metadata));
+        }catch(const std::exception& error){result.issues.push_back({manifest.parent_path().filename().string(),error.what()});}
+    }
+    for(const auto& [manifest,metadata]:active) {
+        const auto available=std::min(budget,content_limits::packBytes);auto remaining=available;
+        try {
+            auto entries=load(manifest,remaining,bindings,dataRoot,metadata,groupedWeapons);
+            if(!entries.empty())require(++activePacks<=content_limits::packs,"Too many active reload packs");
+            std::size_t objects=0;for(const auto& entry:entries)objects+=entry.magazines.size()*2;
             require(worldObjects+objects<=content_limits::worldObjects,"World magazine catalog capacity exceeded; pack was not activated");
-            budget-=available-remaining;
             worldObjects+=objects;
             for(auto& entry:entries)result.weapons.push_back(std::move(entry));
         }catch(const std::exception& error){result.issues.push_back({manifest.parent_path().filename().string(),error.what()});}
+        budget-=available-remaining;
     }
     return result;
 }

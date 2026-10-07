@@ -6,16 +6,19 @@
 #include "ContentLimits.h"
 #include <nlohmann/json.hpp>
 #include <iostream>
+#include <set>
 int main(int argc,char** argv) {
     if(argc==2&&std::string_view(argv[1])=="--capabilities") {
         using namespace diamond::content_limits;
-        std::cout<<nlohmann::json{{"format","diamond-content-validator"},{"version",1},{"catalog",true},
+        std::cout<<nlohmann::json{{"format","diamond-content-validator"},{"version",1},{"catalog",true},{"sourcePluginESL",true},
             {"limits",{{"packs",packs},{"worldObjects",worldObjects},{"weaponsPerPack",weaponsPerPack},
                 {"variantsPerWeapon",variantsPerWeapon},{"fileBytes",fileBytes},{"packBytes",packBytes},{"catalogBytes",catalogBytes}}}}.dump()<<'\n';return 0;
     }
-    if(argc==3&&std::string_view(argv[1])=="--catalog") {
+    if((argc==3&&std::string_view(argv[1])=="--catalog")||(argc>=4&&std::string_view(argv[1])=="--catalog-enabled")) {
         const std::filesystem::path data(argv[2]);
-        const auto catalog=diamond::loadContentCatalog(data/"F4SE/Plugins/DIAMOND/Packs",data);
+        std::set<std::string> plugins;for(int i=3;i<argc;++i){std::string name=argv[i];for(auto& c:name)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));plugins.insert(std::move(name));}
+        const std::function<bool(std::string_view)> enabled=argc>=4?std::function<bool(std::string_view)>([&](std::string_view value){std::string name(value);for(auto& c:name)c=static_cast<char>(std::tolower(static_cast<unsigned char>(c)));return plugins.contains(name);}):std::function<bool(std::string_view)>{};
+        const auto catalog=diamond::loadContentCatalog(data/"F4SE/Plugins/DIAMOND/Packs",data,enabled);
         nlohmann::json issues=nlohmann::json::array();std::size_t objects=0,variants=0;
         for(const auto& issue:catalog.issues)issues.push_back({{"pack",issue.packId},{"reason",issue.message}});
         for(const auto& weapon:catalog.weapons){objects+=weapon.magazines.size()*2;variants+=weapon.profile.variants.size();}

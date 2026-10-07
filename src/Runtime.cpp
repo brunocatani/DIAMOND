@@ -47,13 +47,8 @@ bool Runtime::reloadSettings(bool createIfMissing) noexcept {
     catch(...){return false;}
 }
 void Runtime::load(const std::filesystem::path& path) {
-    catalog_.clear();pack_=nullptr;forms_=nullptr;
-    auto content=loadContentCatalog(path/"Packs",path.parent_path().parent_path().parent_path());
-    for(const auto& issue:content.issues)spdlog::error("Content {} rejected: {}",issue.packId,issue.message);
-    for(auto& entry:content.weapons) {
-        spdlog::info("Imported content {} template={} variants={} magazines={}",entry.packId,entry.templateId,entry.profile.variants.size(),entry.magazines.size());
-        catalog_.push_back({std::move(entry.profile),{},std::move(entry.magazines),std::move(entry.sounds)});
-    }
+    // Plugin activation indexes are authoritative only at GameDataReady.
+    contentPath_=path;
 }
 
 bool Runtime::connect() {
@@ -120,9 +115,21 @@ void Runtime::resolveForms() {
     }
     forms_=nullptr;pack_=nullptr;reset();
     auto* handler=RE::TESDataHandler::GetSingleton();if(!handler)return;
+    if(!contentLoaded_) {
+        const auto enabled=[&](std::string_view name){const auto* file=handler->LookupModByName(name);return file&&file->compileIndex!=0xff;};
+        auto content=loadContentCatalog(contentPath_/"Packs",contentPath_.parent_path().parent_path().parent_path(),enabled);
+        for(const auto& issue:content.issues)spdlog::error("Content {} rejected: {}",issue.packId,issue.message);
+        for(auto& entry:content.weapons) {
+            spdlog::info("Imported content {} template={} variants={} magazines={} objectsPlugin={}",entry.packId,entry.templateId,entry.profile.variants.size(),entry.magazines.size(),entry.generatedPlugin);
+            catalog_.push_back({std::move(entry.profile),{},std::move(entry.magazines),std::move(entry.sounds),std::move(entry.generatedPlugin)});
+        }
+        contentLoaded_=true;
+    }
     const auto resolve=[&](const FormKey& key){return loadedFormID<RE::TESForm>(*handler,key);};
     for(auto& entry:catalog_) {
         entry.forms={};auto& forms=entry.forms;
+        const auto* generated=handler->LookupModByName(entry.generatedPlugin);
+        if(!generated||generated->compileIndex==0xff){spdlog::info("Reload content inactive: {} is not enabled",entry.generatedPlugin);continue;}
         const bool matchesOverride=!entry.pack.overrideMarker.localId||((resolve(entry.pack.overrideMarker)!=0)==entry.pack.requiresOverride);
         forms.weapon=matchesOverride?resolve(entry.pack.weapon):0;
         for(const auto& key:entry.pack.weaponAliases)if(const auto id=loadedFormID<RE::TESObjectWEAP>(*handler,key)) {
@@ -148,7 +155,7 @@ void Runtime::resolveForms() {
     std::array<WorldMagazineGrip,MagazineHands::kMaxProfiles> grips{};std::size_t gripCount{};magazineTypeCount_=0;
     for(const auto& entry:catalog_)for(const auto& magazine:entry.magazines)for(const auto& form:{magazine.fullForm,magazine.emptyForm}) {
         if(gripCount==grips.size()){magazineHands_.profiles({});spdlog::error("World magazine catalog exceeds its bounded capacity");return;}
-        const auto base=resolve(form);grips[gripCount++]={base,&magazine};
+        const auto base=resolve(form);if(!base)continue;grips[gripCount++]={base,&magazine};
         magazineTypes_[magazineTypeCount_++]={base,resolve(magazine.fullForm),resolve(magazine.emptyForm),magazine.capacity};
     }
     magazineHands_.profiles(std::span(grips).first(gripCount));

@@ -2,12 +2,13 @@
 #include "Magazine.h"
 #include "ReloadSounds.h"
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
 namespace diamond {
 struct ContentWeapon {
-    std::string packId,templateId;
+    std::string packId,templateId,generatedPlugin;
     SlidePack profile;
     std::vector<MagazineProfile> magazines;
     std::vector<SoundProfile> sounds;
@@ -22,5 +23,6 @@ struct ContentCatalog {
 // holding the generated ESP, its object bindings and finished models. No file
 // is compared with a digest (owner, 2026-10-05); digest fields in packs made
 // before that are ignored.
-ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot);
+ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const std::filesystem::path& dataRoot,
+    const std::function<bool(std::string_view)>& enabledPlugin={});
 }
