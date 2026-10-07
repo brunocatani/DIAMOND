@@ -70,7 +70,7 @@ GeneratedBindings generatedBindings(const std::filesystem::path& dataRoot,const 
         const bool grouped=metadata.at("version")==2;
         if(grouped)bindings.sourcePlugin=formKey(metadata.at("sourcePlugin").get<std::string>()+":000800").plugin;
         require(metadata.at("format")=="diamond-object-bindings"&&
-            (grouped?plugin.ends_with(".esl"):(metadata.at("version")==1&&plugin=="diamond_generated.esp")),"Unsupported generated object bindings");
+            (grouped?(plugin.ends_with(".esp")||plugin.ends_with(".esl")):(metadata.at("version")==1&&plugin=="diamond_generated.esp")),"Unsupported generated object bindings");
         require(fileExists(filePath(dataRoot,bindings.plugin)),"Generated object plugin is missing");
         const auto& objects=metadata.at("objects");require(objects.is_object()&&objects.size()<=8192,"Invalid generated object count");
         std::set<std::uint32_t> ids;
