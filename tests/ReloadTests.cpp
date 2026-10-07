@@ -462,6 +462,31 @@ int main(int argc,char** argv) {
         };
         const auto open=[&]{++gripSequence;grip=true;pull(0);step();pull(1);repeat(60);};
         const auto close=[&]{if(manual){pull(0);repeat(60);}grip=false;repeat(60);};
+        // Keep one physical grab for the entire magazine. Returning forward
+        // must chamber again without a grab-release edge. Also reverse as
+        // soon as closed is submitted, before its next-frame acknowledgement.
+        for(bool fastReversal:{false,true})for(bool spentStart:{false,true}) {
+            if(spentStart&&!manual)continue;
+            restoreSpent=spentStart;rounds=4;bind();step();
+            ++gripSequence;grip=true;pull(0);step();
+            const auto heldSequence=gripSequence;const auto oldLive=liveRounds;
+            const auto oldSpent=spentCases;
+            for(unsigned cycle=0;cycle<4+(spentStart?1u:0u);++cycle) {
+                pull(1);repeat(60);
+                const auto ejectedLive=cycle+1-(spentStart?1u:0u);
+                assert(gripSequence==heldSequence&&grip&&liveRounds==oldLive+ejectedLive&&rounds==4-ejectedLive);
+                assert(spentCases==oldSpent+(spentStart?1u:0u));
+                repeat(12);assert(liveRounds==oldLive+ejectedLive);
+                if(rounds) {
+                    pull(0);step();
+                    for(unsigned n=0;n<120&&slide.progress()>0;++n)step();
+                    assert(slide.progress()==0);
+                    if(!fastReversal){repeat(3);assert(reload.ammo().chambered);}
+                }
+            }
+            pull(1);repeat(20);assert(liveRounds==oldLive+4&&rounds==0);
+            grip=false;assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
+        }
         for(int scenario=0;scenario<(manual?3:2);++scenario) {
             // Fresh live chamber, then a fired shot, then a saved fired case.
             rounds=3;restoreSpent=scenario==2;bind();step();

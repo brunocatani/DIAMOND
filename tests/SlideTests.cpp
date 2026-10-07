@@ -104,7 +104,12 @@ int main(int argc,char** argv) {
     target.weaponGenerationKey=11;target.grabMode=parts::WeaponPartGrabModeV1::AttachOnly;target.groupId=1;target.priority=100;
     const auto bind=[&]{assert(driver.bind(profile,binding,std::span(&target,1))==Status::Ok);};
     const diamond::Point contact{1.3f,-.4f,.8f};
-    const auto pullTo=[&](float p){handPoint=diamond::transformPoint(diamond::transform(diamond::sampleSlide(profile,profile.slideTrack,p)),contact);};
+    const auto closedSlide=diamond::sampleSlide(profile,profile.slideTrack,0),openSlide=diamond::sampleSlide(profile,profile.slideTrack,1);
+    const auto startHand=diamond::transformPoint(diamond::transform(closedSlide),contact);
+    // Controller progress is linear travel; authored animation timing is not.
+    // Keep checking every original follower sample below without making the
+    // input hand trace the old nonlinear animation-contact path.
+    const auto pullTo=[&](float p){for(unsigned i=0;i<3;++i)handPoint[i]=startHand[i]+p*(openSlide.position[i]-closedSlide.position[i]);};
     const auto checkFollowers=[&](float p){
         assert(submittedCount==profile.slideTracks.size());
         for(std::size_t i=0;i<profile.slideTracks.size();++i){const auto track=profile.slideTracks[i];

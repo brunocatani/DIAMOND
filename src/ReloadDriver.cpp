@@ -714,6 +714,15 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     if(slide.notched()){manualLock_=true;emptyLatched_=true;}
     if(update.event==SlideEvent::Failed){if(wasLocked)slide.lockOpen();auto failure=fail(update.reason,slide);failure.status=update.status;return failure;}
     if(!slide.bound())return fail("slide control interrupted physical reload",slide);
+    // Returned acknowledges the previous submitted closed pose. Feed before
+    // handling a new pull in this frame so a continuous grab can cycle again,
+    // even when the player immediately reverses at the forward stop.
+    if(update.event==SlideEvent::Returned) {
+        if(!openBolt_&&(feedOnClose_||(manualBolt&&cycleArmed_&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0))) {
+            chambered_=true;inserted_=false;spdlog::info("Reload: completed cycle chambered a round");
+        }
+        feedOnClose_=cycleArmed_=false;if(!spentCase_)slide.cocked();
+    }
     const bool rack=slide.takeRack(),eject=slide.takeEject();
     if((manualBolt?eject:rack)&&(chambered_||spentCase_)) {
         const auto kind=chambered_?ChamberEjection::LiveRound:ChamberEjection::SpentCase;
@@ -737,12 +746,6 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         }
     }
     if(!openBolt_&&wasLocked&&!slide.locked()&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0){feedOnClose_=true;manualLock_=false;spdlog::info("Reload: manual pull released slide catch");}
-    if(update.event==SlideEvent::Returned) {
-        if(!openBolt_&&(feedOnClose_||(manualBolt&&cycleArmed_&&magazine_.phase()==MagazinePhase::Seated&&lastCount_>0))) {
-            chambered_=true;inserted_=false;spdlog::info("Reload: completed cycle chambered a round");
-        }
-        feedOnClose_=cycleArmed_=false;if(!spentCase_)slide.cocked();
-    }
     const bool absent=magazine_.phase()!=MagazinePhase::Seated;
     const auto collision=updateMagazineCollision();
     if(collision!=Status::Ok)return fail("installed magazine collision lease rejected",slide,static_cast<unsigned>(collision));

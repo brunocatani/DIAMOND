@@ -217,7 +217,6 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         const float limit=locked_&&!openBolt()?profile_->fireDuration*float(profile_->fireOpen)/float(profile_->fireCycle.size()-1):profile_->fireDuration;
         if(fireSeconds_>=limit)fireSeconds_=-1;
     }
-    if(motion_.progress()>0||boltPull_>0||locked_)closedReported_=false;
 
     // The slide-only path leases PAPER for its gesture. A full reload session
     // owns that lease externally and keeps it after the slide returns.
@@ -252,9 +251,12 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
             ++matches;
         }
         if(matches==profile_->slideTracks.size()) {
-            if(closing_&&!closedReported_&&motion_.progress()==0&&boltPull_==0&&!locked_&&fireSeconds_<0) {
+            // closing_ describes the submitted pose being acknowledged, not
+            // this frame's controller position. A new rearward movement must
+            // not erase the completed close from the preceding frame.
+            if(closing_&&!closedReported_) {
                 closedReported_=true;
-                if(persistent)event={SlideEvent::Returned,"operating group reached closed pose",0,0,motion_.peak()};
+                if(persistent||motion_.held())event={SlideEvent::Returned,"operating group reached closed pose",0,0,motion_.peak()};
                 else {
                 const auto peak=motion_.peak();const auto cleanup=releaseControl();if(cleanup)return fail("closed-pose cleanup incomplete",cleanup);
                 motion_.reset();rackLatched_=false;gripSequence_=0;hand_=firing_=Hand::None;
@@ -265,6 +267,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
             applied_=true;
         }else if(frame.frameIndex>firstDriveFrame_+2)return fail("part drives have no complete application result");
     }
+    if(motion_.progress()>0||boltPull_>0||locked_)closedReported_=false;
     std::array<parts::WeaponPartDriveTargetV1,parts::kMaxDrives> drives;
     std::uint32_t count=0;
     for(auto track:profile_->slideTracks) {
@@ -281,7 +284,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     if(submitted!=Status::Ok)return fail("part drive submission failed",static_cast<std::uint32_t>(submitted));
     if(!drive_)firstDriveFrame_=frame.frameIndex;
     drive_=true;lastDriveFrame_=frame.frameIndex;
-    closing_=motion_.progress()==0&&boltPull_==0&&!locked_&&fireSeconds_<0&&(!motion_.held()||mechanism()==Mechanism::ManualBolt);
+    closing_=motion_.progress()==0&&boltPull_==0&&!locked_&&fireSeconds_<0;
     if(motion_.held())for(const auto& saved:profile_->operatingFingers)if(saved.hand==hand_) {
         animation::HandVisualAuthorityRequestV1 pose;
         pose.hand=hand_;pose.flags=static_cast<std::uint32_t>(animation::HandVisualAuthorityFlagV1::FingerLocalTransforms);
