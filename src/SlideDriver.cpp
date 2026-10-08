@@ -20,7 +20,7 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
         profile.slideTrack>=binding.trackKeys.size()||
         profile.slideTracks.size()>parts::kMaxDrives)return Status::InvalidArgument;
     for(const auto index:profile.slideTracks)if(index>=binding.trackKeys.size()||!binding.trackKeys[index])return Status::TargetUnavailable;
-    if(profile.grabPoints&&!disabled&&(!api_.grabLocations||!api_.grabLocations->setPinkyOperatingGrabPoints))return Status::UnsupportedMinor;
+    if(profile.grabPoints&&!disabled&&(!api_.grabLocations||!api_.grabLocations->setAnchoredOperatingGrabPoints))return Status::UnsupportedMinor;
     if(profile.grabPoints&&profile.grabPoints->size()>parts::v1_3::kMaxGrabPoints)return Status::InvalidArgument;
     if(profile.operatingFingers[0].hand!=Hand::None&&(!api_.animation||!api_.animation->setHandVisualAuthorityV1||!api_.animation->clearHandVisualAuthorityV1))return Status::UnsupportedMinor;
     if(!disabled){
@@ -35,7 +35,7 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
                 point.sourceKey=binding.trackKeys[profile.slideTrack];point.groupId=group;
                 point.handMask=saved.hands;point.radiusGame=saved.radius;std::copy(saved.position.begin(),saved.position.end(),point.pointInSource);
             }
-            const auto status=api_.grabLocations->setPinkyOperatingGrabPoints(api_.owner,points.data(),static_cast<unsigned>(profile.grabPoints->size()));
+            const auto status=api_.grabLocations->setAnchoredOperatingGrabPoints(api_.owner,points.data(),static_cast<unsigned>(profile.grabPoints->size()));
             if(status!=Status::Ok){(void)clear();return status;}
         }
     }

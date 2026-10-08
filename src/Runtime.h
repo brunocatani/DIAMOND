@@ -55,7 +55,7 @@ namespace diamond {
         rock::api::Client magazineRock_;
         const rock::api::weapon::ApiV1* weapon_{};
         const rock::api::weaponparts::ApiV1* parts_{};
-        const rock::api::weaponparts::v1_5::Api* grabLocations_{};
+        const rock::api::weaponparts::v1_6::Api* grabLocations_{};
         const rock::api::weaponparts::v1_2::Api* partCollision_{};
         const rock::api::hands::ApiV1* hands_{};
         const rock::api::collision::ApiV1* collision_{};

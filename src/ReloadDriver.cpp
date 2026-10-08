@@ -337,7 +337,7 @@ bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Tra
         target.groupId=2;target.handMask=magazineHand_==Hand::Left?1u:2u;target.radiusGame=profile_->captureRadius;
         std::copy_n(point.translate,3,target.pointInSource);
         if(!api_.slide.grabLocations)return false;
-        const auto status=api_.slide.grabLocations->setPinkyOperatingGrabPoints(api_.magazineOwner,&target,1);
+        const auto status=api_.slide.grabLocations->v1_5.setPinkyOperatingGrabPoints(api_.magazineOwner,&target,1);
         if(status!=Status::Ok){spdlog::warn("Installed magazine point rejected: status={} source={} handMask={} radius={}",static_cast<unsigned>(status),target.sourceKey,target.handMask,target.radiusGame);return false;}
     }
     return !mountedHeld_||handPose(frame,compose(weaponWorld,profile_->seat));
