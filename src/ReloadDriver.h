@@ -21,10 +21,11 @@ namespace diamond {
         MagazineAmmo* ammunition{};
         rock::api::OwnerToken magazineOwner{}; // independent WeaponParts point/target set
         const rock::api::touch::v1_1::Api* authoredHands{};
+        const rock::api::ejection_contacts::ApiV1* ejectionContacts{};
     };
     class ReloadDriver {
     public:
-        bool connect(ReloadServices services) noexcept {api_=services;native_.ammunition(services.ammunition);return native_.initialize();}
+        bool connect(ReloadServices services) noexcept {api_=services;native_.ammunition(services.ammunition);native_.ejectionContacts(services.ejectionContacts,services.slide.owner);return native_.initialize();}
         void recoverPendingDrops() noexcept {native_.recoverPendingDrops();}
         bool ammunitionBound() const noexcept {return native_.ammunitionBound();}
         bool captureForSave(const SlideDriver&) noexcept;

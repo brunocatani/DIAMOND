@@ -31,6 +31,7 @@ struct NativeReload::Scene {
     const MagazineProfile* profile{};
     std::uint32_t fullForm{},emptyForm{};
     std::uint32_t weaponForm{},dropRounds{};
+    std::uint64_t weaponGeneration{};
     WeaponMagazineKey ammoKey;
     std::uint32_t dropReference{};
     bool dropping{},dropFull{};
@@ -335,7 +336,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     const auto reject=[&](const char* stage){spdlog::warn("Magazine scene binding failed: {}",stage);clear();return false;};
     auto* handler=RE::TESDataHandler::GetSingleton();
     if(!handler)return reject("native form lookup unavailable");
-    s.weaponForm=weapon;s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
+    s.weaponForm=weapon;s.weaponGeneration=generation;s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
     s.emptyForm=loadedFormID<RE::TESForm>(*handler,p.emptyForm);s.profile=&p;s.sharedBody=p.sharedBody;
     const auto matches=[](RE::TESObjectMISC* object,const std::string& model,const std::string& name){
         return object&&(model.empty()||modelPathMatches(model,object->model.c_str()))&&(name.empty()||name==object->fullName.c_str());
@@ -539,6 +540,14 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
             if(!s.dropReference){
                 spdlog::warn("Magazine spawn rejected: full={:08X} empty={:08X} rounds={}/{} ledgerReady={} entries={} poseValid={} scale={:.6f} position=({:.3f},{:.3f},{:.3f})",s.fullForm,s.emptyForm,s.dropRounds,p.capacity,ammo_&&ammo_->available,ammo_?ammo_->world().size():0,validTransform(dropWorld),dropWorld.scale,dropWorld.translate[0],dropWorld.translate[1],dropWorld.translate[2]);
                 return reject("counted loose-reference creation failed");
+            }
+            if(ejectionApi_) {
+                ejection_contacts::RequestV1 request;request.reference=ejectionKey_;
+                request.reference.referenceFormId=s.dropReference;
+                if(auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(s.dropReference))request.reference.referenceNativeHandle=ref->GetHandle().native_handle();
+                request.weaponGenerationKey=s.weaponGeneration;request.weaponForm=s.weaponForm;request.expectedBase=s.dropRounds?s.fullForm:s.emptyForm;
+                const auto status=ejectionApi_->request(ejectionOwner_,&request);
+                if(status!=Status::Ok&&status!=Status::RequestQueued)spdlog::warn("Magazine ejection contact lease rejected ref={:08X} status={}",s.dropReference,static_cast<unsigned>(status));
             }
             pending->pendingRoundsPlusOne=0;pending->dropCell=0;
             spdlog::info("Reload: magazine cleared socket; dynamic reference={:08X} rounds={}/{}",s.dropReference,s.dropRounds,p.capacity);

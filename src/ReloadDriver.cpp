@@ -587,6 +587,7 @@ SlideUpdate ReloadDriver::fail(const char* reason,SlideDriver& slide,std::uint32
     return {SlideEvent::Failed,reason,status};
 }
 SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState,SlideDriver& slide,bool pouchGrab,const Transform* leftPalm,const Transform* rightPalm,const Transform* rawLeftPalm,const Transform* rawRightPalm) {
+    native_.ejectionFrame(frame);
     traceFrame_=frame;
     if(!profile_)return slide.update(frame,paperState);
     if(restoreCatch_){if(manualLock_&&slide.usesSlap())slide.latchNotch();else slide.lockOpen();restoreCatch_=false;emptyLatched_=true;}

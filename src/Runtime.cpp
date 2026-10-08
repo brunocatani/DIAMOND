@@ -61,6 +61,11 @@ bool Runtime::connect() {
     const auto physicalQuery=reinterpret_cast<paper::physical_reload::v2::Query>(GetProcAddress(paperModule,paper::physical_reload::v2::kExport));
     const auto contactsQuery=reinterpret_cast<storage::Query>(GetProcAddress(rockModule,storage::kExport));
     const auto restQuery=reinterpret_cast<object_rest::Query>(GetProcAddress(rockModule,object_rest::kExport));
+    const auto ejectionQuery=reinterpret_cast<ejection_contacts::Query>(GetProcAddress(GetModuleHandleW(L"ROCK.dll"),ejection_contacts::kExport));
+    ejectionContacts_=ejectionQuery?ejectionQuery(1,sizeof(ejection_contacts::ApiV1)):nullptr;
+    if(!ejectionContacts_||ejectionContacts_->size!=sizeof(*ejectionContacts_)||ejectionContacts_->version!=1||!ejectionContacts_->request||!ejectionContacts_->cancel) {
+        spdlog::error("ROCK EjectionContacts 1.0 is required for weapon-only magazine clearance");return false;
+    }
     objectRest_=restQuery?restQuery(1,sizeof(object_rest::ApiV1)):nullptr;
     if(!objectRest_||objectRest_->version!=1||objectRest_->size<sizeof(*objectRest_)||!objectRest_->watch||!objectRest_->cancel) {
         spdlog::error("ROCK ObjectRest 1.0 is required for physical magazine retirement; install the matching ROCK build");return false;
@@ -98,7 +103,7 @@ bool Runtime::connect() {
         paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;magazineRock_.close();rock_.close();return false;
     }
     slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,grabLocations_,animation_});
-    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,magazineParts},input_,animation_,grab_,contacts_,partCollision_,&magazinePersistence_.ammo(),magazineRock_.owner(),authoredHands_});
+    nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,magazineParts},input_,animation_,grab_,contacts_,partCollision_,&magazinePersistence_.ammo(),magazineRock_.owner(),authoredHands_,ejectionContacts_});
     casingReady_=native_casing::install();
     magazineHands_.connect(rock_.owner(),grab_,hands_,references_,animation_);
     const diagnostics::ApiV1* diagnostics{};

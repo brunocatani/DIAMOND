@@ -1,4 +1,6 @@
 #pragma once
+#include <ROCK/EjectionContacts.h>
+#include <ROCK/Core.h>
 #include "Magazine.h"
 #include "NativeSound.h"
 #include "MagazineAmmo.h"
@@ -30,6 +32,8 @@ namespace diamond {
         bool bindMagazine(const MagazineProfile&,rock::api::OwnerToken,
             const rock::api::weaponparts::ApiV1&,std::uint32_t weapon,std::uint64_t generation,
             std::span<const rock::api::weaponparts::SourceV1>);
+        void ejectionContacts(const rock::api::ejection_contacts::ApiV1* api,rock::api::OwnerToken owner) noexcept {ejectionApi_=api;ejectionOwner_=owner;}
+        void ejectionFrame(const rock::api::core::SnapshotV1& frame) noexcept {ejectionKey_.worldGeneration=frame.worldGeneration;ejectionKey_.skeletonGeneration=frame.skeletonGeneration;ejectionKey_.providerGeneration=frame.providerGeneration;}
         bool startDrop(std::uint32_t rounds) noexcept;
         bool retainDrop(float distance,bool held) noexcept;
         std::uint32_t extractedReference() const noexcept;
@@ -45,6 +49,9 @@ namespace diamond {
         void clear() noexcept;
     private:
         bool ready_{};
+        const rock::api::ejection_contacts::ApiV1* ejectionApi_{};
+        rock::api::OwnerToken ejectionOwner_{};
+        rock::api::ReferenceKey ejectionKey_{};
         MagazineAmmo* ammo_{}; // Runtime owns it; frame/serialization lock held by caller.
         NativeSound sound_;
         struct Scene;
