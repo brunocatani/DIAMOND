@@ -102,6 +102,9 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
         if(expected!="Weapon")return false;
         if(value=="WEAPON")return true; // Native receiver-model wrapper, beneath the animated Weapon frame.
         if(value=="P-Receiver")return true;
+        // MCPR's separate bolt NIF is mounted below P-Bolt. Only its
+        // observed operating siblings may cross this attachment wrapper.
+        if(value=="P-Bolt")return childBone=="WeaponBolt"||childBone=="WeaponExtra1"||childBone=="WeaponExtra2";
         if(value=="P-Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
         // MK18 mounts these separate NIF roots beneath the receiver's WEAPON.
         if(value=="Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
