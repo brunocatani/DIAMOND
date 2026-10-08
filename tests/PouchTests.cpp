@@ -11,6 +11,18 @@
 #include <atomic>
 using namespace diamond;
 int main(int argc,char** argv) {
+    {
+        std::uint32_t held{};
+        assert(diamond::pouchReleasedReference(held,123,rock::api::Status::Ok)==0);
+        assert(diamond::pouchReleasedReference(held,0,rock::api::Status::NotReady)==0&&held==123);
+        assert(diamond::pouchReleasedReference(held,123,rock::api::Status::HandUnavailable)==0); // stale published hold
+        assert(diamond::pouchReleasedReference(held,0,rock::api::Status::HandUnavailable)==123);
+        assert(diamond::pouchReleasedReference(held,0,rock::api::Status::HandUnavailable)==0); // exactly once
+        diamond::pouchReleasedReference(held,123,rock::api::Status::Ok);
+        diamond::pouchReleasedReference(held,456,rock::api::Status::Ok);
+        assert(diamond::pouchReleasedReference(held,0,rock::api::Status::HandUnavailable)==456);
+    }
+
     assert(argc==2);const std::filesystem::path path=argv[1];std::filesystem::remove(path);
     const auto config=loadPouchConfig(path,true);
     assert((config.ammoHudOffset==Point{0,0,6}));

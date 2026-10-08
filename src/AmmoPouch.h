@@ -24,6 +24,14 @@ namespace diamond {
         return (hand.flags&1)&&!(hand.flags&occupied)&&!hand.heldBodyCount&&
             (hand.phase==rock::api::grab::HandInteractionPhaseV1::Idle||hand.phase==rock::api::grab::HandInteractionPhaseV1::Touching);
     }
+    // Physical ownership, not raw button level, is the release authority.
+    // Toggle releases and force-grab completion can happen on a pressed button.
+    inline std::uint32_t pouchReleasedReference(std::uint32_t& candidate,std::uint32_t held,
+        rock::api::Status liveStatus) noexcept {
+        if(held){candidate=held;return 0;}
+        if(liveStatus!=rock::api::Status::HandUnavailable)return 0;
+        const auto released=candidate;candidate=0;return released;
+    }
     class PouchFeedback {
     public:
         bool update(bool available,float delta,float interval) noexcept {

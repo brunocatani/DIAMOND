@@ -397,23 +397,26 @@ void Runtime::pouchReturn(const rock::api::core::SnapshotV1& frame) {
     if(!generations||!pouchVisible_||!frame.providerReady||frame.menuBlocking||frame.configBlocking||!(frame.lifecycleFlags&writes)){returnCandidate_={};return;}
     for(unsigned i=0;i<2;++i) {
         const auto hand=i?Hand::Left:Hand::Right;
-        input::RawWandButtonStateV1 button;grab::HandInteractionStateV1 state;
-        if(!palms_[i]||input_->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(rock_.owner(),hand,2,&button)!=Status::Ok||!button.available||
-            grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),hand,&state)!=Status::Ok){returnCandidate_[i]=0;continue;}
-        const auto held=heldMagazineReference(frame,hand,state);
-        if(button.held){returnCandidate_[i]=held;continue;}
-        if(!returnCandidate_[i])continue;
-        const auto candidate=returnCandidate_[i];
+        grab::HandInteractionStateV1 state;
+        if(!palms_[i]||grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),hand,&state)!=Status::Ok){returnCandidate_[i]=0;continue;}
+        const auto observed=heldMagazineReference(frame,hand,state);
         grab::v1_3::HeldObjectPose live;
         const auto heldStatus=grab_->getHeldObjectPose(rock_.owner(),hand,&live);
-        if(heldStatus==Status::Ok&&live.referenceFormId==candidate)continue; // Wait for physical release, never delete a constrained object.
-        if(heldStatus!=Status::HandUnavailable&&heldStatus!=Status::Ok)continue;
-        returnCandidate_[i]=0;
-        const auto& palm=*palms_[i];if(!insidePouch(pouch_.config(),pouchWorld_,{palm.translate[0],palm.translate[1],palm.translate[2]}))continue;
+        const auto held=heldStatus==Status::Ok?live.referenceFormId:observed;
+        const auto candidate=pouchReleasedReference(returnCandidate_[i],held,heldStatus);
+        if(!candidate)continue;
+        const auto& palm=*palms_[i];
+        const bool inside=insidePouch(pouch_.config(),pouchWorld_,{palm.translate[0],palm.translate[1],palm.translate[2]});
+        if(magazinePersistence_.ammo().find(candidate))spdlog::info("Pouch release observed ref={:08X} hand={} inside={}",candidate,static_cast<unsigned>(hand),inside);
+        if(!inside)continue;
         const auto peer=i?Hand::Right:Hand::Left;grab::v1_3::HeldObjectPose other;
-        if(grab_->getHeldObjectPose(rock_.owner(),peer,&other)==Status::Ok&&other.referenceFormId==candidate)continue;
+        const auto peerStatus=grab_->getHeldObjectPose(rock_.owner(),peer,&other);
+        if((peerStatus==Status::Ok&&other.referenceFormId==candidate)||(peerStatus!=Status::Ok&&peerStatus!=Status::HandUnavailable))continue;
         auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(candidate);auto* base=ref?ref->GetObjectReference():nullptr;
-        if(base)(void)returnMagazine(candidate,base->formID);
+        if(base) {
+            const auto result=returnMagazine(candidate,base->formID);
+            spdlog::info("Pouch magazine return ref={:08X} hand={} decision={} rounds={}",candidate,static_cast<unsigned>(hand),static_cast<unsigned>(result.decision),result.count);
+        }
     }
 }
 bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {

@@ -9,6 +9,21 @@ namespace {
 struct Instance {RE::TESForm* form;RE::TBO_InstanceData* data;};
 using Consume=bool(*)(RE::Actor*,const Instance*);
 Consume original{};
+using RemovedMessage=void(*)(void*,RE::ExtraDataList*,std::int32_t);
+RemovedMessage originalRemovedMessage{};
+thread_local const RE::TESBoundObject* quietDebit{};
+struct QuietDebit {
+    const RE::TESBoundObject* previous{quietDebit};
+    explicit QuietDebit(const RE::TESBoundObject* ammo){quietDebit=ammo;}
+    ~QuietDebit(){quietDebit=previous;}
+};
+void removedMessage(void* collector,RE::ExtraDataList* extra,std::int32_t amount) noexcept {
+    // AFB1F0 writes the base form at collector+0; AFB320 reads that exact
+    // field and only aggregates HUDInventoryChangeMessageEvent records.
+    // Keep the inventory mutation, native events and collection cleanup intact.
+    if(quietDebit&&collector&&*static_cast<RE::TESBoundObject**>(collector)==quietDebit)return;
+    originalRemovedMessage(collector,extra,amount);
+}
 // Frame owner publishes after the installed ledger is prepaid; clear runs on
 // unbind/reset. Native consumption compares borrowed call-local identity only.
 std::atomic<std::uint32_t> weaponForm{};
@@ -48,7 +63,8 @@ std::uint32_t count(std::uint32_t id) noexcept {
 bool take(std::uint32_t id,std::uint32_t amount) noexcept {
     if(!amount)return true;auto* player=RE::PlayerCharacter::GetSingleton();auto* ammo=form(id);
     const auto before=count(id);if(!player||!ammo||amount>before||amount>65535)return false;
-    RE::TESObjectREFR::RemoveItemData remove(ammo,static_cast<std::int32_t>(amount));player->RemoveItem(remove);
+    RE::TESObjectREFR::RemoveItemData remove(ammo,static_cast<std::int32_t>(amount));
+    {QuietDebit quiet(ammo);player->RemoveItem(remove);}
     const auto after=count(id);const bool ok=before-after==amount&&after<=before;
     if(!ok)spdlog::error("Magazine reserve debit mismatch ammo={:08X} requested={} before={} after={}",id,amount,before,after);
     return ok;
@@ -73,10 +89,16 @@ bool install() {
     if(std::memcmp(reinterpret_cast<void*>(site-6),signature,sizeof(signature))||
         std::memcmp(reinterpret_cast<void*>(base+0x3E3750),counter,sizeof(counter))||
         std::memcmp(reinterpret_cast<void*>(base+0xE05BA0),getter,sizeof(getter)))return false;
+    // Native RemoveItem's HUD aggregation call, not the global message queue.
+    const auto messageSite=base+0x3E1D74;
+    constexpr std::uint8_t messageSignature[]{0x44,0x8b,0x44,0x24,0x64,0x49,0x8b,0x14,0x24,0x48,0x8d,0x4d,0xf0,0xe8,0xa7,0x95,0x71,0};
+    if(std::memcmp(reinterpret_cast<void*>(messageSite-13),messageSignature,sizeof(messageSignature))){spdlog::error("Magazine debit notification hook qualification failed");return false;}
     original=reinterpret_cast<Consume>(base+0xE4EF20);
-    auto& trampoline=F4SE::GetTrampoline();if(trampoline.free_size()<14){original=nullptr;return false;}
-    try {trampoline.write_call<5>(site,&consumeInventory);}
-    catch(...) {REL::safe_write(site,signature+6,5);original=nullptr;spdlog::error("Magazine reserve hook installation failed");return false;}
+    originalRemovedMessage=reinterpret_cast<RemovedMessage>(base+0xAFB320);
+    auto& trampoline=F4SE::GetTrampoline();if(trampoline.free_size()<28){original=nullptr;originalRemovedMessage=nullptr;return false;}
+    try {trampoline.write_call<5>(site,&consumeInventory);trampoline.write_call<5>(messageSite,&removedMessage);}
+    catch(...) {REL::safe_write(site,signature+6,5);REL::safe_write(messageSite,messageSignature+13,5);original=nullptr;originalRemovedMessage=nullptr;spdlog::error("Magazine reserve hook installation failed");return false;}
+    spdlog::info("Magazine debit notifications suppressed for scoped inventory withdrawals; stash notifications retained");
     spdlog::info("Magazine reserve accounting installed: native loaded-count retained, prepaid inventory consumption excluded");return true;
 }
 }
