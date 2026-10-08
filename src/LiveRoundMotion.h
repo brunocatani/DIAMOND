@@ -16,7 +16,7 @@ struct LiveRoundLaunch {
     std::uint32_t reference{},ammo{},cell{};
     std::array<float,3> velocity{},spin{};
     float age{};
-    bool prepared{},launched{};
+    bool launched{};
     float launchAge{};
 };
 class LiveRoundMotion {

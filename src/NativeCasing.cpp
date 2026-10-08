@@ -66,7 +66,7 @@ namespace {
             ref->Disable();ref->SetWantsDelete(true);return 0;
         }
         live->reference=id; // commit before logging can throw across the hook
-        spdlog::info("Live round created: ref={:08X} ammo={:08X} count=1 persistent=true",id,live->ammo->formID);
+        spdlog::info("Live round created: ref={:08X} ammo={:08X} count=1 persistent=true model={}",id,live->ammo->formID,live->ammo->model.c_str());
         return id;
     }
     void* constructDebris(void* storage,RE::TESObjectCELL* cell,float lifetime,const char* model,
@@ -95,54 +95,77 @@ namespace {
         WorldWriteLock(const WorldWriteLock&)=delete;WorldWriteLock& operator=(const WorldWriteLock&)=delete;
     private:void* world_{};
     };
+    std::byte* allocatedMotion(void* world,std::uint32_t index) noexcept {
+        // Same qualified motion-array layout as regular ROCK HavokRuntime.
+        const auto* bytes=static_cast<const std::byte*>(world);
+        auto* data=*reinterpret_cast<std::byte* const*>(bytes+0xE0);
+        const auto count=*reinterpret_cast<const std::uint32_t*>(bytes+0xE8);
+        const auto capacity=*reinterpret_cast<const std::uint32_t*>(bytes+0xEC)&0x3fffffff;
+        if(!data||reinterpret_cast<std::uintptr_t>(data)%16||!index||index>=count||count>capacity||capacity>0x100000)return nullptr;
+        auto* result=data+std::size_t(index)*0x80;
+        return *reinterpret_cast<const std::uint8_t*>(result+0x3F)?result:nullptr;
+    }
     bool updateRoundPhysics(RE::TESObjectREFR* ref,LiveRoundLaunch& entry) noexcept {
-        auto* root=ref->Get3D();auto* cell=ref->GetParentCell();
-        if(!root||!root->collisionObject||!cell)return false;
+        auto* root=ref->Get3D();auto* cell=ref->GetParentCell();if(!root||!cell)return false;
         const auto base=REL::Module::get().base();
         const auto* bhk=reinterpret_cast<void*(*)(RE::TESObjectCELL*)>(base+0x39B070)(cell);
         auto* world=bhk?*reinterpret_cast<void* const*>(static_cast<const std::byte*>(bhk)+0x60):nullptr;
-        if(!world)return false;
-        WorldWriteLock lock(world);
-        // Use the VR slot verified at 1E1B474; CommonLib's flat NiObject slot
-        // number differs. Never write an uninstantiated or another-world body.
-        auto* collision=root->collisionObject.get();
-        const auto table=*reinterpret_cast<std::uintptr_t* const*>(collision);
-        auto* object=reinterpret_cast<void*(*)(void*)>(table[0xD8/8])(collision);
-        if(!object)return false;
-        auto* system=*reinterpret_cast<void**>(static_cast<std::byte*>(object)+0x20);
-        if(!system||reinterpret_cast<void*(*)(void*)>(base+0x1E0C530)(system)!=world)return false;
-        std::uint32_t id=0x7fffffff;
-        reinterpret_cast<std::uint32_t*(*)(void*,std::uint32_t*)>(base+0x1E07EE0)(object,&id);
-        if(id==0x7fffffff)return false;
-        const auto* body=reinterpret_cast<void*(*)(void*)>(base+0x1E07D80)(object);
-        if(!body)return false;
-        if(!entry.prepared) {
-            // A placed AMMO reference is not a debris effect. Prepare the
-            // complete native collision subtree for free simulation only
-            // after validating its instance in the world locked above.
-            // Velocity alone does not change keyframed collision children.
+        if(!world)return false;WorldWriteLock lock(world);
+        struct Body {RE::NiAVObject* node{};std::uint32_t id{},motion{};std::uint16_t properties{};};
+        std::array<Body,32> bodies{};std::size_t bodyCount=0;
+        std::array<RE::NiAVObject*,128> nodes{};nodes[0]=root;std::size_t count=1;bool dynamic=true;
+        for(std::size_t i=0;i<count;++i) {
+            auto* node=nodes[i];if(node!=root&&node->GetAppCulled())continue;
+            if(auto* collision=node->collisionObject.get()) {
+                const auto table=*reinterpret_cast<std::uintptr_t* const*>(collision);
+                auto* object=reinterpret_cast<void*(*)(void*)>(table[0xD8/8])(collision);if(!object)return false;
+                auto* system=*reinterpret_cast<void**>(static_cast<std::byte*>(object)+0x20);
+                if(!system||reinterpret_cast<void*(*)(void*)>(base+0x1E0C530)(system)!=world)return false;
+                std::uint32_t id=0x7fffffff;reinterpret_cast<std::uint32_t*(*)(void*,std::uint32_t*)>(base+0x1E07EE0)(object,&id);
+                const auto* raw=static_cast<const std::byte*>(reinterpret_cast<void*(*)(void*)>(base+0x1E07D80)(object));
+                if(!raw||id==0x7fffffff)return false;
+                if(std::none_of(bodies.begin(),bodies.begin()+bodyCount,[id](const auto& b){return b.id==id;})) {
+                    if(bodyCount==bodies.size())return false;
+                    const auto index=*reinterpret_cast<const std::uint32_t*>(raw+0x68);
+                    auto* bodyMotion=allocatedMotion(world,index);
+                    const bool ready=liveRoundDynamic(*reinterpret_cast<const std::uint32_t*>(raw+0x40),index)&&bodyMotion;
+                    dynamic=dynamic&&ready;
+                    bodies[bodyCount++]={node,id,index,bodyMotion?*reinterpret_cast<std::uint16_t*>(bodyMotion+0x38):std::uint16_t(0xffff)};
+                }
+            }
+            if(auto* parent=node->IsNode())for(const auto& child:parent->children)if(child){if(count==nodes.size()||child->parent!=parent)return false;nodes[count++]=child.get();}
+        }
+        if(!bodyCount)return false;
+        if(!dynamic) {
             using Motion=std::uint8_t(*)(RE::NiAVObject*,std::uint32_t,bool,bool,bool);
             if(!reinterpret_cast<Motion>(base+0x1DF95B0)(root,1,true,true,true))return false;
-            ref->AddChange(4);entry.prepared=true;
-            return false; // native scene commands may finish on the next step
+            ref->AddChange(4);return false;
         }
-        const auto* raw=static_cast<const std::byte*>(body);
-        const auto flags=*reinterpret_cast<const std::uint32_t*>(raw+0x40);
-        const auto trace=[&](const char* stage) {
-            spdlog::info("Live round physics {}: ref={:08X} body={} flags={:08X} motion={} island={} node=({:.3f},{:.3f},{:.3f}) bodyHavok=({:.3f},{:.3f},{:.3f})",
-                stage,entry.reference,id,flags,*reinterpret_cast<const std::uint32_t*>(raw+0x68),*reinterpret_cast<const std::int32_t*>(raw+0x6C),
-                root->world.translate.x,root->world.translate.y,root->world.translate.z,
-                *reinterpret_cast<const float*>(raw+0x30),*reinterpret_cast<const float*>(raw+0x34),*reinterpret_cast<const float*>(raw+0x38));
-        };
-        if(entry.launched){trace("after-step");return true;}
-        if(!liveRoundDynamic(flags,*reinterpret_cast<const std::uint32_t*>(raw+0x68)))return false;
+        // Vanilla AMMO can have several collision owners. A dynamic root alone
+        // does not prove its visible AmmoSingle body is dynamic. Preserve custom
+        // dynamic profiles, but replace static/keyframed/frozen presets which
+        // suppress velocity/gravity on this newly ejected reference only.
+        const auto* library=*reinterpret_cast<void* const*>(static_cast<const std::byte*>(world)+0x5D0);
+        if(!library||*reinterpret_cast<const std::uint32_t*>(static_cast<const std::byte*>(library)+0x30)<=1)return false;
+        for(std::size_t i=0;i<bodyCount;++i) {
+            auto& body=bodies[i];
+            if(body.properties==0||body.properties==2||body.properties==3) {
+                using SetProfile=void(*)(void*,std::uint32_t,std::uint16_t);
+                reinterpret_cast<SetProfile>(base+0x153B2F0)(world,body.id,1);
+                auto* current=allocatedMotion(world,body.motion);
+                if(!current||*reinterpret_cast<std::uint16_t*>(current+0x38)!=1)return false;
+                spdlog::info("Live round gravity profile repaired: ref={:08X} body={} previous={} dynamic=1",entry.reference,body.id,body.properties);
+                body.properties=1;ref->AddChange(4);
+            }
+            spdlog::info("Live round physics {}: ref={:08X} node={} body={} motion={} properties={} position=({:.3f},{:.3f},{:.3f})",
+                entry.launched?"after-step":"initialized",entry.reference,body.node->name.c_str(),body.id,body.motion,body.properties,
+                body.node->world.translate.x,body.node->world.translate.y,body.node->world.translate.z);
+        }
+        if(entry.launched)return true;
         const RE::NiPoint3 velocity{entry.velocity[0],entry.velocity[1],entry.velocity[2]},spin{entry.spin[0],entry.spin[1],entry.spin[2]};
         using Set=void(*)(RE::NiAVObject*,const RE::NiPoint3*,bool);
-        // Native debris uses these same scene setters, including its exact
-        // game/Havok unit conversion and linear/angular velocity semantics.
         reinterpret_cast<Set>(base+0x1E15630)(root,&velocity,true);
         reinterpret_cast<Set>(base+0x1E156D0)(root,&spin,true);
-        trace("initialized");
         return true;
     }
     // Frame owner publishes a short lease; an engine event can read it on
@@ -193,6 +216,7 @@ bool install() noexcept {
        !matches(0x1E0C530,std::to_array<std::uint8_t>({0x48,0x8b,0x41,0x18,0x48,0x85,0xc0,0x74,0x05,0x48,0x8b,0x40,0x18,0xc3}))||
        !matches(0x1E07EE0,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xec,0x20,0x48,0x8b,0x41,0x20}))||
        !matches(0x1E07D80,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x18,0x57,0x48,0x83,0xec,0x20}))||
+       !matches(0x153B2F0,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x20,0x66,0x44,0x89,0x44,0x24,0x18,0x89,0x54,0x24,0x10}))||
        !matches(0x1DF95B0,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x60}))||
        !matches(0x1E1B474,std::to_array<std::uint8_t>({0x41,0xff,0x90,0xd8,0,0,0}))) {
         spdlog::error("Chamber ejection rejected: native persistent ammo/motion functions differ from FO4VR");return false;
@@ -250,8 +274,9 @@ void update(const rock::api::core::SnapshotV1& frame,const rock::api::grab::v1_3
            targeted[0]==entry.reference||targeted[1]==entry.reference)return true;
         if(entry.launched) {
             if(entry.age-entry.launchAge<.5f&&!expired)return false;
-            if(!updateRoundPhysics(ref,entry))spdlog::warn("Live round post-launch physics unavailable: ref={:08X} ammo={:08X}",entry.reference,entry.ammo);
-            return true;
+            if(updateRoundPhysics(ref,entry))return true;
+            if(expired)spdlog::warn("Live round post-launch physics unavailable: ref={:08X} ammo={:08X}",entry.reference,entry.ammo);
+            return expired;
         }
         if(handsReady&&updateRoundPhysics(ref,entry)){entry.launched=true;entry.launchAge=entry.age;spdlog::info("Live round launched: ref={:08X} ammo={:08X} wait={:.3f}s",entry.reference,entry.ammo,entry.age);return false;}
         if(expired)spdlog::warn("Live round launch timed out: ref={:08X} ammo={:08X} handsReady={}; recoverable reference retained",entry.reference,entry.ammo,handsReady);
