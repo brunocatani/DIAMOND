@@ -34,9 +34,14 @@ int main() {
     calls.clear();for(int i=0;i<20;++i)rest.update(&api,7,frame,world,{});assert(calls.empty());
     rest.update(&api,7,frame,world,{10,0});assert(cancels.back()==10);
     states[10]=object_rest::State::Watching;rest.update(&api,7,frame,world,{});assert(!calls.empty());
-    frame.menuBlocking=true;rest.update(&api,7,frame,world,{});assert(cancels.back()==0);
+    const auto previousCancels=cancels.size();
+    frame.menuBlocking=true;rest.update(&api,7,frame,world,{});assert(cancels.size()==previousCancels);
     calls.clear();frame.menuBlocking=false;rest.update(&api,7,frame,world,{});assert(!calls.empty());
-    calls.clear();++frame.worldGeneration;rest.update(&api,7,frame,world,{});assert(!calls.empty());
+    assert(std::find(calls.begin(),calls.end(),20)==calls.end()); // retired before the menu, never readmitted
+    states[10]=object_rest::State::Resting;rest.update(&api,7,frame,world,{});calls.clear();
+    for(int i=0;i<20;++i){frame.menuBlocking=true;rest.update(&api,7,frame,world,{});frame.menuBlocking=false;rest.update(&api,7,frame,world,{});}
+    assert(calls.empty()&&cancels.size()==previousCancels);
+    calls.clear();states[10]=object_rest::State::Watching;++frame.worldGeneration;rest.update(&api,7,frame,world,{});assert(!calls.empty());
     result=Status::CapacityFull;assert(rest.update(&api,7,frame,world,{})==Status::CapacityFull);
     result=Status::TargetUnavailable;rest.update(&api,7,frame,world,{});
     result=Status::Ok;states[10]=object_rest::State::Resting;rest.update(&api,7,frame,world,{});

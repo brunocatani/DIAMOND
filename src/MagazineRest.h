@@ -26,11 +26,14 @@ public:
         const rock::api::core::SnapshotV1& frame,std::span<const MagazineRounds> world,std::array<std::uint32_t,2> held) noexcept {
         using namespace rock::api;
         if(!api)return Status::NotReady;
-        if(!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||
-           !(frame.lifecycleFlags&static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed))) {suspend(api,owner);return Status::Ok;}
+        if(!frame.providerReady||!frame.frikSkeletonReady) {suspend(api,owner);return Status::Ok;}
         if(reset_||world_!=frame.worldGeneration||skeleton_!=frame.skeletonGeneration||provider_!=frame.providerGeneration) {
             suspend(api,owner);world_=frame.worldGeneration;skeleton_=frame.skeletonGeneration;provider_=frame.providerGeneration;
         }
+        // A menu pauses observation; it does not undo a native retirement or
+        // discard its acknowledgement. Generations above still invalidate it.
+        if(frame.menuBlocking||frame.configBlocking||
+           !(frame.lifecycleFlags&static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)))return Status::Ok;
         active_=true;
         const auto find=[&](std::uint32_t id)->const MagazineRounds* {
             const auto it=std::lower_bound(world.begin(),world.end(),id,[](const auto& value,auto ref){return value.reference<ref;});

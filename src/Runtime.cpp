@@ -264,8 +264,8 @@ void Runtime::hideMagazineHUD() noexcept {
 }
 void Runtime::updateMagazineRest(const rock::api::core::SnapshotV1& frame) {
     using namespace rock::api;
-    if(!magazinePersistence_.ready()||!nativeReady_||!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||
-       !(frame.lifecycleFlags&static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed))){magazineRest_.suspend(objectRest_,rock_.owner());return;}
+    if(!magazinePersistence_.ready()||!nativeReady_||!frame.providerReady||!frame.frikSkeletonReady){magazineRest_.suspend(objectRest_,rock_.owner());return;}
+    if(frame.menuBlocking||frame.configBlocking||!(frame.lifecycleFlags&static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)))return;
     std::array<std::uint32_t,2> held{};
     for(unsigned i=0;i<2;++i){const auto side=i?Hand::Left:Hand::Right;grab::HandInteractionStateV1 state;
         if(grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),side,&state)==Status::Ok)held[i]=heldMagazineReference(frame,side,state);
