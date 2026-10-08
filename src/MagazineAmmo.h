@@ -12,10 +12,10 @@ struct WeaponMagazineKey {
     bool valid() const noexcept {return weapon&&owner&&unique&&unique<=65535;}
 };
 struct MagazineRounds {
-    std::uint32_t reference{},fullForm{},emptyForm{},capacity{},rounds{};
+    std::uint32_t reference{},fullForm{},emptyForm{},capacity{},rounds{},ammoForm{};
     bool valid() const noexcept {return reference&&fullForm&&emptyForm&&capacity&&capacity<=65535&&rounds<=capacity;}
 };
-enum MagazineAmmoFlag : std::uint32_t { Chamber=1, Installed=2, SpentCase=4, ManualCatch=8, NeedsCycle=16, CatchOpen=32 };
+enum MagazineAmmoFlag : std::uint32_t { Chamber=1, Installed=2, SpentCase=4, ManualCatch=8, NeedsCycle=16, CatchOpen=32, ReserveSeparated=64 };
 struct InstalledMagazine {
     WeaponMagazineKey key;
     std::uint32_t fullForm{},emptyForm{},capacity{},rounds{},flags{};
@@ -23,8 +23,9 @@ struct InstalledMagazine {
     // Pending extraction becomes a world reference once, before its entry clears.
     std::uint32_t pendingRoundsPlusOne{},dropCell{};
     rock::api::Transform dropWorld;
+    std::uint32_t ammoForm{};
     bool valid() const noexcept {
-        return key.valid()&&fullForm&&emptyForm&&capacity&&capacity<=65535&&rounds<=capacity&&!(flags&~63u)&&
+        return key.valid()&&fullForm&&emptyForm&&capacity&&capacity<=65535&&rounds<=capacity&&!(flags&~127u)&&
             !((flags&Chamber)&&(flags&SpentCase))&&((flags&Installed)||!rounds)&&
             pendingRoundsPlusOne<=capacity+1&&(!pendingRoundsPlusOne||(dropCell&&validTransform(dropWorld)));
     }

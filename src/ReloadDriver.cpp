@@ -495,7 +495,7 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             if(status!=Status::Ok||live.referenceFormId!=held.targetFormId||live.gripSequence!=held.gripSequence)return false;
             magazineReference_=held.targetFormId;magazine_.supply(*profile_,compose(inverse(weaponWorld),hand.transform),magazineHand_);
             if(magazineWait_==Status::Ok){soundEvent(SoundTrigger::MagazineGrab);soundInsertion_=0;spdlog::info("Reload: recovered compatible magazine ref={:08X}",magazineReference_);}
-        }else if(pouchGrab&&pouchHandFree(held)) {
+        }else if(pouchGrab&&pouchHandFree(held)&&native_.hasReserve()) {
             const auto desired=compose(hand.transform,inverse(magazineHand(*profile_,magazineHand_)));
             magazineReference_=native_.spawnMagazine(desired);if(!magazineReference_)return false;
             grab::ForceGrabRequestV1 request;request.hand=magazineHand_;request.targetFormId=magazineReference_;request.maxDistanceGame=128;

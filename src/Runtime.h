@@ -11,6 +11,7 @@
 #include "MagazinePersistence.h"
 #include "MagazineRest.h"
 #include <ROCK/Client.h>
+#include <ROCK/StashConversion.h>
 #include <ROCK/InputV1_4.h>
 #include <PAPERPhysicalReloadV2.h>
 #include <optional>
@@ -38,6 +39,13 @@ namespace diamond {
         void clearMechanisms();
         void recover(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,
             const rock::api::weapon::EquippedWeaponStateV1&);
+        static rock::api::stash_conversion::Result ROCK_CALL convertStash(std::uint32_t,std::uint32_t,void*) noexcept;
+        rock::api::stash_conversion::Result returnMagazine(std::uint32_t,std::uint32_t);
+        void pouchReturn(const rock::api::core::SnapshotV1&);
+        const rock::api::stash_conversion::ApiV1* stashConversion_{};
+        rock::api::OwnerToken stashRegisteredOwner_{};
+        std::array<std::uint32_t,2> returnCandidate_{};
+        std::uint32_t returnWorld_{},returnSkeleton_{};
         bool pouchInput(const rock::api::core::SnapshotV1&);
         void samplePalms(const rock::api::core::SnapshotV1&);
         void updateAmmoHUD(const rock::api::core::SnapshotV1&,const Point* viewer);

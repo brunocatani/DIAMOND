@@ -33,7 +33,7 @@ target_compile_definitions(DiamondUI PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(DiamondUI PRIVATE /utf-8 /MP2)
 target_link_libraries(DiamondUI PUBLIC DiamondProfile PRIVATE spdlog::spdlog d3d11 d3dcompiler)
 
-add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeAmmoHUD.cpp src/NativeMagazineHUD.cpp src/NativeCasing.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/MagazinePersistence.cpp src/exports.def)
+add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeAmmoHUD.cpp src/NativeMagazineHUD.cpp src/NativeCasing.cpp src/NativeReserve.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/MagazinePersistence.cpp src/exports.def)
 target_compile_features(DIAMOND PRIVATE cxx_std_23)
 target_compile_definitions(DIAMOND PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
 target_include_directories(DIAMOND PRIVATE "${RPS_SDK_ROOT}/SDK/PAPER/include")

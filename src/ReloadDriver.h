@@ -38,7 +38,13 @@ namespace diamond {
         bool ownsMagazineHand() const noexcept {return magazineWait_!=rock::api::Status::Ok||insertedHold_||mountedHeld_||withdrawing_||retainedHandoff_||magazine_.carried();}
         rock::api::Hand supplyHand() const noexcept {return magazineHand_;}
         bool supportsRightMagazine() const noexcept {return profile_&&profile_->rightGrip.hand==rock::api::Hand::Right;}
-        bool canSupplyMagazine() const noexcept {return profile_&&!ownsMagazineHand()&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
+        bool releaseMagazineForReturn(std::uint32_t reference) noexcept {
+            if(reference!=magazineReference_)return true;
+            if(magazineCommand_||withdrawing_||mountedHeld_||releasingMagazine_)return false;
+            magazineReference_=0;magazine_.dropped();return clearHand();
+        }
+        bool resolveMagazineAmmo(std::uint32_t reference) noexcept {std::uint32_t rounds{};return native_.magazineRounds(reference,rounds);}
+        bool canSupplyMagazine() const noexcept {return profile_&&native_.hasReserve()&&!ownsMagazineHand()&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
         bool clear() noexcept;
         bool guardRecovery(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,
             std::uint32_t weapon,std::uint64_t generation,bool manualCycle);

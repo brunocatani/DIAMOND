@@ -71,6 +71,22 @@ int main() {
     assert(ammo->changeIdentity({0x2000800,0x14,2},{0x2000800,0,0}));
     assert(!ammo->changeIdentity({0x2000800,0,0},{0x2000800,0x14,2})); // ID reuse after native deletion starts fresh
     assert(!ammo->find(WeaponMagazineKey{0x2000800,0x14,2}));
+    {
+        auto typed=std::make_unique<MagazineAmmo>();
+        assert(typed->add(MagazineRounds{0xff001100,0x1000100,0x1000101,30,17,0x1000777}));
+        auto item=installed;item.ammoForm=0x1000777;item.flags|=ReserveSeparated;assert(typed->add(item));
+        auto records=save(*typed);load(*typed,records);
+        assert(typed->find(0xff001100)->ammoForm==0x2000777&&typed->find(0xff001100)->rounds==17);
+        assert(typed->weapons()[0].ammoForm==0x2000777&&(typed->weapons()[0].flags&ReserveSeparated));
+        // Old records lack only the appended ammo identity; preserve every old
+        // round/pose field and leave identity unresolved instead of guessing.
+        item.flags&=~ReserveSeparated;
+        records[0].version=1;records[0].bytes.resize(20);
+        records[1].version=1;records[1].bytes.resize(92);std::memcpy(records[1].bytes.data(),&item,92);
+        load(*typed,records,false);
+        assert(typed->available&&typed->find(0xff001100)->rounds==17&&!typed->find(0xff001100)->ammoForm);
+        assert(typed->weapons()[0].rounds==item.rounds&&!typed->weapons()[0].ammoForm);
+    }
     // Truncated, duplicate, unsupported or impossible counts never become full magazines.
     auto broken=archive;broken[0].bytes.pop_back();load(*ammo,broken);assert(!ammo->available);
     broken=archive;broken[0].version=99;load(*ammo,broken);assert(!ammo->available);

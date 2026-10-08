@@ -2,6 +2,7 @@
 #include "LoadedFormID.h"
 #include "NativeReload.h"
 #include "NativeCasing.h"
+#include "NativeReserve.h"
 #include "Admission.h"
 #include "SourcePath.h"
 #include <RE/NetImmerse/NiCloningProcess.h>
@@ -133,10 +134,10 @@ RE::NiAVObject* sourceNode(RE::NiNode* root,OwnerToken owner,const weaponparts::
     }
     return object;
 }
-std::uint32_t spawnCounted(MagazineAmmo* ammo,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,std::uint32_t rounds,const Transform& world,std::uint32_t cell=0) noexcept {
+std::uint32_t spawnCounted(MagazineAmmo* ammo,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,std::uint32_t rounds,const Transform& world,std::uint32_t cell=0,std::uint32_t ammoForm=0) noexcept {
     if(!ammo||!ammo->available||rounds>capacity||ammo->world().size()==MagazineAmmo::kWorldLimit)return 0;
     const auto id=spawn(rounds?full:empty,world,cell);if(!id)return 0;
-    if(!ammo->add(MagazineRounds{id,full,empty,capacity,rounds})) {
+    if(!ammo->add(MagazineRounds{id,full,empty,capacity,rounds,ammoForm})) {
         if(auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(id)){ref->Disable();ref->SetWantsDelete(true);}
         spdlog::error("Magazine ammunition registration failed ref={:08X}",id);return 0;
     }
@@ -236,7 +237,7 @@ bool NativeReload::initialize() noexcept {
         verified(0x3E3A10,std::to_array<std::uint8_t>({0x4c,0x8b,0xdc,0x53,0x56,0x57,0x48,0x83,0xec,0x60,0x33,0xf6}))&&
         verified(0x3DD0A0,std::to_array<std::uint8_t>({0x48,0x89,0x5c,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xec,0x20}))&&
         verified(0x11C1F5,std::to_array<std::uint8_t>({0x45,0x38,0x7e,0x6a}));
-    ready_=ready_&&magazineDataReady;
+    ready_=ready_&&magazineDataReady&&reserve::install();
     spdlog::info("Physical reload native calls qualified={}; magazine persistence qualified={}",ready_,magazineDataReady);return ready_;
 }
 bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& restored) noexcept {
@@ -245,8 +246,12 @@ bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& restor
     if(!s.ammoKey.valid()){spdlog::warn("Magazine identity rejected weapon={:08X} owner={:08X} unique={}",s.weaponForm,s.ammoKey.owner,s.ammoKey.unique);return false;}
     auto* state=ammo_->find(s.ammoKey);
     const bool existing=state!=nullptr;
-    if(state&&(state->fullForm!=s.fullForm||state->emptyForm!=s.emptyForm||state->capacity!=s.profile->capacity)) {
+    const auto currentAmmo=reserve::currentAmmo();if(!currentAmmo)return false;
+    bool nativeLoad=!existing;
+    if(state&&(state->fullForm!=s.fullForm||state->emptyForm!=s.emptyForm||state->capacity!=s.profile->capacity||(state->ammoForm&&state->ammoForm!=currentAmmo))) {
         if(state->pendingRoundsPlusOne)return false;
+        if((state->flags&ReserveSeparated)&&!reserve::give(state->ammoForm,state->loaded())){ammo_->available=false;return false;}
+        nativeLoad=true;state->ammoForm=currentAmmo;
         // An actual workbench magazine-OMOD change admits the new native load;
         // it never changes any previously dropped reference's ammunition.
         state->fullForm=s.fullForm;state->emptyForm=s.emptyForm;state->capacity=s.profile->capacity;
@@ -258,6 +263,20 @@ bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& restor
         if(!ammo_->add(initial))return false;state=ammo_->find(s.ammoKey);
     }
     if(!state||!state->valid()||(loaded!=state->loaded()&&!fill(s.weaponForm,state->loaded())))return false;
+    if(!state->ammoForm)state->ammoForm=currentAmmo;
+    if(nativeLoad) {
+        const auto available=std::min(state->loaded(),reserve::count(state->ammoForm));
+        state->rounds=available?available-1:0;state->flags=Installed|(available?Chamber:0u);
+    }
+    if(!state->ammoForm)return false;
+    if(!(state->flags&ReserveSeparated)) {
+        const auto debit=std::min(state->loaded(),reserve::count(state->ammoForm));
+        if(!reserve::take(state->ammoForm,debit)){ammo_->available=false;return false;}
+        state->flags|=ReserveSeparated;
+        spdlog::info("Magazine reserve separated weapon={:08X} ammo={:08X} loaded={} debited={}",s.weaponForm,state->ammoForm,state->loaded(),debit);
+    }
+    if(!fill(s.weaponForm,state->loaded()))return false;
+    reserve::renew(s.weaponForm);
     restored=*state;
     spdlog::info("Magazine state bound: weapon={:08X} owner={:08X} unique={} restored={} magazine={}/{} chamber={} installed={} nativeBefore={}",
         s.weaponForm,s.ammoKey.owner,s.ammoKey.unique,existing,state->rounds,state->capacity,bool(state->flags&Chamber),bool(state->flags&Installed),loaded);
@@ -265,7 +284,7 @@ bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& restor
 }
 bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags) noexcept {
     auto* state=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;if(!state)return false;
-    auto next=*state;next.rounds=rounds;next.flags=flags;if(!next.valid())return false;*state=next;return true;
+    auto next=*state;next.rounds=rounds;next.flags=flags|(state->flags&ReserveSeparated);if(!next.valid())return false;*state=next;reserve::renew(scene_->weaponForm);return true;
 }
 bool NativeReload::ammunitionBound() const noexcept {return scene_&&ammo_&&ammo_->find(scene_->ammoKey);}
 bool NativeReload::countForSave(std::uint32_t& output) const noexcept {
@@ -286,7 +305,11 @@ bool NativeReload::worldRounds(MagazineAmmo& ammo,std::uint32_t id,std::uint32_t
     rounds=saved->rounds;return true;
 }
 bool NativeReload::magazineRounds(std::uint32_t id,std::uint32_t& rounds) noexcept {
-    return scene_&&ammo_&&worldRounds(*ammo_,id,scene_->fullForm,scene_->emptyForm,scene_->profile->capacity,rounds);
+    if(!scene_||!ammo_||!worldRounds(*ammo_,id,scene_->fullForm,scene_->emptyForm,scene_->profile->capacity,rounds))return false;
+    auto* saved=ammo_->find(id);const auto* installed=ammo_->find(scene_->ammoKey);
+    if(!saved||!installed||!installed->ammoForm)return false;
+    if(!saved->ammoForm)saved->ammoForm=installed->ammoForm;
+    return saved->ammoForm==installed->ammoForm;
 }
 bool NativeReload::worldMagazine(std::uint32_t id,std::uint32_t& base,Transform& world,Point& center,float& radius) noexcept {
     auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);auto* form=ref?ref->GetObjectReference():nullptr;
@@ -298,7 +321,7 @@ bool NativeReload::worldMagazine(std::uint32_t id,std::uint32_t& base,Transform&
 void NativeReload::recoverPendingDrops() noexcept {
     if(!ammo_||!ammo_->available||!magazineDataReady)return;
     for(const auto& pending:ammo_->weapons())if(pending.pendingRoundsPlusOne&&!(scene_&&scene_->dropping&&scene_->ammoKey==pending.key)) {
-        const auto id=spawnCounted(ammo_,pending.fullForm,pending.emptyForm,pending.capacity,pending.pendingRoundsPlusOne-1,pending.dropWorld,pending.dropCell);
+        const auto id=spawnCounted(ammo_,pending.fullForm,pending.emptyForm,pending.capacity,pending.pendingRoundsPlusOne-1,pending.dropWorld,pending.dropCell,pending.ammoForm);
         if(id){auto* state=ammo_->find(pending.key);state->pendingRoundsPlusOne=0;state->dropCell=0;spdlog::info("Recovered interrupted magazine extraction ref={:08X}",id);}
         break; // at most one native spawn per frame
     }
@@ -480,8 +503,20 @@ bool NativeReload::retainDrop(float distance,bool held) noexcept {
 }
 std::uint32_t NativeReload::extractedReference() const noexcept {return scene_?scene_->dropReference:0;}
 bool NativeReload::dropping() const noexcept {return scene_&&scene_->dropping;}
+bool NativeReload::hasReserve() const noexcept {
+    const auto* state=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;
+    return state&&state->ammoForm&&reserve::count(state->ammoForm)>0;
+}
 std::uint32_t NativeReload::spawnMagazine(const Transform& world) noexcept {
-    return scene_?spawnCounted(ammo_,scene_->fullForm,scene_->emptyForm,scene_->profile->capacity,scene_->profile->capacity,world):0;
+    auto* state=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;
+    if(!state||!state->ammoForm)return 0;
+    const auto amount=std::min(scene_->profile->capacity,reserve::count(state->ammoForm));
+    if(!amount)return 0;
+    if(!reserve::take(state->ammoForm,amount)){ammo_->available=false;return 0;}
+    const auto id=spawnCounted(ammo_,scene_->fullForm,scene_->emptyForm,scene_->profile->capacity,amount,world,0,state->ammoForm);
+    if(!id&&!reserve::give(state->ammoForm,amount))ammo_->available=false;
+    if(id)spdlog::info("Pouch reserve drawn ref={:08X} ammo={:08X} rounds={} remaining={}",id,state->ammoForm,amount,reserve::count(state->ammoForm));
+    return id;
 }
 bool NativeReload::magazinePose(std::uint32_t id,Transform& world) const noexcept {
     if(!scene_)return false;auto* ref=magazineRef(id,scene_->fullForm,scene_->emptyForm);
@@ -536,7 +571,7 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     for(std::size_t i=0;i<s.cloneCount;++i)s.cloneNodes[i]->UpdateWorldData(nullptr);
     if(s.retainedDrop?distance>=p.travel*.1f:s.dropElapsed>=p.dropSeconds*.1f) {
         if(!s.dropReference) {
-            s.dropReference=spawnCounted(ammo_,s.fullForm,s.emptyForm,p.capacity,s.dropRounds,dropWorld);
+            s.dropReference=spawnCounted(ammo_,s.fullForm,s.emptyForm,p.capacity,s.dropRounds,dropWorld,0,pending->ammoForm);
             if(!s.dropReference){
                 spdlog::warn("Magazine spawn rejected: full={:08X} empty={:08X} rounds={}/{} ledgerReady={} entries={} poseValid={} scale={:.6f} position=({:.3f},{:.3f},{:.3f})",s.fullForm,s.emptyForm,s.dropRounds,p.capacity,ammo_&&ammo_->available,ammo_?ammo_->world().size():0,validTransform(dropWorld),dropWorld.scale,dropWorld.translate[0],dropWorld.translate[1],dropWorld.translate[2]);
                 return reject("counted loose-reference creation failed");
@@ -562,6 +597,7 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     return true;
 }
 void NativeReload::clear() noexcept {
+    reserve::clear();
     sound_.clear();
     if(!scene_)return;
     auto& s=*scene_;
