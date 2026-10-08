@@ -11,14 +11,14 @@ namespace diamond {
         struct Variant {std::uint32_t receiver{},magazine{},operatingPart{};};
         std::vector<Variant> variants;
         std::uint32_t operatingAttachPoint{};
-        bool strictReceiver{};
         std::vector<std::uint32_t> embeddedMagazineReceivers,blockedMods;
         std::vector<std::uint32_t> magazineCollections;
         std::vector<std::uint32_t> weaponAliases;
         bool acceptsWeapon(std::uint32_t actual) const noexcept;
     };
-    // Only magazine compatibility gates admission. Prefer a known receiver's
-    // complete curve; otherwise use the tested standard curve for that magazine.
+    // Only a magazine or operating part with a different model gates admission.
+    // Prefer a known receiver's complete curve; otherwise the standard
+    // (anchor) receiver's, then any authored receiver's for that magazine.
     using CompatiblePart = bool(*)(std::uint32_t actual,std::uint32_t authored) noexcept;
     int selectSlideVariant(const ResolvedSlidePack&,const rock::api::weapon::WeaponCompositionStateV1&,
         std::span<const rock::api::weapon::WeaponCompositionEntryV1>,CompatiblePart compatible=nullptr) noexcept;

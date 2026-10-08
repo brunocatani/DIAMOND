@@ -29,6 +29,8 @@ namespace diamond {
         bool count(std::uint32_t weapon,std::uint32_t& output) const noexcept;
         bool fill(std::uint32_t weapon,std::uint32_t count) const noexcept;
         bool ejectChamber(std::uint32_t weapon,ChamberEjection) const noexcept;
+        [[nodiscard]] std::uint32_t liveCapacity(std::uint32_t weapon) const noexcept;
+        [[nodiscard]] std::uint32_t capacity() const noexcept;
         bool bindMagazine(const MagazineProfile&,rock::api::OwnerToken,
             const rock::api::weaponparts::ApiV1&,std::uint32_t weapon,std::uint64_t generation,
             std::span<const rock::api::weaponparts::SourceV1>);
@@ -50,6 +52,7 @@ namespace diamond {
         void clear() noexcept;
     private:
         bool ready_{};
+        bool capacityLayout_{}; // live instance capacity reads verified
         const rock::api::ejection_contacts::ApiV1* ejectionApi_{};
         rock::api::OwnerToken ejectionOwner_{};
         rock::api::ReferenceKey ejectionKey_{};

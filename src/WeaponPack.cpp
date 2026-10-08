@@ -62,7 +62,6 @@ SlidePack parseWeaponPack(std::string_view bytes) {
     if(j.contains("magazineAttachPoint"))pack.magazineAttachPoint=key(j.at("magazineAttachPoint"));
     if(j.contains("operatingAttachPoint"))pack.operatingAttachPoint=key(j.at("operatingAttachPoint"));
     if(j.contains("sourceOverride")){pack.overrideMarker=key(j.at("sourceOverride").at("marker"));pack.requiresOverride=j.at("sourceOverride").at("present").get<bool>();}
-    pack.strictReceiver=j.value("strictReceiver",false);
     if(j.contains("magazineCollections")) {
         const auto& list=j.at("magazineCollections");require(list.is_array()&&list.size()<=32,"Invalid magazine collections");
         for(const auto& item:list) {

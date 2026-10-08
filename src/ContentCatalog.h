@@ -9,6 +9,7 @@
 namespace diamond {
 struct ContentWeapon {
     std::string packId,templateId,generatedPlugin;
+    std::int64_t installed{}; // manifest write time: the newest pack wins a shared configuration
     SlidePack profile;
     std::vector<MagazineProfile> magazines;
     std::vector<SoundProfile> sounds;

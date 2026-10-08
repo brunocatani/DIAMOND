@@ -184,7 +184,9 @@ ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const s
             std::size_t objects=0;for(const auto& entry:entries)objects+=entry.magazines.size()*2;
             require(worldObjects+objects<=content_limits::worldObjects,"World magazine catalog capacity exceeded; pack was not activated");
             worldObjects+=objects;
-            for(auto& entry:entries)result.weapons.push_back(std::move(entry));
+            std::int64_t installed{};
+            try{installed=std::filesystem::last_write_time(manifest).time_since_epoch().count();}catch(const std::exception&){}
+            for(auto& entry:entries){entry.installed=installed;result.weapons.push_back(std::move(entry));}
         }catch(const std::exception& error){result.issues.push_back({manifest.parent_path().filename().string(),error.what()});}
         budget-=available-remaining;
     }

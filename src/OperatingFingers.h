@@ -9,7 +9,8 @@ inline void readOperatingFingers(const nlohmann::json& profile,Profile& target) 
     if(!profile.contains("operatingFingers"))return;
     const auto require=[](bool valid,const char* why){if(!valid)throw std::runtime_error(why);};
     const auto& hands=profile.at("operatingFingers");
-    require(hands.is_array()&&hands.size()==2,"Operating fingers require both physical hands");
+    // One or both hands: a hand without authored fingers keeps ROCK's pose.
+    require(hands.is_array()&&!hands.empty()&&hands.size()<=2,"Operating fingers name one or two physical hands");
     for(const auto& hand:hands) {
         const auto side=hand.at("hand").get<std::string>();
         require(side=="left"||side=="right","Invalid operating finger hand");

@@ -31,10 +31,17 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
         // a supported, unambiguous physical magazine is still required below.
         if(std::find(pack.magazineCollections.begin(),pack.magazineCollections.end(),entry.omodFormId)!=pack.magazineCollections.end())continue;
         const bool knownMagazine=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine==entry.omodFormId;});
-        if(!embedded&&(entry.flags&resolvedPoint)&&pack.magazineAttachPoint&&entry.attachPointFormId==pack.magazineAttachPoint&&!knownMagazine)return -1;
-        if(knownMagazine&&!embedded) {
-            if(magazine&&magazine!=entry.omodFormId)return -1;
-            magazine=entry.omodFormId;
+        std::uint32_t chosenMagazine=knownMagazine?entry.omodFormId:0;
+        if(!embedded&&!knownMagazine&&(entry.flags&resolvedPoint)&&pack.magazineAttachPoint&&entry.attachPointFormId==pack.magazineAttachPoint) {
+            // Another record with the same magazine model reuses that
+            // magazine's authoring (owner, 2026-10-08); a different model
+            // is a genuinely different magazine and is refused.
+            if(compatible)for(const auto& v:pack.variants)if(v.magazine&&compatible(entry.omodFormId,v.magazine)){chosenMagazine=v.magazine;break;}
+            if(!chosenMagazine)return -1;
+        }
+        if(chosenMagazine&&!embedded) {
+            if(magazine&&magazine!=chosenMagazine)return -1;
+            magazine=chosenMagazine;
         }
         if(pack.operatingAttachPoint) {
             const bool known=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.operatingPart&&v.operatingPart==entry.omodFormId;});
@@ -63,18 +70,22 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
             if(receiver)break;
         }
     }
-    if(pack.strictReceiver&&(!receiver||ambiguousReceiver))return -1;
+    // An unknown or ambiguous receiver uses the standard (anchor) receiver's
+    // curve, else any authored receiver's for this magazine and moving part
+    // (owner, 2026-10-08). Source binding still refuses a receiver whose
+    // moving nodes differ, so the anchor never drives foreign geometry.
     if(!receiver||ambiguousReceiver)receiver=pack.standardReceiver;
-    int fallback=-1;
+    int standard=-1,any=-1;
     for(std::size_t i=0;i<pack.variants.size();++i) {
         const auto& v=pack.variants[i];
         if(!v.receiver||!v.magazine)continue;
         if(v.magazine!=magazine)continue;
         if(v.operatingPart!=operatingPart)continue;
         if(v.receiver==receiver)return static_cast<int>(i);
-        if(v.receiver==pack.standardReceiver)fallback=static_cast<int>(i);
+        if(v.receiver==pack.standardReceiver&&standard<0)standard=static_cast<int>(i);
+        if(any<0)any=static_cast<int>(i);
     }
-    return pack.strictReceiver?-1:fallback;
+    return standard>=0?standard:any;
 }
 std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
     std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {

@@ -79,7 +79,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
     if(root.at("format")=="diamond-weapon-pack")return parseWeaponPack(bytes);
     require(root.at("format")=="diamond-pistol-pack"&&root.at("version")==1,"Expected native pistol pack version 1");
     SlidePack pack;pack.weapon=form(root.at("weapon"));
-    pack.standardReceiver=form(root.at("standardReceiver"));pack.strictReceiver=root.value("strictReceiver",true);pack.magazineAttachPoint=form(root.at("magazineAttachPoint"));
+    pack.standardReceiver=form(root.at("standardReceiver"));/* "strictReceiver" in older packs is ignored (owner, 2026-10-08). */pack.magazineAttachPoint=form(root.at("magazineAttachPoint"));
     const auto& slots=root.at("slots");require(slots.is_array()&&!slots.empty()&&slots.size()<=64,"Invalid slot catalog");
     std::vector<FormKey> catalog;
     for(const auto& slot:slots) {

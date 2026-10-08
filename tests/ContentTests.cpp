@@ -92,7 +92,14 @@ int main(int argc,char** argv) {
     std::array<rock::api::weapon::WeaponCompositionEntryV1,1> parts{};parts[0].omodFormId=400;parts[0].flags=1;
     auto selection=diamond::selectContentVariant(candidates,state,parts);assert(selection.variant==0&&selection.index==0&&!selection.ambiguous);
     std::swap(candidates[0],candidates[1]);selection=diamond::selectContentVariant(candidates,state,parts);assert(selection.variant==0&&selection.index==1&&!selection.ambiguous);
-    candidates.push_back(a);assert(diamond::selectContentVariant(candidates,state,parts).ambiguous);
+    candidates.push_back(a);selection=diamond::selectContentVariant(candidates,state,parts);
+    assert(selection.ambiguous&&selection.variant==0&&selection.index==1&&selection.ignored==2);
+    {   // The newest installed claimant wins a shared configuration.
+        struct Timed{diamond::ResolvedSlidePack forms;std::int64_t installed{};};
+        std::vector<Timed> timed{{a.forms,5},{a.forms,9},{a.forms,7}};
+        const auto newest=diamond::selectContentVariant(timed,state,parts);
+        assert(newest.ambiguous&&newest.index==1&&newest.ignored==2);
+    }
     parts[0].omodFormId=401;selection=diamond::selectContentVariant(candidates,state,parts);assert(!selection.ambiguous&&selection.index==0);
     parts[0].omodFormId=402;assert(diamond::selectContentVariant(candidates,state,parts).variant<0);
     const fs::path fixtures(argv[1]);

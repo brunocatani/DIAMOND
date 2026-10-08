@@ -130,7 +130,7 @@ void Runtime::resolveForms() {
         for(const auto& issue:content.issues)spdlog::error("Content {} rejected: {}",issue.packId,issue.message);
         for(auto& entry:content.weapons) {
             spdlog::info("Imported content {} template={} variants={} magazines={} objectsPlugin={}",entry.packId,entry.templateId,entry.profile.variants.size(),entry.magazines.size(),entry.generatedPlugin);
-            catalog_.push_back({std::move(entry.profile),{},std::move(entry.magazines),std::move(entry.sounds),std::move(entry.generatedPlugin)});
+            catalog_.push_back({std::move(entry.profile),{},std::move(entry.magazines),std::move(entry.sounds),std::move(entry.generatedPlugin),entry.packId,entry.installed});
         }
         contentLoaded_=true;
     }
@@ -149,7 +149,6 @@ void Runtime::resolveForms() {
         if(entry.pack.operatingAttachPoint.localId)forms.operatingAttachPoint=resolve(entry.pack.operatingAttachPoint);
         if(!forms.magazineAttachPoint||(entry.pack.operatingAttachPoint.localId&&!forms.operatingAttachPoint))forms.weapon=0;
         forms.standardReceiver=resolve(entry.pack.standardReceiver);
-        forms.strictReceiver=entry.pack.strictReceiver;
         for(const auto& key:entry.pack.embeddedMagazineReceivers)if(const auto id=resolve(key))forms.embeddedMagazineReceivers.push_back(id);
         for(const auto& key:entry.pack.blockedMods) {
             // Legacy SREP packs excluded these auxiliary mode selectors. The
@@ -510,7 +509,8 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     std::uint32_t count{};
     if(weapon_->copyWeaponCompositionEntriesV1(rock_.owner(),entries.data(),static_cast<std::uint32_t>(entries.size()),&count)!=Status::Ok||count>entries.size())return;
     const auto selection=selectContentVariant(catalog_,composition,std::span(entries).first(count),sameMovingModel);
-    if(selection.ambiguous){recovering_=false;pack_=nullptr;forms_=nullptr;profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;report(5,"multiple reload packs claim this configuration; interaction is disabled until the conflict is resolved");return;}
+    if(selection.ambiguous)spdlog::warn("Reload packs {} and {} both claim weapon={:08X}; the newer pack {} is used",
+        catalog_[selection.index].packId,catalog_[selection.ignored].packId,equipped.weaponFormId,catalog_[selection.index].packId);
     const int selected=selection.variant;
     if(selected<0){
         profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;

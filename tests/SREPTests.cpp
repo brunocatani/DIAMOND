@@ -19,7 +19,7 @@ int main(int argc,char** argv) {
         assert(applyGrabLocations(pack,applicable)==pack.variants.size());
         const auto form=[](const FormKey& key){return key.localId?0x18000000u|key.localId:0u;};
         ResolvedSlidePack resolved;resolved.weapon=form(pack.weapon);resolved.standardReceiver=form(pack.standardReceiver);
-        resolved.magazineAttachPoint=form(pack.magazineAttachPoint);resolved.strictReceiver=pack.strictReceiver;
+        resolved.magazineAttachPoint=form(pack.magazineAttachPoint);
         for(const auto& key:pack.blockedMods)resolved.blockedMods.push_back(form(key));
         for(const auto& key:pack.embeddedMagazineReceivers)resolved.embeddedMagazineReceivers.push_back(form(key));
         for(const auto& v:pack.variants)resolved.variants.push_back({form(v.receiver),form(v.magazine),0});
@@ -48,7 +48,8 @@ int main(int argc,char** argv) {
             weapon::WeaponCompositionStateV1 state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=7;state.entryCount=2;
             assert(selectSlideVariant(resolved,state,entries)==int(i));
             entries[0].omodFormId=0x18abcdef;
-            if(v.receiver!=v.magazine)assert((selectSlideVariant(resolved,state,entries)>=0)==!pack.strictReceiver);
+            // An unknown receiver uses the anchor curve (owner, 2026-10-08).
+            if(v.receiver!=v.magazine)assert(selectSlideVariant(resolved,state,entries)>=0);
             entries[0].omodFormId=form(v.receiver);
             weapon::WeaponCompositionEntryV1 blocked;blocked.omodFormId=resolved.blockedMods.front();blocked.flags=5;
             entries.push_back(blocked);state.entryCount=3;assert(selectSlideVariant(resolved,state,entries)<0);

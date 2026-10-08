@@ -22,7 +22,7 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
     for(const auto index:profile.slideTracks)if(index>=binding.trackKeys.size()||!binding.trackKeys[index])return Status::TargetUnavailable;
     if(profile.grabPoints&&!disabled&&(!api_.grabLocations||!api_.grabLocations->setAnchoredOperatingGrabPoints))return Status::UnsupportedMinor;
     if(profile.grabPoints&&profile.grabPoints->size()>parts::v1_3::kMaxGrabPoints)return Status::InvalidArgument;
-    if(profile.operatingFingers[0].hand!=Hand::None&&(!api_.animation||!api_.animation->setHandVisualAuthorityV1||!api_.animation->clearHandVisualAuthorityV1))return Status::UnsupportedMinor;
+    if((profile.operatingFingers[0].hand!=Hand::None||profile.operatingFingers[1].hand!=Hand::None)&&(!api_.animation||!api_.animation->setHandVisualAuthorityV1||!api_.animation->clearHandVisualAuthorityV1))return Status::UnsupportedMinor;
     if(!disabled){
         const auto result=api_.parts->setWeaponPartTargetsV1(api_.owner,targets.data(),static_cast<std::uint32_t>(targets.size()));
         if(result!=Status::Ok)return result;

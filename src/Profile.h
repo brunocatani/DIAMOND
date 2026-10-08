@@ -83,7 +83,6 @@ namespace diamond {
         bool requiresOverride{};
         // Explicit private-pack admission for conversions with receiver-owned
         // magazines and underbarrel modes that must retain their native reload.
-        bool strictReceiver{};
         std::vector<FormKey> embeddedMagazineReceivers,blockedMods;
         // Native random-selection containers retained alongside their chosen
         // physical magazine. These never select a magazine by themselves.

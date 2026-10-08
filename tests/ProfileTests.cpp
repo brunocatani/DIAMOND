@@ -17,9 +17,9 @@ int main(int argc,char** argv) {
     const auto pack=diamond::parseSlidePack(data.dump());assert(pack.variants.size()==1);
     auto generic=data;generic["format"]="diamond-pistol-pack";generic["weapon"]="IndependentPistol.esp:001234";
     generic["profiles"][0]["source"]["weaponRecord"]=generic["weapon"];
-    generic["standardReceiver"]=first["receiver"];generic["strictReceiver"]=true;generic["magazineAttachPoint"]="Fallout4.esm:05d4d7";
+    generic["standardReceiver"]=first["receiver"];generic["magazineAttachPoint"]="Fallout4.esm:05d4d7";
     for(auto& slot:generic["slots"])if(slot["name"]=="Receiver")slot["records"].push_back("IndependentPistol.esp:001235");
-    const auto independent=diamond::parseSlidePack(generic.dump());assert(independent.variants.size()==1&&independent.strictReceiver);
+    const auto independent=diamond::parseSlidePack(generic.dump());assert(independent.variants.size()==1);
     assert(independent.weapon.plugin=="independentpistol.esp"&&independent.variants[0].profile.tracks.size()==pack.variants[0].profile.tracks.size());
     for(std::size_t i=0;i<pack.variants[0].profile.tracks.size();++i)for(float progress:{0.f,.2f,.7f,1.f})
         assert(diamond::sampleSlide(independent.variants[0].profile,static_cast<unsigned>(i),progress).position==diamond::sampleSlide(pack.variants[0].profile,static_cast<unsigned>(i),progress).position);
@@ -62,7 +62,12 @@ int main(int argc,char** argv) {
             assert(std::abs(expected-transformed[row])<.0001f);
         }
     }
-    rejects([](auto& d){d["profiles"][0]["operatingFingers"].erase(1);});
+    {   // One authored hand is accepted; the other keeps ROCK's pose.
+        auto single=data;single["profiles"][0]["operatingFingers"].erase(1);
+        const auto one=diamond::parseSlidePack(single.dump()).variants[0].profile;
+        assert((one.operatingFingers[0].hand==rock::api::Hand::None)!=(one.operatingFingers[1].hand==rock::api::Hand::None));
+    }
+    rejects([](auto& d){d["profiles"][0]["operatingFingers"]=nlohmann::json::array();});
     rejects([](auto& d){d["profiles"][0]["operatingFingers"][1]["hand"]="left";});
     rejects([](auto& d){d["profiles"][0]["operatingFingers"][0]["placement"]={};});
     rejects([](auto& d){d["profiles"][0]["operatingFingers"][0]["fingerLocalTransformMask"]=1;});

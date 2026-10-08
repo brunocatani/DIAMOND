@@ -47,7 +47,7 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
     // First binding starts from the native ready count. An open action has
     // no reserved chamber round: retain the total in its magazine instead.
     if(openBolt_){
-        if(chambered_&&(stored.flags&Installed)&&lastCount_<=profile.capacity){restoreCatch_=true;chambered_=false;}
+        if(chambered_&&(stored.flags&Installed)&&lastCount_<=native_.capacity()){restoreCatch_=true;chambered_=false;}
         else if(chambered_)restoreCatch_=false; // Preserve an existing +1 until the first manual extraction.
         spentCase_=false;
     }
@@ -61,7 +61,7 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
         soundForms_[i]=native_.soundForm(sounds_->cues[i].descriptor);
         if(!soundForms_[i])spdlog::warn("Reload sound descriptor unavailable: {} {}:{:06X}",sounds_->cues[i].id,sounds_->cues[i].descriptor.plugin,sounds_->cues[i].descriptor.localId);
     }
-    spdlog::info("Reload ready: capacity={} loaded={} grip={} magazine={:06X}; firing-hand reload button eject/release, saved-hand insertion",profile.capacity,count,profile.gripId,profile.record.localId);
+    spdlog::info("Reload ready: capacity={} loaded={} grip={} magazine={:06X}; firing-hand reload button eject/release, saved-hand insertion",native_.capacity(),count,profile.gripId,profile.record.localId);
     return true;
 }
 bool ReloadDriver::clearHand() noexcept {
