@@ -158,6 +158,12 @@ bool ReloadDriver::clearMountedTargets() noexcept {
     return !mountedTargetsActive_;
 }
 bool ReloadDriver::reserveMagazineHand(const core::SnapshotV1& frame) {
+    // This legacy reservation always targets the configured off-hand. When
+    // the primary hand reloads, reserving it would steal the weapon's support
+    // hand; the physical-hand authored lease already owns magazine posing.
+    Hand primary{};
+    if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&primary)!=Status::Ok)return false;
+    if(magazineHand_==primary)return releaseMagazineReservation();
     grab::OffhandReservationRequestV1 request;request.reservation=grab::OffhandReservation::ReloadReserved;request.leaseFrames=2;
     request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;request.providerGeneration=frame.providerGeneration;
     auto& api=api_.grab->v1_2.v1_1.v1;
@@ -587,6 +593,36 @@ SlideUpdate ReloadDriver::fail(const char* reason,SlideDriver& slide,std::uint32
     slide.clear();clear();slide.externalControl(false);
     return {SlideEvent::Failed,reason,status};
 }
+// Physical occupancy chooses the magazine hand; primary is only a tie-break
+// when both hands are available. Keep queued transfers and carried magazines
+// on their acquired hand until the existing release path finishes.
+bool ReloadDriver::selectMagazineHand(const core::SnapshotV1& frame) {
+    if(!profile_||ownsMagazineHand()||magazineCommand_)return true;
+    Hand primary{};
+    if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&primary)!=Status::Ok||
+       (primary!=Hand::Left&&primary!=Hand::Right))return false;
+    const Hand preferred=primary==Hand::Right?Hand::Left:Hand::Right;
+    const std::array<Hand,2> sides{preferred,primary};
+    Hand free=Hand::None,held=Hand::None;
+    for(const auto side:sides) {
+        if(side==Hand::Right&&!supportsRightMagazine())continue;
+        grab::HandInteractionStateV1 state;
+        if(api_.grab->v1_2.v1_1.v1.getHandInteractionStateV1(api_.slide.owner,side,&state)!=Status::Ok||
+           state.hand!=side||!(state.flags&1)||state.worldGeneration!=frame.worldGeneration||
+           state.skeletonGeneration!=frame.skeletonGeneration||state.providerGeneration!=frame.providerGeneration||
+           state.frameIndex>frame.frameIndex||frame.frameIndex-state.frameIndex>1)continue;
+        Transform world;
+        if(held==Hand::None&&(state.flags&static_cast<unsigned>(grab::HandInteractionFlagV1::LooseObject))&&
+           state.heldBodyCount&&native_.magazinePose(state.targetFormId,world))held=side;
+        if(free==Hand::None&&pouchHandFree(state))free=side;
+    }
+    const auto selected=held!=Hand::None?held:free;
+    if(selected==Hand::None||selected==magazineHand_)return true;
+    if(!clearHand())return false;
+    magazineHand_=selected;
+    spdlog::info("Reload magazine hand selected: physical={} primary={}",static_cast<unsigned>(selected),static_cast<unsigned>(primary));
+    return true;
+}
 SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState,SlideDriver& slide,bool pouchGrab,const Transform* leftPalm,const Transform* rightPalm,const Transform* rawLeftPalm,const Transform* rawRightPalm) {
     native_.ejectionFrame(frame);
     traceFrame_=frame;
@@ -602,10 +638,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     Hand firing{};
     if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&firing)!=Status::Ok||(firing!=Hand::Right&&firing!=Hand::Left))
         return fail("physical firing hand unavailable",slide);
-    if(!ownsMagazineHand()&&!magazineCommand_) {
-        const auto supply=firing==Hand::Right?Hand::Left:Hand::Right;
-        if(supply!=magazineHand_) {if(!clearHand())return fail("magazine hand transfer failed",slide);magazineHand_=supply;}
-    }
+    if(!selectMagazineHand(frame))return fail("magazine hand transfer failed",slide);
     paper::physical_reload::v2::Request request;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
     if(slide.mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::physical_reload::v2::Flag::ManualCycle);
     request.observedFrame=paperState.frameIndex;request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;

@@ -111,6 +111,7 @@ target_compile_definitions(DiamondReloadTests PRIVATE NOMINMAX WIN32_LEAN_AND_ME
 target_compile_definitions(DiamondReloadTests PRIVATE DIAMOND_GRAB_POINTS_FIXTURE="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/operating-grab-locations.json")
 target_compile_options(DiamondReloadTests PRIVATE /UNDEBUG)
 add_test(NAME DiamondReloadTests COMMAND DiamondReloadTests "${DIAMOND_FIXTURES}/Glock.json" "${DIAMOND_FIXTURES}/GlockMagazines.json")
+add_test(NAME DiamondEitherHandReloadTests COMMAND DiamondReloadTests "${DIAMOND_FIXTURES}/Glock.json" "${DIAMOND_FIXTURES}/GlockMagazines.json" --either-hand)
 add_test(NAME DiamondDrumReloadTests COMMAND DiamondReloadTests "${DIAMOND_FIXTURES}/Glock.json" "${DIAMOND_FIXTURES}/GlockMagazines.json" 0x2e6c)
 foreach(weapon IN ITEMS Glock RU556 M1A Timberwolf L118A2 Thanatos)
   add_test(NAME DiamondChamberEjection_${weapon} COMMAND DiamondReloadTests "${DIAMOND_FIXTURES}/${weapon}.json" "${DIAMOND_FIXTURES}/${weapon}Magazines.json" --chamber-ejection)

@@ -36,6 +36,7 @@ namespace diamond {
         // Until a queued supply is adopted, ordinary world-magazine posing can
         // handle its actual grab. Only the active insertion path owns the hand.
         bool ownsMagazineHand() const noexcept {return magazineWait_!=rock::api::Status::Ok||insertedHold_||mountedHeld_||withdrawing_||retainedHandoff_||magazine_.carried();}
+        bool selectMagazineHand(const rock::api::core::SnapshotV1&);
         rock::api::Hand supplyHand() const noexcept {return magazineHand_;}
         bool supportsRightMagazine() const noexcept {return profile_&&profile_->rightGrip.hand==rock::api::Hand::Right;}
         bool releaseMagazineForReturn(std::uint32_t reference) noexcept {

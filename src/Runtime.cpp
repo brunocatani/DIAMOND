@@ -452,6 +452,7 @@ bool Runtime::pouchInput(const rock::api::core::SnapshotV1& frame) {
     if(frame.menuBlocking||frame.configBlocking||(frame.lifecycleFlags&writes)!=writes) {
         pouchPress_.reset();return false;
     }
+    if(!reload_.selectMagazineHand(frame)){pouchPress_.reset();return false;}
     const auto supply=reload_.supplyHand();const auto palm=supply==Hand::Left?1:0;
     if(pouchHand_!=supply){pouchPress_.reset();pouchHand_=supply;}
     input::RawWandButtonStateV1 grab;grab::HandInteractionStateV1 interaction;
