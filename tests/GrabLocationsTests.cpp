@@ -60,8 +60,8 @@ int main(int argc,char** argv) {
     diamond::SlideBinding binding;binding.generation=43;binding.weaponForm=100;binding.anchorKey=9;
     for(auto t:profile.slideTracks)binding.trackKeys[t]=200+t;
     weaponparts::WeaponPartTargetV1 target;target.groupId=1;target.weaponGenerationKey=43;target.sourceKey=999;target.grabMode=weaponparts::WeaponPartGrabModeV1::AttachOnly;
-    weaponparts::v1_5::Api api{};api.v1_4.v1_3.v1_2.v1.setWeaponPartTargetsV1=&setTargets;api.v1_4.v1_3.v1_2.v1.clearWeaponPartTargetsV1=&clearTargets;api.setPinkyOperatingGrabPoints=&points;
-    diamond::SlideServices services;services.owner=7;services.parts=&api.v1_4.v1_3.v1_2.v1;services.grabLocations=&api;
+    weaponparts::v1_6::Api api{};api.v1_5.v1_4.v1_3.v1_2.v1.setWeaponPartTargetsV1=&setTargets;api.v1_5.v1_4.v1_3.v1_2.v1.clearWeaponPartTargetsV1=&clearTargets;api.setAnchoredOperatingGrabPoints=&points;
+    diamond::SlideServices services;services.owner=7;services.parts=&api.v1_5.v1_4.v1_3.v1_2.v1;services.grabLocations=&api;
     animation::ApiV1 animationApi{};animationApi.setHandVisualAuthorityV1=&setPose;animationApi.clearHandVisualAuthorityV1=&clearPose;services.animation=&animationApi;
     diamond::SlideDriver driver;driver.connect(services);
     assert(driver.bind(profile,binding,std::span(&target,1))==Status::Ok);

@@ -192,6 +192,8 @@ struct NativeReload::Scene {};
 NativeReload::NativeReload()=default;
 NativeReload::~NativeReload()=default;
 bool NativeReload::initialize() noexcept{return true;}
+std::uint32_t NativeReload::capacity() const noexcept{return test::boundMagazine?test::boundMagazine->capacity:0;}
+bool NativeReload::hasReserve() const noexcept{return true;}
 bool NativeReload::count(std::uint32_t,std::uint32_t& out) const noexcept{out=test::rounds;return true;}
 bool NativeReload::fill(std::uint32_t,std::uint32_t n) const noexcept{if(test::failFill)return false;test::rounds=n;return true;}
 bool NativeReload::ejectChamber(std::uint32_t,ChamberEjection kind) const noexcept {
@@ -254,8 +256,8 @@ int main(int argc,char** argv) {
         const auto cue=std::find_if(soundProfile->cues.begin(),soundProfile->cues.end(),[&](const auto& c){return c.id==id;});
         return cue==soundProfile->cues.end()?std::ptrdiff_t(0):std::count(playedSounds.begin(),playedSounds.end(),cue->descriptor.localId);
     };
-    weaponparts::v1_5::Api pointApi{};pointApi.setPinkyOperatingGrabPoints=&registerPoints;
-    auto& partCollision=pointApi.v1_4.v1_3.v1_2;auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
+    weaponparts::v1_6::Api pointApi{};pointApi.setAnchoredOperatingGrabPoints=&registerPoints;
+    auto& partCollision=pointApi.v1_5.v1_4.v1_3.v1_2;auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
     parts.getSample=&sample;partCollision.setCollisionSuppression=&suppressInstalledCollision;partCollision.clearCollisionSuppression=&clearInstalledCollision;
     parts.setWeaponPartDriveTargetsV1=&drive;parts.clearWeaponPartDriveTargetsV1=&clearDrive;parts.copyWeaponPartDriveApplicationResultsV1=&results;
     parts.getWeaponPartGripStateV1=&readGrip;parts.querySourcePose=&source;
@@ -558,7 +560,18 @@ int main(int argc,char** argv) {
             const auto place=[&](float u) {
                 hand=transform(Pose{{0,0,0},rotation,1});
                 if(profile.mechanism==Mechanism::ManualBolt)for(int a=0;a<3;++a)hand.translate[a]=profile.inputAxis[a]*profile.inputTravel*u;
-                else {const auto source=sampleSlide(profile,profile.slideTrack,u);std::copy(source.position.begin(),source.position.end(),hand.translate);}
+                else {
+                    const auto start=sampleSlide(profile,profile.slideTrack,0);
+                    const auto closed=sampleSlide(profile,profile.boltTrack,0),open=sampleSlide(profile,profile.boltTrack,1);
+                    Point stroke{};float length2=0;
+                    for(int a=0;a<3;++a){stroke[a]=open.position[a]-closed.position[a];length2+=stroke[a]*stroke[a];}
+                    if(length2<.0001f) {
+                        const auto contact=profile.grabPoints&&!profile.grabPoints->empty()?profile.grabPoints->front().position:Point{};
+                        const auto a=transformPoint(transform(start),contact),b=transformPoint(transform(sampleSlide(profile,profile.slideTrack,1)),contact);
+                        for(int axis=0;axis<3;++axis)stroke[axis]=b[axis]-a[axis];
+                    }
+                    for(int a=0;a<3;++a)hand.translate[a]=start.position[a]+u*stroke[a];
+                }
             };
             const auto advance=[&]{++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;const auto e=probe.update(frame,test::paper);assert(e.event!=SlideEvent::Failed);
                 if(probe.held()) {
@@ -570,7 +583,8 @@ int main(int argc,char** argv) {
                     }
                 }else assert(!poseLease);return e;};
             place(0);assert(advance().event==SlideEvent::Grabbed&&probe.operatingHand()==side);
-            place(.65f);for(int i=0;i<45;++i)advance();assert(probe.progress()>.2f);
+            place(.65f);for(int i=0;i<45;++i)advance();
+            assert(probe.progress()>.2f);
             grip=false;advance();assert(!probe.held());assert(probe.clear().event!=SlideEvent::Failed);
             assert(!poseLease&&!paperLease&&!inputLease);
             if(side==Hand::Left&&rotation[3]==1) {

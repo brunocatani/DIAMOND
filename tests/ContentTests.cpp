@@ -28,7 +28,7 @@ std::map<std::string,std::string> install(const fs::path& fixtures,const fs::pat
     std::map<std::string,std::string> names;Json objects=Json::object(),ids=Json::array();std::uint32_t form=0x800;
     for(const std::string name:testbeds) {
         const auto metadata=readJson(fixtures/(name+"Pack.json"));const auto id=metadata.at("id").get<std::string>();names[id]=name;ids.push_back(id);
-        Json files=Json::array(),weapon={{"template",metadata.at("template")},{"magazineObjects",metadata.at("magazineObjects")}};
+        Json files=Json::array(),weapon={{"record",readJson(fixtures/(name+".json")).at("weapon")},{"template",metadata.at("template")},{"magazineObjects",metadata.at("magazineObjects")}};
         for(const auto& [kind,suffix]:std::array<std::pair<const char*,const char*>,4>{{{"profiles",""},{"magazines","Magazines"},{"sounds","Sounds"},{"grabs","Grabs"}}}) {
             const auto path=packsPath+id+"/"+kind+".json";
             writeFile(data/path,readFile(fixtures/(name+suffix+".json")));files.push_back(path);weapon[kind]=path;
@@ -143,7 +143,7 @@ int main(int argc,char** argv) {
     // A pack reads only its own files.
     const auto badPack=[&](const std::string& profiles){
         writeFile(packs/"bad.pack/manifest.json",Json{{"format","diamond-content-pack"},{"version",1},{"id","bad.pack"},
-            {"weapons",Json::array({{{"template","pistol.slide-detachable.v1"},{"profiles",profiles}}})}}.dump());};
+            {"weapons",Json::array({{{"record","Glock19x.esp:000f9b"},{"template","pistol.slide-detachable.v1"},{"profiles",profiles}}})}}.dump());};
     badPack(packsPath+"testbed.glock/profiles.json");
     next=diamond::loadContentCatalog(packs,data);
     assert(next.weapons.size()==12&&issueFor(next,"bad.pack")=="Content file is outside its pack namespace");
@@ -178,6 +178,6 @@ int main(int argc,char** argv) {
     // Without the generated ESP no pack can bind its world objects.
     fs::remove(data/"DIAMOND_Generated.esp");
     next=diamond::loadContentCatalog(packs,data);
-    assert(next.weapons.empty()&&issueFor(next,"testbed.timberwolf")=="The generated ESP is missing");
+    assert(next.weapons.empty()&&issueFor(next,"testbed.timberwolf")=="Generated object plugin is missing");
     std::cout<<"PASS twelve generated packs, 852 variants, 135 magazines, 270 bound objects, moving grab preservation, isolated namespace/template/model rejection, and no digest checks on documents, models or the ESP\n";
 }

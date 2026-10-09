@@ -83,7 +83,11 @@ int main(int argc,char** argv) {
             entries.back().attachPointFormId=resolved.magazineAttachPoint;entries.back().flags|=4;assert(diamond::selectSlideVariant(resolved,state,entries)==-1);
             entries.back().flags|=2;assert(diamond::selectSlideVariant(resolved,state,entries)==static_cast<int>(n));
             diamond::SlideMotion motion;const diamond::Point contact{1,.3f,.4f};
-            const auto point=[&](float value){return diamond::transformPoint(diamond::transform(diamond::sampleSlide(p,p.slideTrack,value)),contact);};
+            const auto start=diamond::transformPoint(diamond::transform(diamond::sampleSlide(p,p.slideTrack,0)),contact);
+            const auto closed=diamond::sampleSlide(p,p.slideTrack,0),open=diamond::sampleSlide(p,p.slideTrack,1);
+            // Controller input is the straight measured stroke; visible poses
+            // retain their native nonuniform timing and rotations.
+            const auto point=[&](float value){auto position=start;for(int axis=0;axis<3;++axis)position[axis]+=value*(open.position[axis]-closed.position[axis]);return position;};
             motion.begin(p,point(0));
             for(unsigned i=0;i<=2*(p.frames-1);++i){const float progress=float(i)/float(2*(p.frames-1));motion.pull(point(progress));assert(std::abs(motion.progress()-progress)<.002f);}
             motion.release();motion.tick(.25f);assert(!motion.active());
