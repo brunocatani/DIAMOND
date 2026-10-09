@@ -132,6 +132,12 @@ SlidePack parseSlidePack(std::string_view bytes) {
     }
     return pack;
 }
+Pose sampleGrabPose(const Profile& profile,std::uint32_t track,float pull) {
+    const auto& poses=profile.tracks[track].grabPoses;
+    const float f=std::clamp(pull,0.f,1.f)*(poses.size()-1);
+    const auto a=static_cast<std::size_t>(f),b=std::min(a+1,poses.size()-1);
+    return interpolate(poses[a],poses[b],f-static_cast<float>(a));
+}
 Pose sampleSlide(const Profile& profile,std::uint32_t track,float pull) {
     require(track<profile.tracks.size()&&std::isfinite(pull),"Invalid slide sample");
     const auto frame=static_cast<float>(profile.closedFrame)+std::clamp(pull,0.f,1.f)*

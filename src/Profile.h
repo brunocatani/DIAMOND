@@ -35,6 +35,7 @@ namespace diamond {
         std::vector<Pose> poses;
         std::string runtimePath;
         std::vector<Pose> opening,closing;
+        std::vector<Pose> grabPoses; // Closed-to-open distance mapping while held.
         Pose firedRest;
         bool payload{};
         bool boltFollower{};
@@ -92,6 +93,7 @@ namespace diamond {
     SlidePack parseSlidePack(std::string_view json);
     // One bounded startup read. Never call from a provider/frame callback.
     SlidePack loadSlidePack(const std::filesystem::path& path);
+    Pose sampleGrabPose(const Profile&,std::uint32_t track,float pull);
     // Samples the authoring curve directly; pull=0 closed, pull=1 fully open.
     Pose sampleSlide(const Profile& profile,std::uint32_t track,float pull);
     Pose interpolate(const Pose&,const Pose&,float);

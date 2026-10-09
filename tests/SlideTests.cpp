@@ -198,5 +198,19 @@ int main(int argc,char** argv) {
     held=false;frame.deltaSeconds=0;step(driver);++gripSequence;held=true;pullTo(1);step(driver);assert(!driver.takeRack());
     pullTo(.4f);step(driver);pullTo(1);step(driver);assert(driver.takeRack());
     held=false;frame.deltaSeconds=1.f/90;driver.clear();paperLease=false;
+    // Generic grab-only presentation: acquiring deploys at zero pull,
+    // physical displacement samples the held curve, release restores normal.
+    auto folding=profile;auto& deployed=folding.tracks[folding.slideTrack].grabPoses;
+    auto closedPose=diamond::sampleSlide(profile,profile.slideTrack,0),rearPose=diamond::sampleSlide(profile,profile.slideTrack,1);
+    closedPose.position[0]+=3;rearPose.position[0]+=3;deployed={closedPose,rearPose};
+    driver.externalControl(false);assert(driver.bind(folding,binding,std::span(&target,1))==Status::Ok);
+    held=false;step(driver);pullTo(0);++gripSequence;held=true;step(driver);
+    const auto checkDeployed=[&](float p){
+        const auto expected=diamond::compose(authorInRoot,diamond::transform(diamond::sampleGrabPose(folding,folding.slideTrack,p)));
+        auto it=std::find_if(submitted.begin(),submitted.begin()+submittedCount,[&](const auto& d){return d.sourceKey==binding.trackKeys[folding.slideTrack];});
+        assert(it!=submitted.begin()+submittedCount);for(int i=0;i<3;++i)assert(std::abs(it->targetTransform.translate[i]-expected.translate[i])<.003f);
+    };
+    checkDeployed(0);pullTo(.5f);step(driver);checkDeployed(.5f);
+    held=false;for(int i=0;i<40;++i)step(driver);assert(!driver.held());driver.clear();
     std::cout<<"PASS: full Glock stroke and independent barrel rotation/translation, moving weapon coordinates, spring return, provider/priority/tracking failures and cleanup\n";
 }

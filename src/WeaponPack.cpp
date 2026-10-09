@@ -116,6 +116,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             if(t.contains("record"))track.record=key(t.at("record"));
             require(!track.name.empty()&&track.name.size()<64&&track.name.find('/')==std::string::npos,"Invalid operating part name");
             track.poses=poses(t.at("poses"));
+            if(t.contains("grabPoses"))track.grabPoses=poses(t.at("grabPoses"));
             track.payload=t.value("payload",false);
             track.boltFollower=t.value("boltFollower",false);
             if(track.payload){track.runtimePath="Weapon/WeaponMagazine/"+track.name;track.loadedRest=pose(t.at("loadedRest"));track.emptyRest=pose(t.at("emptyRest"));}
