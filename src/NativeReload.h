@@ -26,6 +26,7 @@ namespace diamond {
         void recoverPendingDrops() noexcept;
         static bool worldRounds(MagazineAmmo&,std::uint32_t reference,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,std::uint32_t& rounds) noexcept;
         static bool worldMagazine(std::uint32_t reference,std::uint32_t& base,rock::api::Transform& world,Point& center,float& radius) noexcept;
+        static bool expireEmptyMagazine(MagazineAmmo&,std::uint32_t reference) noexcept;
         bool count(std::uint32_t weapon,std::uint32_t& output) const noexcept;
         bool fill(std::uint32_t weapon,std::uint32_t count) const noexcept;
         bool ejectChamber(std::uint32_t weapon,ChamberEjection) const noexcept;

@@ -564,6 +564,15 @@ bool NativeReload::consumeMagazine(std::uint32_t id) noexcept {
     if(!ammo_||!ammo_->remove(id))return false;
     RE::NiPointer<RE::TESObjectREFR> retained{ref};ref->Disable();ref->SetWantsDelete(true);return true;
 }
+bool NativeReload::expireEmptyMagazine(MagazineAmmo& ammo,std::uint32_t id) noexcept {
+    const auto* value=ammo.find(id);if(!ammo.available||!value||value->rounds)return false;
+    auto* ref=magazineRef(id,value->fullForm,value->emptyForm);
+    // Never delete stored/unloaded references. Retry when their loose world
+    // representation is available; no transient engine pointer is retained.
+    if(!ref||!ref->GetParentCell()||!ref->Get3D())return false;
+    RE::NiPointer<RE::TESObjectREFR> retained{ref};
+    ref->Disable();ref->SetWantsDelete(true);ammo.remove(id);return true;
+}
 void NativeReload::payload(bool loaded) noexcept {
     if(!scene_)return;auto& s=*scene_;
     for(std::size_t i=0;i<s.payloadCount;++i)setCull(s.payloadNodes[i],!loaded||s.payloadCulled[i]);

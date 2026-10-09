@@ -265,9 +265,14 @@ void Runtime::updateMagazineRest(const rock::api::core::SnapshotV1& frame) {
     using namespace rock::api;
     if(!magazinePersistence_.ready()||!nativeReady_||!frame.providerReady||!frame.frikSkeletonReady){magazineRest_.suspend(objectRest_,rock_.owner());return;}
     if(frame.menuBlocking||frame.configBlocking||!(frame.lifecycleFlags&static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)))return;
-    std::array<std::uint32_t,2> held{};
+    std::array<std::uint32_t,2> held{},targeted{};bool handsReady=true;
     for(unsigned i=0;i<2;++i){const auto side=i?Hand::Left:Hand::Right;grab::HandInteractionStateV1 state;
-        if(grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),side,&state)==Status::Ok)held[i]=heldMagazineReference(frame,side,state);
+        const auto status=grab_->v1_2.v1_1.v1.getHandInteractionStateV1(rock_.owner(),side,&state);
+        const bool current=status==Status::Ok&&state.hand==side&&state.worldGeneration==frame.worldGeneration&&
+            state.skeletonGeneration==frame.skeletonGeneration&&state.providerGeneration==frame.providerGeneration&&
+            state.frameIndex<=frame.frameIndex&&frame.frameIndex-state.frameIndex<=1;
+        if(current){held[i]=heldMagazineReference(frame,side,state);targeted[i]=state.targetFormId;}
+        else handsReady=false;
         // Recovering a previously unseen magazine must not depend on the HUD
         // being visible or the viewer/head pose being available.
         std::uint32_t base{},rounds{};Transform world;Point center{};float radius{};
@@ -277,7 +282,13 @@ void Runtime::updateMagazineRest(const rock::api::core::SnapshotV1& frame) {
             if(type!=end)NativeReload::worldRounds(magazinePersistence_.ammo(),held[i],type->full,type->empty,type->capacity,rounds);
         }
     }
-    const auto result=magazineRest_.update(objectRest_,rock_.owner(),frame,magazinePersistence_.ammo().world(),held);
+    // Do not turn missing/stale hand observations into permission to delete.
+    if(!handsReady)return;
+    const auto result=magazineRest_.update(objectRest_,rock_.owner(),frame,magazinePersistence_.ammo().world(),targeted);
+    const auto expired=magazineRest_.expired();
+    constexpr auto visual=static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
+    if(expired&&(frame.lifecycleFlags&visual)&&NativeReload::expireEmptyMagazine(magazinePersistence_.ammo(),expired))
+        spdlog::info("Empty dropped magazine expired after 10 seconds: ref={:08X}",expired);
     if(result!=Status::Ok&&result!=restIssue_)spdlog::warn("Magazine rest registration pending: ROCK status={}",static_cast<unsigned>(result));
     restIssue_=result;
 }

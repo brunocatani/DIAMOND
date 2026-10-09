@@ -20,11 +20,14 @@ public:
     void reset() noexcept {reset_=true;}
     void suspend(const rock::api::object_rest::ApiV1* api,rock::api::OwnerToken owner) noexcept {
         if(active_&&api)api->cancel(owner,0);
-        active_=false;restedCount_=cursor_=cleanup_=0;held_={};reset_=false;
+        active_=false;restedCount_=cursor_=cleanup_=emptyCount_=emptyCleanup_=0;held_={};reset_=false;
+        elapsed_=0;expired_=0;lastFrame_=0;
     }
+    std::uint32_t expired() const noexcept {return expired_;}
     rock::api::Status update(const rock::api::object_rest::ApiV1* api,rock::api::OwnerToken owner,
         const rock::api::core::SnapshotV1& frame,std::span<const MagazineRounds> world,std::array<std::uint32_t,2> held) noexcept {
         using namespace rock::api;
+        expired_=0;
         if(!api)return Status::NotReady;
         if(!frame.providerReady||!frame.frikSkeletonReady) {suspend(api,owner);return Status::Ok;}
         if(reset_||world_!=frame.worldGeneration||skeleton_!=frame.skeletonGeneration||provider_!=frame.providerGeneration) {
@@ -35,11 +38,34 @@ public:
         if(frame.menuBlocking||frame.configBlocking||
            !(frame.lifecycleFlags&static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)))return Status::Ok;
         active_=true;
+        if(lastFrame_!=frame.frameIndex&&std::isfinite(frame.deltaSeconds)&&frame.deltaSeconds>0)
+            elapsed_+=frame.deltaSeconds;
+        lastFrame_=frame.frameIndex;
         const auto find=[&](std::uint32_t id)->const MagazineRounds* {
             const auto it=std::lower_bound(world.begin(),world.end(),id,[](const auto& value,auto ref){return value.reference<ref;});
             return it!=world.end()&&it->reference==id?&*it:nullptr;
         };
         Status issue=Status::Ok;
+        const auto forgetEmpty=[&](std::uint32_t id) {
+            const auto end=empty_.begin()+emptyCount_;
+            const auto pos=std::lower_bound(empty_.begin(),end,id,[](const auto& a,auto ref){return a.reference<ref;});
+            if(pos!=end&&pos->reference==id){std::move(pos+1,end,pos);--emptyCount_;}
+        };
+        // Held/targeted magazines never expire. A subsequent drop gets ten
+        // fresh seconds. Consumed or refilled records lose their timer too.
+        for(auto id:held)if(id)forgetEmpty(id);
+        for(unsigned work=0;work<4&&emptyCount_;++work) {
+            if(emptyCleanup_>=emptyCount_)emptyCleanup_=0;
+            const auto id=empty_[emptyCleanup_].reference;const auto* value=find(id);
+            if(!value||value->rounds)forgetEmpty(id);
+            else {
+                if(elapsed_>=empty_[emptyCleanup_].deadline)expired_=id;
+                ++emptyCleanup_;
+                // An unloaded reference may need retries. Rotate past it so
+                // it cannot prevent other expired magazines from disappearing.
+                if(expired_)break;
+            }
+        }
         // Consumed magazines disappear from the authoritative ledger. Reclaim
         // their acknowledgement slots without scanning the entire cache.
         for(unsigned work=0;work<4&&restedCount_;++work) {
@@ -49,6 +75,19 @@ public:
         }
         const auto request=[&](const MagazineRounds* value) {
             if(!value || value->reference==held[0] || value->reference==held[1])return;
+            if(!value->rounds) {
+                const auto end=empty_.begin()+emptyCount_;
+                const auto pos=std::lower_bound(empty_.begin(),end,value->reference,[](const auto& a,auto ref){return a.reference<ref;});
+                if(pos!=end&&pos->reference==value->reference) {
+                    if(elapsed_>=pos->deadline&&!expired_)expired_=value->reference;
+                }else {
+                    if(emptyCount_==empty_.size()){issue=Status::CapacityFull;return;}
+                    std::move_backward(pos,end,end+1);*pos={value->reference,elapsed_+10.0};++emptyCount_;
+                    api->cancel(owner,value->reference);
+                }
+                return;
+            }
+            forgetEmpty(value->reference);
             const auto end=rested_.begin()+restedCount_,pos=std::lower_bound(rested_.begin(),end,value->reference);
             if(pos!=end&&*pos==value->reference)return;
             object_rest::RequestV1 target;target.reference.referenceFormId=value->reference;
@@ -75,6 +114,12 @@ public:
         return issue;
     }
 private:
+    struct Empty {std::uint32_t reference{};double deadline{};};
+    std::array<Empty,MagazineAmmo::kWorldLimit> empty_{};
+    std::size_t emptyCount_{},emptyCleanup_{};
+    double elapsed_{};
+    std::uint64_t lastFrame_{};
+    std::uint32_t expired_{};
     std::array<std::uint32_t,MagazineAmmo::kWorldLimit> rested_{};
     std::array<std::uint32_t,2> held_{};
     std::size_t restedCount_{},cursor_{},cleanup_{};

@@ -28,7 +28,7 @@ int main() {
     std::array world{MagazineRounds{10,100,101,30,27},MagazineRounds{20,100,101,30,0}};
     states[10]=states[20]=object_rest::State::Watching;
     assert(rest.update(&api,7,frame,world,{0,10})==Status::Ok);
-    assert(std::find(calls.begin(),calls.end(),10)==calls.end()&&cancels.back()==10);
+    assert(std::find(calls.begin(),calls.end(),10)==calls.end()&&std::find(cancels.begin(),cancels.end(),10)!=cancels.end());
     calls.clear();rest.update(&api,7,frame,world,{});assert(std::find(calls.begin(),calls.end(),10)!=calls.end());
     states[10]=states[20]=object_rest::State::Resting;rest.update(&api,7,frame,world,{});
     calls.clear();for(int i=0;i<20;++i)rest.update(&api,7,frame,world,{});assert(calls.empty());
@@ -48,4 +48,34 @@ int main() {
     // Consuming a reference and later observing it again cannot reuse stale rest.
     rest.update(&api,7,frame,{},{});calls.clear();rest.update(&api,7,frame,world,{});assert(!calls.empty());
     calls.clear();rest.reset();rest.update(&api,7,frame,world,{});assert(!calls.empty());
+    // Empty drops expire, never enter ROCK's physics retirement path.
+    rest.suspend(&api,7);calls.clear();cancels.clear();
+    std::array emptyWorld{MagazineRounds{20,100,101,30,0}};
+    frame.deltaSeconds=0;rest.update(&api,7,frame,emptyWorld,{});
+    const auto advance=[&](float seconds,std::array<std::uint32_t,2> targets={}) {
+        frame.deltaSeconds=seconds;++frame.frameIndex;
+        rest.update(&api,7,frame,emptyWorld,targets);
+    };
+    assert(calls.empty()&&!rest.expired());
+    advance(9);assert(!rest.expired());advance(1);assert(rest.expired()==20);
+    // Regrab on the expiry frame wins, then a new drop gets a full timer.
+    advance(0,{20,0});assert(!rest.expired());advance(0);advance(9);assert(!rest.expired());
+    frame.menuBlocking=true;advance(50);assert(!rest.expired());
+    frame.menuBlocking=false;advance(1);assert(rest.expired()==20);
+    assert(calls.empty());
+    // Refill preserves the magazine and returns it to normal retirement.
+    emptyWorld[0].rounds=1;advance(1);assert(!rest.expired()&&!calls.empty());
+    emptyWorld[0].rounds=0;advance(0);advance(9);assert(!rest.expired());
+    ++frame.worldGeneration;advance(1);assert(!rest.expired());
+    advance(9);assert(!rest.expired());advance(1);assert(rest.expired()==20);
+    // Consumption removes the timer; reused observation cannot expire early.
+    rest.update(&api,7,frame,{},{});advance(0);assert(!rest.expired());
+    advance(9);assert(!rest.expired());advance(1);assert(rest.expired()==20);
+    rest.suspend(&api,7);
+    std::array twoEmpty{MagazineRounds{20,100,101,30,0},MagazineRounds{21,100,101,30,0}};
+    frame.deltaSeconds=0;++frame.frameIndex;rest.update(&api,7,frame,twoEmpty,{});
+    frame.deltaSeconds=10;++frame.frameIndex;rest.update(&api,7,frame,twoEmpty,{});
+    const auto firstExpired=rest.expired();assert(firstExpired);
+    frame.deltaSeconds=0;++frame.frameIndex;rest.update(&api,7,frame,twoEmpty,{});
+    assert(rest.expired()&&rest.expired()!=firstExpired); // failed native deletion cannot starve another
 }
