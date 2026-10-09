@@ -117,7 +117,9 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
         // MCPR's separate bolt NIF is mounted below P-Bolt. Only its
         // observed operating siblings may cross this attachment wrapper.
         if(value=="P-Bolt")return childBone=="WeaponBolt"||childBone=="WeaponExtra1"||childBone=="WeaponExtra2";
-        if(value=="P-Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
+        // G3 magazine NIFs also carry their native reload spare under
+        // WeaponOptics2. Preserve that bone and helper ancestry across P-Mag.
+        if(value=="P-Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3"||childBone=="WeaponOptics2";
         // MK18 mounts these separate NIF roots beneath the receiver's WEAPON.
         if(value=="Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
         if(value=="ChargingHandle")return childBone=="WeaponExtra1";

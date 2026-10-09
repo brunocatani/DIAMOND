@@ -3,12 +3,39 @@
 #include <nlohmann/json.hpp>
 #include <cassert>
 #include <cstring>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <set>
 
 using namespace rock::api;
 int main(int argc,char** argv) {
+    if(argc==2&&std::string_view(argv[1])=="--magazine-spare-mount") {
+        // Hierarchy observed for all four G3 records in the 2026-10-09 run.
+        for(const auto form:{0x28000800u,0x2800109fu,0x28002092u,0x280037a8u}) {
+            std::array<weaponparts::SourceV1,6> sources{};
+            const char* names[]={"Weapon","","P-Receiver","P-Mag","WeaponOptics2","Optics2Helper"};
+            for(std::size_t i=0;i<sources.size();++i) {
+                sources[i].sourceKey=i+1;sources[i].parentKey=i;sources[i].weaponGenerationKey=77;
+                std::strcpy(sources[i].name,names[i]);
+            }
+            std::snprintf(sources[1].name,sizeof(sources[1].name),"Weapon  (%08X)",form);
+            constexpr auto path="Weapon/WeaponOptics2/Optics2Helper";
+            assert(diamond::resolveSource(path,form,77,sources)==6);
+            assert(!diamond::resolveSource(path,form+1,77,sources));
+            assert(!diamond::resolveSource(path,form,78,sources));
+            std::strcpy(sources[3].name,"WrongMount");
+            assert(!diamond::resolveSource(path,form,77,sources));
+            std::strcpy(sources[3].name,"P-Mag");
+            assert(!diamond::resolveSource("Weapon/Optics2Helper",form,77,sources));
+            auto ambiguous=std::vector<weaponparts::SourceV1>(sources.begin(),sources.end());
+            auto duplicate=sources.back();duplicate.sourceKey=7;ambiguous.push_back(duplicate);
+            assert(!diamond::resolveSource(path,form,77,ambiguous));
+        }
+        std::cout<<"PASS magazine-mounted spare: four live weapon identities, wrong mounts, generations and ambiguity\n";
+        return 0;
+    }
+
     if(argc==3&&std::string_view(argv[1])=="--srep") {
         const auto pack=diamond::loadSlidePack(argv[2]);
         diamond::ResolvedSlidePack resolved;resolved.weapon=0x2400213f;
