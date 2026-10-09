@@ -23,6 +23,18 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
         }
     }
     magazine=embedded;
+    // Older exports can incorrectly name the receiver's slot as the magazine
+    // slot (observed SREP 024004 vs live 05D4D7). The recognized physical
+    // magazine's resolved attachment is authoritative; never classify its
+    // receiver/accessories as unknown magazines because of that metadata.
+    auto magazineAttachPoint=pack.magazineAttachPoint;
+    if(!embedded)for(const auto& entry:entries) {
+        if(!(entry.flags&active)||(entry.flags&disabled)||!(entry.flags&resolvedPoint)||!entry.attachPointFormId)continue;
+        const bool authored=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){
+            return v.magazine&&std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.magazine)==pack.embeddedMagazineReceivers.end()&&
+                (v.magazine==entry.omodFormId||(compatible&&compatible(entry.omodFormId,v.magazine)));});
+        if(authored){magazineAttachPoint=entry.attachPointFormId;break;}
+    }
     for(const auto& entry:entries) {
         if(!(entry.flags&active)||(entry.flags&disabled))continue;
         if(!entry.omodFormId)continue;
@@ -32,7 +44,7 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
         if(std::find(pack.magazineCollections.begin(),pack.magazineCollections.end(),entry.omodFormId)!=pack.magazineCollections.end())continue;
         const bool knownMagazine=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine==entry.omodFormId;});
         std::uint32_t chosenMagazine=knownMagazine?entry.omodFormId:0;
-        if(!embedded&&!knownMagazine&&(entry.flags&resolvedPoint)&&pack.magazineAttachPoint&&entry.attachPointFormId==pack.magazineAttachPoint) {
+        if(!embedded&&!knownMagazine&&(entry.flags&resolvedPoint)&&magazineAttachPoint&&entry.attachPointFormId==magazineAttachPoint) {
             // Another record with the same magazine model reuses that
             // magazine's authoring (owner, 2026-10-08); a different model
             // is a genuinely different magazine and is refused.

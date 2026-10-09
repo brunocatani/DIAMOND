@@ -9,6 +9,25 @@
 
 using namespace rock::api;
 int main(int argc,char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="--srep") {
+        const auto pack=diamond::loadSlidePack(argv[2]);
+        diamond::ResolvedSlidePack resolved;resolved.weapon=0x2400213f;
+        resolved.magazineAttachPoint=pack.magazineAttachPoint.localId;
+        resolved.standardReceiver=0x24000000|pack.standardReceiver.localId;
+        for(const auto& v:pack.variants)resolved.variants.push_back({0x24000000|v.receiver.localId,0x24000000|v.magazine.localId,0});
+        for(const auto& key:pack.embeddedMagazineReceivers)resolved.embeddedMagazineReceivers.push_back(0x24000000|key.localId);
+        weapon::WeaponCompositionStateV1 state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=6597056011711789231ull;state.entryCount=3;
+        std::array<weapon::WeaponCompositionEntryV1,3> entries{};
+        entries[0].omodFormId=0x2400c7b7;entries[0].attachPointFormId=0x24004;entries[0].flags=13;
+        entries[1].omodFormId=0x2400c7d7;entries[1].attachPointFormId=0x5d4d7;entries[1].flags=13;
+        entries[2].omodFormId=0x2400c82d;entries[2].attachPointFormId=0x24017217;entries[2].flags=5;
+        assert(resolved.magazineAttachPoint==0x24004);
+        const auto selected=diamond::selectSlideVariant(resolved,state,entries);
+        assert(selected>=0&&resolved.variants[selected].magazine==entries[1].omodFormId);
+        entries[0].omodFormId=0x24ffffff;assert(diamond::selectSlideVariant(resolved,state,entries)>=0);
+        entries[1].omodFormId=0x24fffffe;assert(diamond::selectSlideVariant(resolved,state,entries)<0);
+        std::cout<<"PASS SREP live magazine slot overrides erroneous receiver-slot metadata; unknown receiver retained, unknown magazine rejected\n";return 0;
+    }
     assert(argc==3);const auto pack=diamond::loadSlidePack(argv[1]);
     assert(pack.variants.size()==196);
     diamond::ResolvedSlidePack resolved;resolved.weapon=0x1c000f9b;
