@@ -19,7 +19,7 @@ namespace diamond {
         bool initialize() noexcept;
         void ammunition(MagazineAmmo* value) noexcept {ammo_=value;}
         bool bindAmmunition(std::uint32_t loaded,InstalledMagazine& restored) noexcept;
-        bool saveAmmunition(std::uint32_t rounds,std::uint32_t flags) noexcept;
+        bool saveAmmunition(std::uint32_t rounds,std::uint32_t flags,const MechanismState&) noexcept;
         bool ammunitionBound() const noexcept;
         bool countForSave(std::uint32_t& count) const noexcept;
         bool magazineRounds(std::uint32_t reference,std::uint32_t& rounds) noexcept;

@@ -34,7 +34,12 @@ struct MagazinePersistence::IdentityEvents : RE::BSTEventSink<IdentityEvent> {
         if(wait)lock.lock();else if(!lock.try_lock())return false;
         bool changed=overflow;
         if(overflow)ammo.available=false;
-        for(std::size_t i=0;i<count;++i){const auto& e=events[i];changed=ammo.changeIdentity({e.weapon,e.oldOwner,e.oldId},{e.weapon,e.newOwner,e.newId})||changed;}
+        for(std::size_t i=0;i<count;++i){const auto& e=events[i];
+            const auto moved=ammo.changeIdentity({e.weapon,e.oldOwner,e.oldId},{e.weapon,e.newOwner,e.newId});changed=moved||changed;
+            if(moved)if(const auto* state=ammo.find(WeaponMagazineKey{e.weapon,e.newOwner,e.newId}))
+                spdlog::info("Weapon state transferred: weapon={:08X} from={:08X}/{} to={:08X}/{} magazine={} operating={:.4f} bolt={:.4f} mechanismFlags={:02X}",
+                    e.weapon,e.oldOwner,e.oldId,e.newOwner,e.newId,bool(state->flags&Installed),state->mechanism.operating,state->mechanism.bolt,state->mechanism.flags);
+        }
         count=0;overflow=false;return changed;
     }
     void clear() {std::scoped_lock lock(mutex);count=0;overflow=false;}

@@ -98,6 +98,7 @@ namespace diamond {
         bool inputLease_{},paperLease_{},handLease_{};
         bool spentCase_{},cycleArmed_{};
         bool restoreCatch_{},openBolt_{};
+        MechanismState restoreMechanism_;
         bool firingBlocked(const SlideDriver&) const noexcept;
         rock::api::Hand magazineHand_{rock::api::Hand::Left},inputHand_{rock::api::Hand::None};
         bool inputSeen_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{},manualLock_{};

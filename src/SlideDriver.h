@@ -48,6 +48,21 @@ namespace diamond {
         std::uint32_t weaponForm() const noexcept {return profile_?binding_.weaponForm:0;}
         float progress() const noexcept {return motion_.progress();}
         float boltProgress() const noexcept {return mechanism()==Mechanism::ChargingHandle?boltPull_:motion_.progress();}
+        MechanismState savedMechanism() const noexcept {
+            if(!profile_)return {};
+            return {motion_.progress(),boltProgress(),motion_.manualTarget(),MechanismState::Stored|
+                (motion_.closingPath()?MechanismState::Closing:0u)|(fired_?MechanismState::Fired:0u)|
+                (notched_?MechanismState::Notched:0u)|(locked_?MechanismState::Locked:0u)|
+                (rackLatched_?MechanismState::Racked:0u)|(ejectLatched_?MechanismState::Ejected:0u)};
+        }
+        bool restoreMechanism(const MechanismState& state) noexcept {
+            if(!profile_||!state.valid()||!(state.flags&MechanismState::Stored))return false;
+            motion_.restore(*profile_,state);boltPull_=state.bolt;
+            locked_=(state.flags&MechanismState::Locked)!=0;notched_=(state.flags&MechanismState::Notched)!=0;
+            fired_=(state.flags&MechanismState::Fired)!=0;rackLatched_=(state.flags&MechanismState::Racked)!=0;
+            ejectLatched_=(state.flags&MechanismState::Ejected)!=0;rackPending_=ejectPending_=false;
+            return true;
+        }
         void externalControl(bool value) noexcept {api_.externalControl=value;}
         void lockOpen() noexcept {if(mechanism()==Mechanism::ManualBolt)return;locked_=true;boltPull_=1;if(mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();}
         void releaseLock() noexcept {locked_=notched_=false;slapFrames_={};}

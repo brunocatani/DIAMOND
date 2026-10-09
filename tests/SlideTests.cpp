@@ -103,6 +103,16 @@ int main(int argc,char** argv) {
     parts::WeaponPartTargetV1 target;target.flags=2|256;target.sourceKey=binding.trackKeys[profile.slideTrack];
     target.weaponGenerationKey=11;target.grabMode=parts::WeaponPartGrabModeV1::AttachOnly;target.groupId=1;target.priority=100;
     const auto bind=[&]{assert(driver.bind(profile,binding,std::span(&target,1))==Status::Ok);};
+    bind();
+    const diamond::MechanismState caught{1,1,1,diamond::MechanismState::Stored|diamond::MechanismState::Locked|diamond::MechanismState::Racked|diamond::MechanismState::Ejected};
+    assert(driver.restoreMechanism(caught)&&driver.locked()&&driver.progress()==1);
+    assert(!driver.takeEject()&&!driver.takeRack());
+    assert(driver.savedMechanism().flags==caught.flags);
+    driver.clear();
+    auto manualProfile=profile;manualProfile.mechanism=diamond::Mechanism::ManualBolt;
+    diamond::SlideMotion restored;restored.restore(manualProfile,caught);restored.tick(5);assert(restored.progress()==1);
+    auto closing=caught;closing.operating=.75f;closing.manualTarget=0;closing.flags|=diamond::MechanismState::Closing;
+    restored.restore(manualProfile,closing);restored.tick(manualProfile.duration);assert(restored.progress()==0);
     const diamond::Point contact{1.3f,-.4f,.8f};
     const auto closedSlide=diamond::sampleSlide(profile,profile.slideTrack,0),openSlide=diamond::sampleSlide(profile,profile.slideTrack,1);
     const auto startHand=diamond::transformPoint(diamond::transform(closedSlide),contact);

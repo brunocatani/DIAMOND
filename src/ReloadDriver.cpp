@@ -44,7 +44,7 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
     if(!native_.bindAmmunition(count,stored))return false;
     profile_=&profile;binding_=binding;lastCount_=stored.loaded();chambered_=(stored.flags&Chamber)!=0;
     spentCase_=(stored.flags&SpentCase)!=0;manualLock_=(stored.flags&ManualCatch)!=0;inserted_=(stored.flags&NeedsCycle)!=0;
-    restoreCatch_=(stored.flags&CatchOpen)!=0;openBolt_=openBolt;
+    restoreCatch_=(stored.flags&CatchOpen)!=0;restoreMechanism_=stored.mechanism;openBolt_=openBolt;
     // First binding starts from the native ready count. An open action has
     // no reserved chamber round: retain the total in its magazine instead.
     if(openBolt_){
@@ -362,12 +362,12 @@ bool ReloadDriver::captureForSave(const SlideDriver& slide) noexcept {
         (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(caught?CatchOpen:0u);
     // Persist any shot after the last animation sample without advancing the
     // live driver: the resumed frame still processes its normal shot/catch.
-    return native_.saveAmmunition(rounds,flags);
+    return native_.saveAmmunition(rounds,flags,slide.savedMechanism());
 }
 bool ReloadDriver::clear() noexcept {
     traceMagazine("binding-cleared");traceActive_=false;traceSamples_=0;traceElapsed_=0;poseWitnesses_={};
     sounds_=nullptr;soundGate_.reset();soundForms_.fill(0);soundFailures_=0;dryArmed_=false;soundInsertion_=0;
-    profile_=nullptr;openBolt_=false;native_.clear();magazine_.reset();
+    profile_=nullptr;openBolt_=false;restoreMechanism_={};native_.clear();magazine_.reset();
     bool ok=clearHand();const bool targetsCleared=clearMountedTargets(),reservationCleared=releaseMagazineReservation();ok=targetsCleared&&reservationCleared&&ok;
     if(magazineCollisionLease_) {
         if(cleared(api_.partCollision->clearCollisionSuppression(api_.slide.owner)))magazineCollisionLease_=false;
@@ -582,7 +582,7 @@ SlideUpdate ReloadDriver::fail(const char* reason,SlideDriver& slide,std::uint32
         const auto value=ammo();
         const auto flags=(value.chambered?Chamber:0u)|(value.magazinePresent?Installed:0u)|(spentCase_?SpentCase:0u)|
             (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(slide.locked()?CatchOpen:0u);
-        if(!native_.saveAmmunition(value.magazine,flags))spdlog::error("Could not preserve magazine state while stopping reload");
+        if(!native_.saveAmmunition(value.magazine,flags,slide.savedMechanism()))spdlog::error("Could not preserve magazine state while stopping reload");
     }
     slide.clear();clear();slide.externalControl(false);
     return {SlideEvent::Failed,reason,status};
@@ -591,6 +591,10 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     native_.ejectionFrame(frame);
     traceFrame_=frame;
     if(!profile_)return slide.update(frame,paperState);
+    if(restoreMechanism_.flags&MechanismState::Stored){
+        if(slide.restoreMechanism(restoreMechanism_))emptyLatched_=slide.locked();
+        restoreMechanism_={};
+    }
     if(restoreCatch_){if(manualLock_&&slide.usesSlap())slide.latchNotch();else slide.lockOpen();restoreCatch_=false;emptyLatched_=true;}
     // Restore the sampled spent/uncocked presentation after save or rebind.
     if(spentCase_&&slide.mechanism()==Mechanism::ManualBolt)slide.shot();
@@ -775,7 +779,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     const auto savedAmmo=ammo();
     const auto flags=(savedAmmo.chambered?Chamber:0u)|(savedAmmo.magazinePresent?Installed:0u)|(spentCase_?SpentCase:0u)|
         (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(slide.locked()?CatchOpen:0u);
-    if(!native_.saveAmmunition(savedAmmo.magazine,flags))return fail("magazine ammunition state could not be recorded",slide);
+    if(!native_.saveAmmunition(savedAmmo.magazine,flags,slide.savedMechanism()))return fail("magazine ammunition state could not be recorded",slide);
     return update;
 }
 void ReloadDriver::soundPlay(std::size_t i) noexcept {

@@ -24,8 +24,9 @@ struct InstalledMagazine {
     std::uint32_t pendingRoundsPlusOne{},dropCell{};
     rock::api::Transform dropWorld;
     std::uint32_t ammoForm{};
+    MechanismState mechanism;
     bool valid() const noexcept {
-        return key.valid()&&fullForm&&emptyForm&&capacity&&capacity<=65535&&rounds<=capacity&&!(flags&~127u)&&
+        return key.valid()&&mechanism.valid()&&fullForm&&emptyForm&&capacity&&capacity<=65535&&rounds<=capacity&&!(flags&~127u)&&
             !((flags&Chamber)&&(flags&SpentCase))&&((flags&Installed)||!rounds)&&
             pendingRoundsPlusOne<=capacity+1&&(!pendingRoundsPlusOne||(dropCell&&validTransform(dropWorld)));
     }

@@ -2,6 +2,7 @@
 #include "Profile.h"
 #include <ROCK/Abi.h>
 #include <span>
+#include <cmath>
 
 namespace diamond {
     using Point=std::array<float,3>;
@@ -12,6 +13,17 @@ namespace diamond {
     Point transformPoint(const rock::api::Transform& value,const Point& point) noexcept;
     bool validTransform(const rock::api::Transform& value) noexcept;
 
+    // Per-item mechanism state. No provider keys or live scene pointers persist.
+    struct MechanismState {
+        float operating{},bolt{},manualTarget{};
+        std::uint32_t flags{};
+        enum : std::uint32_t { Stored=1,Closing=2,Fired=4,Notched=8,Locked=16,Racked=32,Ejected=64 };
+        bool valid() const noexcept {
+            return std::isfinite(operating)&&std::isfinite(bolt)&&std::isfinite(manualTarget)&&
+                operating>=0&&operating<=1&&bolt>=0&&bolt<=1&&manualTarget>=0&&manualTarget<=1&&!(flags&~127u);
+        }
+    };
+
     class SlideMotion {
     public:
         bool begin(const Profile& profile,const Point& handInAuthoringSpace);
@@ -20,6 +32,11 @@ namespace diamond {
         void tick(float seconds) noexcept;
         void reset() noexcept {progress_=peak_=manualTarget_=0;held_=manual_=closing_=overpulled_=displaced_=false;}
         void holdOpen() noexcept {progress_=1;peak_=1;}
+        void restore(const Profile& profile,const MechanismState& state) noexcept {
+            reset();manual_=profile.mechanism==Mechanism::ManualBolt;manualDuration_=profile.duration;
+            progress_=peak_=state.operating;manualTarget_=state.manualTarget;closing_=(state.flags&MechanismState::Closing)!=0;
+        }
+        float manualTarget() const noexcept {return manualTarget_;}
         bool displaced() const noexcept {return displaced_;}
         bool overpulled() const noexcept {return overpulled_;}
         float progress() const noexcept {return progress_;}

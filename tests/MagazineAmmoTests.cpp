@@ -46,6 +46,7 @@ int main() {
     assert(ammo->add(MagazineRounds{0xff001003,0x1000100,0x1000101,30,0}));
     assert(!ammo->add(MagazineRounds{0xff001001,0x1000100,0x1000101,30,30})); // regrab cannot refill
     InstalledMagazine installed;installed.key={0x1000800,0x14,1};installed.fullForm=0x1000100;installed.emptyForm=0x1000101;
+    installed.mechanism={1,1,1,MechanismState::Stored|MechanismState::Racked|MechanismState::Ejected};
     installed.capacity=30;installed.rounds=27;installed.flags=Installed|Chamber;assert(ammo->add(installed));
     installed.key.unique=2;installed.rounds=5;assert(ammo->add(installed)); // same base gun, independent instance
     installed.key.unique=3;installed.rounds=0;installed.flags=Chamber|CatchOpen;
@@ -61,6 +62,7 @@ int main() {
     assert(ammo->changeIdentity({0x2000800,0x14,1},{0x2000800,0xff123456,7}));
     assert(!ammo->find(WeaponMagazineKey{0x2000800,0x14,1}));
     assert(ammo->find(WeaponMagazineKey{0x2000800,0xff123456,7})->rounds==27);
+    assert(ammo->find(WeaponMagazineKey{0x2000800,0xff123456,7})->mechanism.operating==1);
     assert(ammo->find(WeaponMagazineKey{0x2000800,0x14,2})->rounds==5);
     assert(ammo->changeIdentity({0x2000800,0xff123456,7},{0x2000800,0x14,4}));
     assert(ammo->find(WeaponMagazineKey{0x2000800,0x14,4})->loaded()==28);
@@ -78,6 +80,11 @@ int main() {
         auto records=save(*typed);load(*typed,records);
         assert(typed->find(0xff001100)->ammoForm==0x2000777&&typed->find(0xff001100)->rounds==17);
         assert(typed->weapons()[0].ammoForm==0x2000777&&(typed->weapons()[0].flags&ReserveSeparated));
+        assert(typed->weapons()[0].mechanism.operating==1&&typed->weapons()[0].mechanism.manualTarget==1);
+        auto previous=records;previous[0].version=2;previous[1].version=2;previous[1].bytes.resize(96);
+        load(*typed,previous,false);assert(typed->available&&!typed->weapons()[0].mechanism.flags);
+        auto invalid=records;auto malformed=item;malformed.mechanism.operating=2;
+        std::memcpy(invalid[1].bytes.data(),&malformed,sizeof(malformed));load(*typed,invalid,false);assert(!typed->available);
         // Old records lack only the appended ammo identity; preserve every old
         // round/pose field and leave identity unresolved instead of guessing.
         item.flags&=~ReserveSeparated;

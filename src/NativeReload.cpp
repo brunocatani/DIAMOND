@@ -257,7 +257,7 @@ bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& restor
     if(state&&(state->fullForm!=s.fullForm||state->emptyForm!=s.emptyForm||state->capacity!=s.capacity||(state->ammoForm&&state->ammoForm!=currentAmmo))) {
         if(state->pendingRoundsPlusOne)return false;
         if((state->flags&ReserveSeparated)&&!reserve::give(state->ammoForm,state->loaded())){ammo_->available=false;return false;}
-        nativeLoad=true;state->ammoForm=currentAmmo;
+        nativeLoad=true;state->ammoForm=currentAmmo;state->mechanism={};
         // An actual workbench magazine-OMOD change admits the new native load;
         // it never changes any previously dropped reference's ammunition.
         state->fullForm=s.fullForm;state->emptyForm=s.emptyForm;state->capacity=s.capacity;
@@ -284,13 +284,13 @@ bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& restor
     if(!fill(s.weaponForm,state->loaded()))return false;
     reserve::renew(s.weaponForm);
     restored=*state;
-    spdlog::info("Magazine state bound: weapon={:08X} owner={:08X} unique={} restored={} magazine={}/{} chamber={} installed={} nativeBefore={}",
-        s.weaponForm,s.ammoKey.owner,s.ammoKey.unique,existing,state->rounds,state->capacity,bool(state->flags&Chamber),bool(state->flags&Installed),loaded);
+    spdlog::info("Magazine state bound: weapon={:08X} owner={:08X} unique={} restored={} magazine={}/{} chamber={} installed={} nativeBefore={} operating={:.4f} bolt={:.4f} mechanismFlags={:02X}",
+        s.weaponForm,s.ammoKey.owner,s.ammoKey.unique,existing,state->rounds,state->capacity,bool(state->flags&Chamber),bool(state->flags&Installed),loaded,state->mechanism.operating,state->mechanism.bolt,state->mechanism.flags);
     return true;
 }
-bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags) noexcept {
+bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags,const MechanismState& mechanism) noexcept {
     auto* state=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;if(!state)return false;
-    auto next=*state;next.rounds=rounds;next.flags=flags|(state->flags&ReserveSeparated);if(!next.valid())return false;*state=next;reserve::renew(scene_->weaponForm);return true;
+    auto next=*state;next.mechanism=mechanism;next.rounds=rounds;next.flags=flags|(state->flags&ReserveSeparated);if(!next.valid())return false;*state=next;reserve::renew(scene_->weaponForm);return true;
 }
 bool NativeReload::ammunitionBound() const noexcept {return scene_&&ammo_&&ammo_->find(scene_->ammoKey);}
 bool NativeReload::countForSave(std::uint32_t& output) const noexcept {
