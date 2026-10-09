@@ -177,6 +177,9 @@ void MagazineMotion::supply(const MagazineProfile& p,const rock::api::Transform&
 }
 void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& hand,const rock::api::Transform* physical,bool captureEnabled) noexcept {
     if(!carried()||!validTransform(hand))return;
+    // A finite capture sleeve accepts a natural off-axis approach. Exact seat
+    // placement and physical readback remain the insertion commit authority.
+    const float captureRadius=p.captureRadius+std::min(p.captureRadius*.5f,p.travel*.1f);
     const auto freePose=compose(hand,inverse(magazineHand(p,hand_)));
     const auto offset=subtract(transformPoint(physical?*physical:freePose,p.capturePointInMagazine),transformPoint(p.seat,p.capturePointInMagazine));
     if(phase_==MagazinePhase::Free) {
@@ -186,7 +189,7 @@ void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& h
             pose_=freePose;previous_=offset;
             const auto distance=std::clamp(dot(offset,p.outward),0.f,p.travel);
             Point difference{};for(int i=0;i<3;++i)difference[i]=offset[i]-p.outward[i]*distance;
-            if(dot(difference,difference)>p.captureRadius*p.captureRadius)waitingForPhysicalExit_=false;
+            if(dot(difference,difference)>captureRadius*captureRadius)waitingForPhysicalExit_=false;
             return;
         }
         const auto step=subtract(offset,previous_);const auto length=dot(step,step);
@@ -199,13 +202,13 @@ void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& h
         if(length>1e-10f)u=std::clamp((along*distance-dot(step,previous_))/length,0.f,1.f);
         Point difference{};for(int i=0;i<3;++i)difference[i]=previous_[i]+u*step[i]-p.outward[i]*distance;
         pose_=freePose;previous_=offset;
-        if(!captureEnabled||dot(difference,difference)>p.captureRadius*p.captureRadius)return;
+        if(!captureEnabled||dot(difference,difference)>captureRadius*captureRadius)return;
         phase_=MagazinePhase::Rail;railStartHand_=position(hand);railStartDistance_=distance;
     }
     const float distance=std::max(0.f,railStartDistance_+dot(subtract(position(hand),railStartHand_),p.outward));
     pose_=magazineRailPose(p,distance);
     if(distance>p.travel+p.releaseMargin){phase_=MagazinePhase::Free;pose_=freePose;previous_=offset;waitingForPhysicalExit_=physical!=nullptr;}
-    else if(distance<=p.travel*.005f){phase_=MagazinePhase::Seating;pose_=p.seat;}
+    else if(distance<=std::min(p.travel*.05f,.5f)){phase_=MagazinePhase::Seating;pose_=p.seat;}
     else phase_=MagazinePhase::Rail;
 }
 }

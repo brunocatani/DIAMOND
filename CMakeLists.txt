@@ -214,3 +214,8 @@ endforeach()
 foreach(magazine IN ITEMS 0x588 0x589)
   add_test(NAME DiamondThanatosReload_${magazine} COMMAND DiamondReloadTests "${DIAMOND_FIXTURES}/Thanatos.json" "${DIAMOND_FIXTURES}/ThanatosMagazines.json" ${magazine} "${DIAMOND_FIXTURES}/ThanatosSounds.json")
 endforeach()
+
+add_executable(DiamondMagazineGuideTests tests/MagazineGuideTests.cpp)
+target_link_libraries(DiamondMagazineGuideTests PRIVATE DiamondProfile)
+target_compile_options(DiamondMagazineGuideTests PRIVATE /UNDEBUG)
+add_test(NAME DiamondMagazineGuideTests COMMAND DiamondMagazineGuideTests)
