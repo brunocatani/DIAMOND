@@ -42,12 +42,12 @@ Point subtract(Point a,const Point& b){for(int i=0;i<3;++i)a[i]-=b[i];return a;}
 float dot(const Point& a,const Point& b){float v=0;for(int i=0;i<3;++i)v+=a[i]*b[i];return v;}
 }
 std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path) {
-    const auto size=std::filesystem::file_size(path);require(size>0&&size<=8*1024*1024,"Magazine data too large or empty");
+    const auto size=std::filesystem::file_size(path);require(size>0,"Magazine data is empty");
     std::ifstream input(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(input.read(bytes.data(),static_cast<std::streamsize>(size))),"Incomplete magazine file");return parseMagazines(bytes);
 }
 std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
-    require(!bytes.empty()&&bytes.size()<=8*1024*1024,"Magazine data too large or empty");const auto root=Json::parse(bytes);
+    require(!bytes.empty(),"Magazine data is empty");const auto root=Json::parse(bytes);
     require(root.at("format")=="diamond-magazine-profiles"&&root.at("version")==3,"Unsupported magazine pack");
     (void)form(root.at("weapon"));
     std::vector<MagazineProfile> result;

@@ -12,7 +12,6 @@
 namespace diamond {
 namespace {
 using Json=nlohmann::json;
-constexpr std::size_t maxBytes=1024*1024;
 void require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
 std::string normalized(std::string value) {
     for(auto& c:value)c=c=='\\'?'/':static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -37,7 +36,7 @@ std::string_view group(Mechanism m) {
 }
 }
 std::vector<GrabLocations> parseGrabLocations(std::string_view bytes) {
-    require(!bytes.empty()&&bytes.size()<=maxBytes,"Grab locations exceed 1 MiB or are empty");
+    require(!bytes.empty(),"Grab locations are empty");
     const auto j=Json::parse(bytes);
     require(j.at("format")=="diamond-grab-locations"&&j.at("version")==1,"Unsupported grab-location catalog");
     const auto& records=j.at("locations");require(records.is_array()&&records.size()<=128,"Invalid grab-location catalog size");
@@ -71,7 +70,7 @@ std::vector<GrabLocations> parseGrabLocations(std::string_view bytes) {
     return out;
 }
 std::vector<GrabLocations> loadGrabLocations(const std::filesystem::path& path) {
-    const auto size=std::filesystem::file_size(path);require(size>0&&size<=maxBytes,"Invalid grab-location file size");
+    const auto size=std::filesystem::file_size(path);require(size>0,"Invalid grab-location file size");
     std::ifstream input(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(input.read(bytes.data(),static_cast<std::streamsize>(size))),"Could not read grab locations");return parseGrabLocations(bytes);
 }

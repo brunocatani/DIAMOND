@@ -8,12 +8,12 @@
 #include <fstream>
 #include <map>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 
 namespace diamond {
 namespace {
 using Json=nlohmann::json;
-constexpr auto maxFileBytes=content_limits::fileBytes,maxCatalogBytes=content_limits::catalogBytes;
 void require(bool ok,const char* reason){if(!ok)throw std::runtime_error(reason);}
 bool packId(std::string_view id) {
     return !id.empty()&&id.size()<=128&&id.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789.-_")==std::string_view::npos&&id.find("..") == std::string_view::npos;
@@ -28,15 +28,13 @@ std::filesystem::path filePath(const std::filesystem::path& root,const std::stri
 // use portable '/' paths, including in deeply nested creator workspaces.
 std::filesystem::path native(std::filesystem::path file){file.make_preferred();return file;}
 bool fileExists(const std::filesystem::path& file){return std::filesystem::is_regular_file(native(file));}
-std::string read(const std::filesystem::path& file,std::uintmax_t& budget) {
+std::string read(const std::filesystem::path& file) {
     const auto path=native(file);
-    const auto size=std::filesystem::file_size(path);
-    if(!size||size>maxFileBytes||size>budget)
-        throw std::runtime_error("Content read rejected: "+path.string()+" (bytes="+std::to_string(size)+
-            ", file limit="+std::to_string(maxFileBytes)+", remaining pack/catalog bytes="+std::to_string(budget)+")");
-    budget-=size;
-    std::ifstream stream(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
-    require(static_cast<bool>(stream.read(bytes.data(),static_cast<std::streamsize>(size))),"Incomplete content file read");return bytes;
+    std::ifstream stream(path,std::ios::binary);
+    if(!stream)throw std::runtime_error("Cannot open content file: "+path.string());
+    std::ostringstream bytes;bytes<<stream.rdbuf();
+    if(stream.bad()||bytes.bad())throw std::runtime_error("Incomplete content file read: "+path.string());
+    return bytes.str();
 }
 Mechanism mechanism(std::string_view id) {
     if(id=="rifle.open-bolt-handle-detachable.v1")return Mechanism::ChargingHandle;
@@ -63,11 +61,11 @@ struct GeneratedBindings {
     std::map<std::string,GeneratedObject> objects;
     std::string error,plugin,sourcePlugin;
 };
-GeneratedBindings generatedBindings(const std::filesystem::path& dataRoot,const std::string& path,std::uintmax_t& budget) {
+GeneratedBindings generatedBindings(const std::filesystem::path& dataRoot,const std::string& path) {
     GeneratedBindings bindings;
     try {
         require(!dataRoot.empty(),"Generated content requires the effective game Data view");
-        const auto metadata=Json::parse(read(filePath(dataRoot,path),budget));
+        const auto metadata=Json::parse(read(filePath(dataRoot,path)));
         bindings.plugin=metadata.at("plugin").get<std::string>();
         const auto plugin=formKey(bindings.plugin+":000800").plugin;
         const bool grouped=metadata.at("version")==2;
@@ -90,7 +88,7 @@ GeneratedBindings generatedBindings(const std::filesystem::path& dataRoot,const 
     }catch(const std::exception& error){bindings.objects.clear();bindings.error=error.what();}
     return bindings;
 }
-std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintmax_t& budget,std::map<std::string,GeneratedBindings>& bindingFiles,const std::filesystem::path& dataRoot,const Json& metadata,const std::set<std::pair<std::string,std::uint32_t>>& groupedWeapons) {
+std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::map<std::string,GeneratedBindings>& bindingFiles,const std::filesystem::path& dataRoot,const Json& metadata,const std::set<std::pair<std::string,std::uint32_t>>& groupedWeapons) {
     const auto root=manifest.parent_path();
     require(metadata.at("format")=="diamond-content-pack"&&metadata.at("version")==1,"Unsupported content manifest");
     const auto id=metadata.at("id").get<std::string>();require(packId(id)&&root.filename().string()==id,"Pack identity does not match its directory");
@@ -98,7 +96,7 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
     require(bindingPath.starts_with("F4SE/Plugins/DIAMOND/Generated/"),"Object bindings are outside the generated namespace");
     if(metadata.contains("generatedPlugin")&&!fileExists(filePath(dataRoot,metadata.at("generatedPlugin").get<std::string>())))return {};
     auto foundBindings=bindingFiles.find(bindingPath);
-    if(foundBindings==bindingFiles.end())foundBindings=bindingFiles.emplace(bindingPath,generatedBindings(dataRoot,bindingPath,budget)).first;
+    if(foundBindings==bindingFiles.end())foundBindings=bindingFiles.emplace(bindingPath,generatedBindings(dataRoot,bindingPath)).first;
     const auto& bindings=foundBindings->second;
     require(bindings.error.empty(),bindings.error.c_str());
     require(!metadata.contains("generatedPlugin")||metadata.at("generatedPlugin")==bindings.plugin,"Pack and object plugin differ");
@@ -108,7 +106,7 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::uintm
         const auto name=field.get<std::string>();
         require(name.starts_with("F4SE/Plugins/DIAMOND/Packs/"+id+"/"),"Content file is outside its pack namespace");
         auto found=documents.find(name);
-        if(found==documents.end()){require(documents.size()<128,"Invalid content file list");found=documents.emplace(name,read(filePath(dataRoot,name),budget)).first;}
+        if(found==documents.end()){require(documents.size()<128,"Invalid content file list");found=documents.emplace(name,read(filePath(dataRoot,name))).first;}
         return found->second;};
     const auto& weapons=metadata.at("weapons");require(weapons.is_array()&&!weapons.empty()&&weapons.size()<=content_limits::weaponsPerPack,"Invalid weapon list");
     std::vector<ContentWeapon> result;
@@ -162,12 +160,12 @@ ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const s
         std::sort(manifests.begin(),manifests.end());
     }catch(const std::exception& error){result.issues.push_back({"catalog",error.what()});return result;}
     std::map<std::string,GeneratedBindings> bindings;
-    std::uintmax_t budget=maxCatalogBytes;std::size_t worldObjects=0,activePacks=0;
+    std::size_t worldObjects=0,activePacks=0;
     std::vector<std::pair<std::filesystem::path,Json>> active;
     std::set<std::pair<std::string,std::uint32_t>> groupedWeapons;
     for(const auto& manifest:manifests) {
         try {
-            auto metadata=Json::parse(read(manifest,budget));
+            auto metadata=Json::parse(read(manifest));
             const auto plugin=metadata.value("generatedPlugin",std::string("DIAMOND_Generated.esp"));
             if(enabledPlugin&&!enabledPlugin(plugin))continue;
             if(metadata.contains("generatedPlugin")) {
@@ -180,9 +178,8 @@ ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const s
         }catch(const std::exception& error){result.issues.push_back({manifest.parent_path().filename().string(),error.what()});}
     }
     for(const auto& [manifest,metadata]:active) {
-        const auto available=std::min(budget,content_limits::packBytes);auto remaining=available;
         try {
-            auto entries=load(manifest,remaining,bindings,dataRoot,metadata,groupedWeapons);
+            auto entries=load(manifest,bindings,dataRoot,metadata,groupedWeapons);
             if(!entries.empty())require(++activePacks<=content_limits::packs,"Too many active reload packs");
             std::size_t objects=0;for(const auto& entry:entries)objects+=entry.magazines.size()*2;
             require(worldObjects+objects<=content_limits::worldObjects,"World magazine catalog capacity exceeded; pack was not activated");
@@ -191,7 +188,6 @@ ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const s
             try{installed=std::filesystem::last_write_time(manifest).time_since_epoch().count();}catch(const std::exception&){}
             for(auto& entry:entries){entry.installed=installed;result.weapons.push_back(std::move(entry));}
         }catch(const std::exception& error){result.issues.push_back({manifest.parent_path().filename().string(),error.what()});}
-        budget-=available-remaining;
     }
     return result;
 }

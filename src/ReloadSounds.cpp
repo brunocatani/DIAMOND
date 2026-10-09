@@ -23,12 +23,12 @@ SoundTrigger trigger(const std::string& value){
 }
 }
 std::vector<SoundProfile> loadSounds(const std::filesystem::path& path){
-    const auto size=std::filesystem::file_size(path);require(size>0&&size<=2*1024*1024,"Sound pack exceeds size limit or is empty");
+    const auto size=std::filesystem::file_size(path);require(size>0,"Sound pack is empty");
     std::ifstream file(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(file.read(bytes.data(),static_cast<std::streamsize>(size))),"Incomplete sound pack");return parseSounds(bytes);
 }
 std::vector<SoundProfile> parseSounds(std::string_view bytes){
-    require(!bytes.empty()&&bytes.size()<=2*1024*1024,"Sound pack exceeds size limit or is empty");const auto j=nlohmann::json::parse(bytes);
+    require(!bytes.empty(),"Sound pack is empty");const auto j=nlohmann::json::parse(bytes);
     require(j.at("format")=="diamond-sound-pack"&&j.at("version")==1,"Unsupported sound pack");
     const auto& profiles=j.at("profiles");require(profiles.is_array()&&!profiles.empty()&&profiles.size()<=64,"Invalid sound profile count");
     std::vector<SoundProfile> result;std::set<std::pair<std::string,std::uint32_t>> magazines;
