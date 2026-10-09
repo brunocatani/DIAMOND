@@ -1,3 +1,4 @@
+#include "AuthoredGripPriority.h"
 #include "ReloadDriver.h"
 #include "Admission.h"
 #include "AmmoPouch.h"
@@ -396,8 +397,8 @@ bool ReloadDriver::handPose(const core::SnapshotV1& frame,const Transform& magaz
     // This callback runs after ROCK's weapon collision solve. The installed
     // magazine pose already uses that resolved weapon frame, so it must beat
     // both ROCK's fixed part grip (100) and its collision reframe (110).
-    // Ordinary loose-magazine presentation keeps its existing priority.
-    pose.priority=insertedHold_||mountedHeld_||withdrawing_||retainedHandoff_?120:100;
+    // Keep the authored priority after withdrawal becomes a loose grab.
+    pose.priority=kAuthoredGripPriority;
     pose.fingerLocalTransformMask=32767;pose.worldTransform=compose(magazineWorld,magazineHand(*profile_,magazineHand_));
     const auto& fingers=magazineHand_==Hand::Right?profile_->rightGrip.fingers:profile_->fingers;
     std::copy(fingers.begin(),fingers.end(),pose.fingerLocalTransforms);

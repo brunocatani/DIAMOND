@@ -1,3 +1,4 @@
+#include "AuthoredGripPriority.h"
 #include "MagazineHands.h"
 #include <algorithm>
 
@@ -47,7 +48,7 @@ bool MagazineHands::updateHand(const core::SnapshotV1& frame,Hand side,bool relo
     if(grab_->v1_2.v1_1.v1.getSample(owner_,&target.sample)!=Status::Ok)return clearHand(side);
     target.rootWorld=compose(hand.transform,inverse(magazineHand(profile,side)));
     if(grab_->setHeldObjectTarget(owner_,&target)!=Status::Ok){clearHand(side);return false;}target_[i]=true;
-    animation::HandVisualAuthorityRequestV1 pose;pose.hand=side;pose.flags=3;pose.priority=100;pose.leaseFrames=2;
+    animation::HandVisualAuthorityRequestV1 pose;pose.hand=side;pose.flags=3;pose.priority=kAuthoredGripPriority;pose.leaseFrames=2;
     pose.worldGeneration=frame.worldGeneration;pose.skeletonGeneration=frame.skeletonGeneration;pose.providerGeneration=frame.providerGeneration;
     pose.worldTransform=compose(body.rootWorld,magazineHand(profile,side));pose.fingerLocalTransformMask=32767;
     const auto& fingers=side==Hand::Left?profile.fingers:profile.rightGrip.fingers;

@@ -1,3 +1,4 @@
+#include "AuthoredGripPriority.h"
 #include "SlideDriver.h"
 #include <algorithm>
 #include <cmath>
@@ -183,7 +184,8 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         if(!motion_.begin(*profile_,transformPoint(inverse(anchor.world),position(hand.transform))))
             return fail("operating controller stroke is degenerate");
         if(locked_&&mechanism()!=Mechanism::ChargingHandle)rackLatched_=true;
-        event={SlideEvent::Grabbed,"using full exported follower curves",0,motion_.progress(),motion_.peak()};
+        const bool authored=std::any_of(profile_->operatingFingers.begin(),profile_->operatingFingers.end(),[&](const auto& pose){return pose.hand==hand_;});
+        event={SlideEvent::Grabbed,authored?"full follower motion; authored operating fingers":"full follower motion; no authored fingers for this hand",0,motion_.progress(),motion_.peak()};
     }
     if(!std::isfinite(frame.deltaSeconds)||frame.deltaSeconds<0)return fail("invalid frame timing");
     if(motion_.held()) {
@@ -288,7 +290,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     if(motion_.held())for(const auto& saved:profile_->operatingFingers)if(saved.hand==hand_) {
         animation::HandVisualAuthorityRequestV1 pose;
         pose.hand=hand_;pose.flags=static_cast<std::uint32_t>(animation::HandVisualAuthorityFlagV1::FingerLocalTransforms);
-        pose.priority=100;pose.fingerLocalTransformMask=0x7fff;pose.leaseFrames=2;
+        pose.priority=kAuthoredGripPriority;pose.fingerLocalTransformMask=0x7fff;pose.leaseFrames=2;
         pose.worldGeneration=frame.worldGeneration;pose.skeletonGeneration=frame.skeletonGeneration;pose.providerGeneration=frame.providerGeneration;
         std::copy(saved.joints.begin(),saved.joints.end(),pose.fingerLocalTransforms);
         const auto status=api_.animation->setHandVisualAuthorityV1(api_.owner,&pose);
