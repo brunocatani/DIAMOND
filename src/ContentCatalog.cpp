@@ -31,7 +31,10 @@ bool fileExists(const std::filesystem::path& file){return std::filesystem::is_re
 std::string read(const std::filesystem::path& file,std::uintmax_t& budget) {
     const auto path=native(file);
     const auto size=std::filesystem::file_size(path);
-    require(size>0&&size<=maxFileBytes&&size<=budget,"Content file/catalog exceeds its startup budget");budget-=size;
+    if(!size||size>maxFileBytes||size>budget)
+        throw std::runtime_error("Content read rejected: "+path.string()+" (bytes="+std::to_string(size)+
+            ", file limit="+std::to_string(maxFileBytes)+", remaining pack/catalog bytes="+std::to_string(budget)+")");
+    budget-=size;
     std::ifstream stream(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),'\0');
     require(static_cast<bool>(stream.read(bytes.data(),static_cast<std::streamsize>(size))),"Incomplete content file read");return bytes;
 }
