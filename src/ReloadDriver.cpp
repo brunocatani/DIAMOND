@@ -373,7 +373,7 @@ bool ReloadDriver::captureForSave(const SlideDriver& slide) noexcept {
     // Persist any shot after the last animation sample without advancing the
     // live driver: the resumed frame still processes its normal shot/catch.
     const auto saved=native_.saveAmmunition(rounds,flags,slide.savedMechanism());
-    if(saved&&slide.presentationProfile())native_.capturePresentation(*slide.presentationProfile());
+    if(saved&&slide.presentationProfile())native_.capturePresentation(*slide.presentationProfile(),slide.presentationTrackKeys());
     return saved;
 }
 bool ReloadDriver::clear() noexcept {
@@ -840,7 +840,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     const auto flags=(savedAmmo.chambered?Chamber:0u)|(savedAmmo.magazinePresent?Installed:0u)|(spentCase_?SpentCase:0u)|
         (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(slide.locked()?CatchOpen:0u);
     if(!native_.saveAmmunition(savedAmmo.magazine,flags,slide.savedMechanism()))return fail("magazine ammunition state could not be recorded",slide);
-    if(slide.presentationProfile())native_.capturePresentation(*slide.presentationProfile());
+    if(slide.presentationProfile())native_.capturePresentation(*slide.presentationProfile(),slide.presentationTrackKeys());
     return update;
 }
 void ReloadDriver::soundPlay(std::size_t i) noexcept {

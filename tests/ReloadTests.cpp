@@ -197,7 +197,7 @@ namespace diamond {
 struct NativeReload::Scene {};
 NativeReload::NativeReload()=default;
 NativeReload::~NativeReload()=default;
-void NativeReload::capturePresentation(const Profile&) noexcept {}
+void NativeReload::capturePresentation(const Profile&,std::span<const std::uint64_t>) noexcept {}
 bool NativeReload::initialize() noexcept{return true;}
 std::uint32_t NativeReload::capacity() const noexcept{return test::boundMagazine?test::boundMagazine->capacity:0;}
 bool NativeReload::hasReserve() const noexcept{return true;}

@@ -36,12 +36,15 @@ struct NativeReload::Scene {
     std::uint32_t fullForm{},emptyForm{};
     std::uint32_t weaponForm{},dropRounds{};
     std::uint64_t weaponGeneration{};
+    const rock::api::weaponparts::ApiV1* parts{};
+    rock::api::OwnerToken partOwner{};
+    std::uint64_t rootKey{};
     WeaponMagazineKey ammoKey;
     std::uint32_t dropReference{};
     bool dropping{},dropFull{};
     float dropElapsed{},dropLoadWait{};
     bool retainedDrop{};
-    bool presentationWarning{};
+    bool presentationWarning{},presentationCaptured{};
     float dropDistance{},dropStartDistance{};
 };
 NativeReload::NativeReload()=default;
@@ -131,8 +134,10 @@ RE::NiAVObject* sourceNode(RE::NiNode* root,OwnerToken owner,const weaponparts::
     RE::NiAVObject* object=root;
     while(count) {
         auto* node=object?object->IsNode():nullptr;const auto index=indices[--count];
-        if(!node||index>=node->children.size())return nullptr;
-        const auto slot=static_cast<decltype(node->children.size())>(index);
+        // NiTArray's size is the number of live children, not the last slot.
+        // Provider paths preserve actual slots, including holes left by parts.
+        if(!node||index>=node->children.capacity())return nullptr;
+        const auto slot=static_cast<decltype(node->children.capacity())>(index);
         if(!node->children[slot]||node->children[slot]->parent!=node)return nullptr;
         object=node->children[slot].get();
     }
@@ -273,24 +278,32 @@ bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags,const
     auto next=*state;next.mechanism=mechanism;next.rounds=rounds;next.flags=flags|(state->flags&ReserveSeparated);if(!next.valid())return false;*state=next;reserve::renew(scene_->weaponForm);return true;
 }
 bool NativeReload::ammunitionBound() const noexcept {return scene_&&ammo_&&ammo_->find(scene_->ammoKey);}
-void NativeReload::capturePresentation(const Profile& profile) noexcept {
+void NativeReload::capturePresentation(const Profile& profile,std::span<const std::uint64_t> trackKeys) noexcept {
     if(!scene_||!ammunitionBound())return;
     auto& s=*scene_;auto* root=s.weaponRoot.get();if(!root)return;
     loose_presentation::contract::ItemState state;
+    char instanceName[32]{};std::snprintf(instanceName,sizeof(instanceName),"Weapon  (%08X)",s.weaponForm);
     std::array<RE::NiAVObject*,loose_presentation::contract::kMaxItemParts> nodes{};
-    bool complete=true;
+    bool complete=true;const char* failure="none";const char* failedNode="";std::uint64_t failedSource{};
+    const auto reject=[&](const char* reason,RE::NiAVObject* node=nullptr) {
+        if(complete){failure=reason;failedNode=node&&node->name.c_str()?node->name.c_str():"";}
+        complete=false;
+    };
     const auto append=[&](RE::NiAVObject* node) {
         if(!node||node==root||std::find(nodes.begin(),nodes.begin()+state.count,node)!=nodes.begin()+state.count)return;
-        if(state.count==nodes.size()){complete=false;return;}
+        // This wrapper registers the whole model in the actor's Weapon frame.
+        // A dropped reference owns its own placement; only its parts persist.
+        if(node->name.c_str()&&!std::strcmp(node->name.c_str(),instanceName))return;
+        if(state.count==nodes.size()){reject("part-count",node);return;}
         std::array<RE::NiAVObject*,64> reverse{};std::size_t depth{};
         for(auto* at=node;at&&at!=root;at=at->parent) {
-            if(depth==reverse.size()){complete=false;return;}reverse[depth++]=at;
+            if(depth==reverse.size()){reject("parent-depth",node);return;}reverse[depth++]=at;
         }
-        if(!depth||reverse[depth-1]->parent!=root){complete=false;return;}
+        if(!depth||reverse[depth-1]->parent!=root){reject("foreign-parent",node);return;}
         auto& part=state.parts[state.count];std::size_t used{};
         for(std::size_t i=depth;i>0;--i) {
-            const auto* name=reverse[i-1]->name.c_str();if(!name||!*name){complete=false;return;}
-            const auto bytes=std::strlen(name);if(used+bytes+1>=sizeof(part.path)){complete=false;return;}
+            const auto* name=reverse[i-1]->name.c_str();if(!name||!*name){reject("unnamed-parent",node);return;}
+            const auto bytes=std::strlen(name);if(used+bytes+1>=sizeof(part.path)){reject("path-length",node);return;}
             if(used)part.path[used++]='/';std::memcpy(part.path+used,name,bytes);used+=bytes;part.path[used]=0;
         }
         part.local=copy(node->local);part.hidden=node->GetAppCulled()?1u:0u;
@@ -304,24 +317,25 @@ void NativeReload::capturePresentation(const Profile& profile) noexcept {
     for(std::size_t i=0;i<s.excludedCount;++i)appendChain(s.excludedNodes[i]);
     for(std::size_t i=0;i<s.parkedCount;++i)appendChain(s.parked[i].get());
     for(auto index:profile.slideTracks) {
-        const auto& track=profile.tracks[index];std::string_view path=track.runtimePath.empty()?track.path:track.runtimePath;
-        if(path.starts_with("Weapon/"))path.remove_prefix(7);
-        RE::NiAVObject* at=root;
-        for(unsigned depth=0;at&&!path.empty()&&depth<64;++depth) {
-            const auto split=path.find('/');auto* parent=at->IsNode();RE::NiAVObject* next{};
-            if(parent)for(const auto& child:parent->children)if(child&&child->name.c_str()&&path.substr(0,split)==child->name.c_str()) {
-                if(next){complete=false;next=nullptr;break;}next=child.get();
-            }
-            at=next;if(split==path.npos)break;path.remove_prefix(split+1);
-        }
-        if(!at){complete=false;break;}appendChain(at);
+        // Use the same current-generation identity that drives this part.
+        // Authored animation paths can omit native NIF wrapper parents.
+        const auto key=index<trackKeys.size()?trackKeys[index]:0;
+        auto* at=s.parts&&key?sourceNode(root,s.partOwner,*s.parts,s.weaponGeneration,key,s.rootKey):nullptr;
+        if(!at){failedSource=key;reject("bound-source-unavailable");break;}
+        appendChain(at);
     }
-    if(complete)loose_presentation::publish(s.ammoKey,state);
+    if(complete) {
+        loose_presentation::publish(s.ammoKey,state);
+        if(!s.presentationCaptured) {
+            s.presentationCaptured=true;
+            spdlog::info("Loose weapon presentation captured weapon={:08X} owner={:08X} unique={} parts={} generation={}",s.weaponForm,s.ammoKey.owner,s.ammoKey.unique,state.count,s.weaponGeneration);
+        }
+    }
     else {
         loose_presentation::move(s.ammoKey,{s.ammoKey.weapon,0,0});
         if(!s.presentationWarning) {
             s.presentationWarning=true;
-            spdlog::warn("Loose weapon presentation capture incomplete weapon={:08X} parts={}; missing/ambiguous path or description capacity exceeded",s.weaponForm,state.count);
+            spdlog::warn("Loose weapon presentation capture incomplete weapon={:08X} parts={} stage={} node='{}' source={} rootSource={} generation={}",s.weaponForm,state.count,failure,failedNode,failedSource,s.rootKey,s.weaponGeneration);
         }
     }
 }
@@ -443,6 +457,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     const auto emptyKey=p.sharedBody?fullKey:resolveSource(p.emptyPath,weapon,generation,sources);
     if(!root||!world)return reject("native first-person/world root unavailable or ambiguous");
     if(!rootKey||!fullKey||!emptyKey)return reject("native magazine source keys unavailable or ambiguous");
+    s.parts=&api;s.partOwner=owner;s.rootKey=rootKey;
     auto* full=sourceNode(root,owner,api,generation,fullKey,rootKey);
     auto* empty=sourceNode(root,owner,api,generation,emptyKey,rootKey);
     if(!full||!empty||!full->IsNode()||!empty->IsNode()||!full->name.c_str()||!empty->name.c_str()||sourceLeaf(p.fullPath)!=full->name.c_str()||sourceLeaf(p.emptyPath)!=empty->name.c_str())return reject("catalog child path does not match native magazine scene");
