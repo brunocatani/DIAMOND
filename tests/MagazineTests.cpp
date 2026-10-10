@@ -1,4 +1,6 @@
 #include "Magazine.h"
+#include "MagazinePartLookup.h"
+#include <memory>
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -33,7 +35,29 @@ void nearPoint(const Point& runtime,const Point& authoring) {
     }
 }
 }
+namespace {
+struct PartNode {
+    std::string name;PartNode* parent{};std::vector<std::unique_ptr<PartNode>> children;
+    PartNode* IsNode(){return this;}
+    PartNode* add(std::string value){auto p=std::make_unique<PartNode>();p->name=std::move(value);p->parent=this;auto* raw=p.get();children.push_back(std::move(p));return raw;}
+};
+void replacementMagazineParts() {
+    // Pipe replacer: the live physical branch is Extra3/P-Mag, while the
+    // saved optional pose list includes Magazine and its unrelated children.
+    PartNode root;root.name="WeaponExtra3";auto* mount=root.add("P-Mag");auto* body=mount->add("PipeRifle45Mag:0");bool absent{};
+    MagazineProfile::Part part;part.name="WeaponMagazine";
+    assert(!magazinePart(&root,part,&absent)&&absent);
+    part.name="WeaponMagazineChild1";assert(!magazinePart(&root,part,&absent)&&absent);
+    part.name="PipeRifle45Mag:0";assert(magazinePart(&root,part,&absent)==body&&!absent);
+    part.path="WeaponExtra3/P-Mag/PipeRifle45Mag:0";assert(magazinePart(&root,part,&absent)==body&&!absent);
+    part.path="WeaponExtra3/RemovedHelper/PipeRifle45Mag:0";assert(!magazinePart(&root,part,&absent)&&absent);
+    part.path.clear();mount->add("PipeRifle45Mag:0");assert(!magazinePart(&root,part,&absent)&&!absent);
+    part.path="WeaponExtra3/P-Mag/PipeRifle45Mag:0";assert(!magazinePart(&root,part,&absent)&&!absent);
+    mount->children.pop_back();body->parent=&root;assert(!magazinePart(&root,part,&absent)&&!absent);
+}
+}
 int main(int argc,char** argv) {
+    replacementMagazineParts();
     assert(argc==2);const auto profiles=loadMagazines(argv[1]);assert(profiles.size()==7);
     std::ifstream input(argv[1]);nlohmann::json exported;input>>exported;
     auto logical=exported;
