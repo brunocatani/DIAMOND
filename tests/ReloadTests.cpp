@@ -717,7 +717,7 @@ int main(int argc,char** argv) {
         // Last round: manual bolts stay closed/spent; self-loading bolts catch.
         rounds=0;step();repeat(30);assert(slide.locked()==!manual&&rightGate);
         if(!manual) {
-            const auto dry=played("dry");triggerHeld=true;step();repeat(8);assert(played("dry")==dry);triggerHeld=false;step();
+            const auto dry=played("dry");triggerHeld=true;step();repeat(8);if(soundProfile)assert(played("dry")==dry+1);assert(slide.locked());triggerHeld=false;step();
             if(profile.mechanism==Mechanism::ChargingHandle) {
                 const auto release=played("bolt-release"),forward=played("forward");
                 grip=true;pull(0);step();pull(.4f);step();grip=false;repeat(30);
@@ -767,7 +767,8 @@ int main(int argc,char** argv) {
         reloadHeld=true;step();reloadHeld=false;repeat(5);
         const auto dryBefore=played("dry");triggerHeld=true;rounds=0;step();repeat(30);assert(played("dry")==dryBefore);triggerHeld=false;step();
         if(manual){grip=true;pull(0);step();pull(.51f);repeat(45);pull(.49f);step();grip=false;repeat(45);}
-        assert(!reload.ammo().chambered&&slide.boltProgress()==0);
+        assert(!reload.ammo().chambered&&slide.boltProgress()==(manual?0.f:1.f));
+        assert(slide.locked()==!manual);
         triggerHeld=true;step();repeat(20);if(soundProfile)assert(played("dry")==dryBefore+1);
         triggerHeld=false;step();triggerHeld=true;step();if(soundProfile)assert(played("dry")==dryBefore+2);triggerHeld=false;step();
         slide.clear();assert(reload.clear()&&!paperLease&&!inputLease&&!contactLease);
@@ -901,11 +902,19 @@ int main(int argc,char** argv) {
     assert(std::count(playedSounds.begin(),playedSounds.end(),0x1dacd)==dryBeforeShot); // last live shot is not a dry click
     triggerHeld=false;step();
     assert(reload.ammo().magazine==0&&!reload.ammo().chambered);
+    assert(slide.locked()); // A real retained-round shot catches without a magazine.
+    reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();assert(!slide.locked());
     // An empty full manual pull stays back, including over-pull and release.
     ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();
     hand=transform(sampleSlide(profile,profile.slideTrack,1));step();assert(slide.locked());
     for(int k=0;k<3;++k)hand.translate[k]+=hand.translate[k]-transform(sampleSlide(profile,profile.slideTrack,0)).translate[k];
     step();grip=false;for(int i=0;i<30;++i)step();assert(slide.locked()&&rightGate&&rounds==0);
+    if(soundProfile){
+        const auto dry=played("dry");triggerHeld=true;step();for(int i=0;i<20;++i)step();
+        assert(played("dry")==dry+1&&slide.locked()&&rounds==0);
+        triggerHeld=false;step();triggerHeld=true;step();assert(played("dry")==dry+2);
+        triggerHeld=false;step();
+    }
     reloadHeld=true;step();reloadHeld=false;for(int i=0;i<30;++i)step();assert(!slide.locked()&&!slide.active()&&rightGate&&rounds==0);
     // Repeating the empty gesture re-latches; explicit release cannot create ammo.
     ++gripSequence;grip=true;hand=transform(sampleSlide(profile,profile.slideTrack,0));step();

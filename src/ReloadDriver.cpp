@@ -366,7 +366,7 @@ bool ReloadDriver::captureForSave(const SlideDriver& slide) noexcept {
     const bool present=magazine_.phase()==MagazinePhase::Seated,manual=slide.mechanism()==Mechanism::ManualBolt;
     bool chamber=chambered_,spent=spentCase_;
     if(count<lastCount_){if(manual){chamber=false;spent=true;}else chamber=!cellLever_&&!openBolt_&&present&&count>0;}
-    const bool caught=slide.locked()||(!openBolt_&&!manual&&slide.catchesLastShot()&&present&&!count&&!emptyLatched_);
+    const bool caught=slide.locked()||(!openBolt_&&!manual&&slide.catchesLastShot()&&count<lastCount_&&!count&&!emptyLatched_);
     const auto rounds=present?count-(chamber&&count?1u:0u):0u;
     const auto flags=(chamber?Chamber:0u)|(present?Installed:0u)|(spent?SpentCase:0u)|
         (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(caught?CatchOpen:0u);
@@ -689,7 +689,8 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     if(!native_.count(binding_.weaponForm,count))return fail("native equipped ammunition unavailable",slide);
     if(count!=lastCount_)spdlog::info("Reload native count: {} -> {} magazinePhase={} chamber={} locked={}",lastCount_,count,static_cast<unsigned>(magazine_.phase()),chambered_,slide.locked());
     const bool manualBolt=slide.mechanism()==Mechanism::ManualBolt;
-    if(count<lastCount_) {
+    const bool shot=count<lastCount_;
+    if(shot) {
         slide.shot();
         if(cellLever_){chambered_=spentCase_=false;}
         else if(manualBolt){chambered_=false;spentCase_=true;cycleArmed_=feedOnClose_=false;}
@@ -704,9 +705,9 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     // A positive load rearms last-round catching. Explicitly releasing an
     // empty catch stays closed until a new load or a fresh manual rack.
     if(count>0)emptyLatched_=false;
-    if(!cellLever_&&!openBolt_&&!manualBolt&&slide.catchesLastShot()&&magazine_.phase()==MagazinePhase::Seated&&count==0&&!emptyLatched_) {
+    if(!cellLever_&&!openBolt_&&!manualBolt&&slide.catchesLastShot()&&shot&&count==0&&!emptyLatched_) {
         slide.lockOpen();emptyLatched_=true;manualLock_=false;chambered_=false;feedOnClose_=false;
-        spdlog::info("Reload: empty magazine; full slide/barrel group locked open");
+        spdlog::info("Reload: last shot; full slide/barrel group locked open");
     }
     weaponparts::SourcePoseV1 anchor;
     if(api_.slide.parts->querySourcePose(api_.slide.owner,binding_.generation,binding_.anchorKey,&anchor)!=Status::Ok||!validTransform(anchor.world))return fail("magazine weapon frame unavailable",slide);
