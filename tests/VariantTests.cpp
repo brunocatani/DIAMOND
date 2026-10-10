@@ -22,6 +22,17 @@ int main(int argc,char** argv) {
             std::snprintf(sources[1].name,sizeof(sources[1].name),"Weapon  (%08X)",form);
             constexpr auto path="Weapon/WeaponOptics2/Optics2Helper";
             assert(diamond::resolveSource(path,form,77,sources)==6);
+            bool absent=true;
+            assert(diamond::resolveSource(path,form,77,sources,&absent)==6&&!absent);
+            assert(!diamond::resolveSource("Weapon/WeaponOptics2/RemovedHelper",form,77,sources,&absent)&&absent);
+            assert(!diamond::resolveSource(path,form,78,sources,&absent)&&!absent);
+            for(const auto* bone:{"WeaponExtra4","WeaponMagazineChild1"}) {
+                std::strcpy(sources[4].name,bone);
+                const auto custom=std::string("Weapon/")+bone+"/Optics2Helper";
+                assert(diamond::resolveSource(custom,form,77,sources)==6);
+            }
+            std::strcpy(sources[4].name,"WeaponOptics2");
+
             assert(!diamond::resolveSource(path,form+1,77,sources));
             assert(!diamond::resolveSource(path,form,78,sources));
             std::strcpy(sources[3].name,"WrongMount");
@@ -30,7 +41,7 @@ int main(int argc,char** argv) {
             assert(!diamond::resolveSource("Weapon/Optics2Helper",form,77,sources));
             auto ambiguous=std::vector<weaponparts::SourceV1>(sources.begin(),sources.end());
             auto duplicate=sources.back();duplicate.sourceKey=7;ambiguous.push_back(duplicate);
-            assert(!diamond::resolveSource(path,form,77,ambiguous));
+            assert(!diamond::resolveSource(path,form,77,ambiguous,&absent)&&!absent);
         }
         std::cout<<"PASS magazine-mounted spare: four live weapon identities, wrong mounts, generations and ambiguity\n";
         return 0;

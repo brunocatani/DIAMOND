@@ -139,8 +139,8 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::map<s
                 const auto& object=found->second;
                 if(models.insert(object.identity.model).second)
                     require(fileExists(filePath(dataRoot/"Meshes",object.identity.model)),"Finished magazine model is missing");
-                if(full){magazine->fullForm=object.identity.form;magazine->expectedFullModel=object.identity.model;magazine->expectedFullName=object.identity.name;}
-                else {magazine->emptyForm=object.identity.form;magazine->expectedEmptyModel=object.identity.model;magazine->expectedEmptyName=object.identity.name;}
+                if(full){magazine->fullForm=object.identity.form;magazine->expectedFullModel=object.identity.model;}
+                else {magazine->emptyForm=object.identity.form;magazine->expectedEmptyModel=object.identity.model;}
             }
         }
         if(item.contains("sounds")){entry.sounds=parseSounds(resolve(item.at("sounds")));validateSoundCoverage(entry.profile,entry.sounds);}

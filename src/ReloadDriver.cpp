@@ -33,8 +33,9 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
         spdlog::warn("Magazine source binding failed: weapon={:08X} magazine={:06X} full={} empty={} paths='{}'/'{}'",
             binding.weaponForm,profile.record.localId,magazineSources_[0],magazineSources_[1],profile.fullPath,profile.emptyPath);return false;
     }
-    parkedMagazineSource_=profile.parkedMagazinePath.empty()?0:resolveSource(profile.parkedMagazinePath,binding.weaponForm,binding.generation,sources);
-    if(!profile.parkedMagazinePath.empty()&&!parkedMagazineSource_) {
+    bool spareAbsent{};
+    parkedMagazineSource_=profile.parkedMagazinePath.empty()?0:resolveSource(profile.parkedMagazinePath,binding.weaponForm,binding.generation,sources,&spareAbsent);
+    if(!profile.parkedMagazinePath.empty()&&!parkedMagazineSource_&&!spareAbsent) {
         spdlog::warn("Magazine spare binding failed: weapon={:08X} magazine={:06X} path='{}' missing or ambiguous",
             binding.weaponForm,profile.record.localId,profile.parkedMagazinePath);return false;
     }

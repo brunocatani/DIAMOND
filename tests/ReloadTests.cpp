@@ -316,6 +316,13 @@ int main(int argc,char** argv) {
         assert(!resolveSource("Weapon/MagHelperRotate/MagHelper",binding.weaponForm,binding.generation,sources));
         assert(resolveSource(mag.parkedMagazinePath,binding.weaponForm,binding.generation,sources)==801);
     }
+    {
+        auto optional=mag;optional.parkedMagazinePath="Weapon/RemovedSpare";
+        assert(reload.bind(optional,binding,sources,soundProfile));
+        assert(reload.clear());
+        optional.parkedMagazinePath="Weapon/WrongParent/WeaponOptics2";
+        assert(!reload.bind(optional,binding,sources,soundProfile));
+    }
     const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources,soundProfile));slide.externalControl(true);};
     const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto palm=hand;palm.translate[0]+=5;auto event=reload.update(frame,test::paper,slide,pouchGrab,retainedTest?&palm:nullptr);
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;

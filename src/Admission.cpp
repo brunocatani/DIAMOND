@@ -100,13 +100,14 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
     return standard>=0?standard:any;
 }
 std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
-    std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {
+    std::span<const rock::api::weaponparts::SourceV1> sources,bool* absent) noexcept {
+    if(absent)*absent=false;
     if(path.empty()||!generation)return 0;
     const auto name=[](const auto& node){
         const auto end=std::find(std::begin(node.name),std::end(node.name),'\0');
         return std::string_view(node.name,static_cast<std::size_t>(end-std::begin(node.name)));
     };
-    const auto attachmentWrapper=[weaponForm](std::string_view value,std::string_view expected,std::string_view childBone) {
+    const auto attachmentWrapper=[weaponForm](std::string_view value,std::string_view expected) {
         // The observed native Glock assembly retains these attachment frames
         // between HKX bones. Skip only this contract, never arbitrary ancestors
         // or another animated bone. The instance wrapper must name this weapon.
@@ -114,30 +115,23 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
         if(expected!="Weapon")return false;
         if(value=="WEAPON")return true; // Native receiver-model wrapper, beneath the animated Weapon frame.
         if(value=="P-Receiver")return true;
-        // MCPR's separate bolt NIF is mounted below P-Bolt. Only its
-        // observed operating siblings may cross this attachment wrapper.
-        if(value=="P-Bolt")return childBone=="WeaponBolt"||childBone=="WeaponExtra1"||childBone=="WeaponExtra2";
-        // G3 magazine NIFs also carry their native reload spare under
-        // WeaponOptics2. Preserve that bone and helper ancestry across P-Mag.
-        if(value=="P-Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3"||childBone=="WeaponOptics2";
-        // MK18 mounts these separate NIF roots beneath the receiver's WEAPON.
-        if(value=="Mag")return childBone=="WeaponMagazine"||childBone=="WeaponExtra3";
-        if(value=="ChargingHandle")return childBone=="WeaponExtra1";
-        // Native MK18 attachment assembly renames the handle root to its
-        // connection slot. The driven bone and complete ancestry still match.
-        if(value=="P-ModChargingHandle")return childBone=="WeaponExtra1";
+        // Assembly slots are structural wrappers, not a whitelist of which
+        // animation bone a mod may place inside them. Require the complete
+        // authored bone/helper chain and a unique current weapon match below.
+        if(value=="P-Bolt"||value=="P-Mag"||value=="Mag"||
+            value=="ChargingHandle"||value=="P-ModChargingHandle")return true;
         if(!value.starts_with("Weapon  (")||value.size()!=18||value.back()!=')')return false;
         std::uint32_t form{};const auto* first=value.data()+9;const auto* last=value.data()+17;
         const auto parsed=std::from_chars(first,last,form,16);
         return parsed.ec==std::errc{}&&parsed.ptr==last&&form==weaponForm;
     };
     const auto leaf=path.substr(path.find_last_of('/')==std::string_view::npos?0:path.find_last_of('/')+1);
+    if(absent)*absent=std::none_of(sources.begin(),sources.end(),[&](const auto& source){return name(source)==leaf;});
     std::uint64_t result=0;
     for(const auto& source:sources) {
         if(source.weaponGenerationKey!=generation||!source.sourceKey||name(source)!=leaf)continue;
         auto remaining=path;
         const auto* node=&source;
-        std::string_view childBone;
         bool matched=false;
         // Source path depth is bounded independently of a malformed/cyclic catalog.
         for(std::size_t depth=0;depth<64&&node;++depth) {
@@ -145,9 +139,8 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
             const auto component=separator==std::string_view::npos?remaining:remaining.substr(separator+1);
             if(name(*node)==component) {
                 if(separator==std::string_view::npos){matched=true;break;}
-                childBone=component;
                 remaining=remaining.substr(0,separator);
-            }else if(!attachmentWrapper(name(*node),component,childBone))break;
+            }else if(!attachmentWrapper(name(*node),component))break;
             const auto parentKey=node->parentKey;
             node=nullptr;
             for(const auto& parent:sources)if(parent.sourceKey==parentKey&&parent.weaponGenerationKey==generation){

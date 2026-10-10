@@ -34,8 +34,9 @@ namespace diamond {
         std::span<const rock::api::weaponparts::SourceV1>) noexcept;
 
     // Catalog keys are valid only for the exact generation supplied. Duplicate
-    // native paths fail closed. Only the observed Glock attachment wrappers
-    // may separate HKX bones; never choose the first similarly named node.
+    // native paths fail closed. Known attachment wrappers may separate HKX
+    // bones; never skip an animated bone or choose the first named node.
+    // absent is true only when no catalog node has the requested leaf name.
     std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
-        std::span<const rock::api::weaponparts::SourceV1> sources) noexcept;
+        std::span<const rock::api::weaponparts::SourceV1> sources,bool* absent=nullptr) noexcept;
 }

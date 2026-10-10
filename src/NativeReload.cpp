@@ -203,7 +203,8 @@ RE::NiAVObject* magazinePart(RE::NiAVObject* root,const MagazineProfile::Part& p
     }
     return match;
 }
-RE::NiAVObject* magazinePiece(RE::NiAVObject* root,std::string_view path) noexcept {
+RE::NiAVObject* magazinePiece(RE::NiAVObject* root,std::string_view path,bool* absent=nullptr) noexcept {
+    if(absent)*absent=false;
     // The profile parser validates the root name. Cloning can rename that root;
     // every descendant component must still match uniquely in either tree.
     path.remove_prefix(path.find('/')+1);auto* object=root;unsigned depth=0;
@@ -213,7 +214,8 @@ RE::NiAVObject* magazinePiece(RE::NiAVObject* root,std::string_view path) noexce
         for(const auto& child:parent->children)if(child&&child->name.c_str()&&part==child->name.c_str()) {
             if(object||child->parent!=parent)return nullptr;object=child.get();
         }
-        if(slash==std::string_view::npos)return object&&object->IsTriShape()?object:nullptr;
+        if(!object){if(absent)*absent=true;return nullptr;}
+        if(slash==std::string_view::npos)return object->IsTriShape()?object:nullptr;
         path.remove_prefix(slash+1);
     }
     return nullptr;
@@ -395,13 +397,13 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         if(live!=p.capacity)spdlog::info("Magazine capacity from the live weapon: {} (pack {})",live,p.capacity);
     }else s.capacity=p.capacity;s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
     s.emptyForm=loadedFormID<RE::TESForm>(*handler,p.emptyForm);s.profile=&p;s.sharedBody=p.sharedBody;
-    const auto matches=[](RE::TESObjectMISC* object,const std::string& model,const std::string& name){
-        return object&&(model.empty()||modelPathMatches(model,object->model.c_str()))&&(name.empty()||name==object->fullName.c_str());
+    const auto matches=[](RE::TESObjectMISC* object,const std::string& model){
+        return object&&(model.empty()||modelPathMatches(model,object->model.c_str()));
     };
     for(const auto formId:{s.fullForm,s.emptyForm}) {
         auto* form=RE::TESForm::GetFormByID(formId);
         const bool full=formId==s.fullForm;
-        if(!form||!matches(form->As<RE::TESObjectMISC>(),full?p.expectedFullModel:p.expectedEmptyModel,full?p.expectedFullName:p.expectedEmptyName))return reject("physical magazine record is missing or differs from its generated binding");
+        if(!form||!matches(form->As<RE::TESObjectMISC>(),full?p.expectedFullModel:p.expectedEmptyModel))return reject("physical magazine record is missing or differs from its generated binding");
     }
     auto* player=RE::PlayerCharacter::GetSingleton();
     auto* root=findWeapon(player->firstPerson3D.get());
@@ -431,16 +433,20 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     s.weaponRoot.reset(root);s.worldRoot.reset(world);s.full.reset(full);s.empty.reset(empty);
     s.fullCulled=full->GetAppCulled();s.emptyCulled=empty->GetAppCulled();
     for(bool fullBody:{true,false})for(const auto& path:fullBody?p.excludedFullPieces:p.excludedEmptyPieces) {
-        auto* node=magazinePiece(fullBody?full:empty,path);if(!node)return reject("excluded magazine piece is absent, ambiguous or not a rigid surface");
+        bool absent{};auto* node=magazinePiece(fullBody?full:empty,path,&absent);
+        if(absent)continue;
+        if(!node)return reject("excluded magazine piece is ambiguous or not a rigid surface");
         if(std::find(s.excludedNodes.begin(),s.excludedNodes.begin()+s.excludedCount,node)!=s.excludedNodes.begin()+s.excludedCount)continue;
         if(s.excludedCount==s.excludedNodes.size())return reject("too many excluded magazine pieces");
         s.excludedNodes[s.excludedCount]=node;s.excludedCulled[s.excludedCount++]=node->GetAppCulled();
     }
     if(!p.parkedMagazinePath.empty()) {
-        const auto key=resolveSource(p.parkedMagazinePath,weapon,generation,sources);
+        bool absent{};const auto key=resolveSource(p.parkedMagazinePath,weapon,generation,sources,&absent);
         auto* parked=key?sourceNode(root,owner,api,generation,key,rootKey):nullptr;
-        if(!parked||parked==full||parked==empty)return reject("native spare magazine is missing or aliases the physical body");
-        s.parked.reset(parked);s.parkedCulled=parked->GetAppCulled();
+        if(!absent) {
+            if(!parked||parked==full||parked==empty)return reject("native spare magazine is unresolved or aliases the physical body");
+            s.parked.reset(parked);s.parkedCulled=parked->GetAppCulled();
+        }
     }
     spdlog::info("Magazine native admission: source={} emptySource={} cloning",fullKey,emptyKey);
     RE::NiCloningProcess process{};process.copyType=RE::NiCloningProcess::CopyType::kCopyExact;process.scale={1,1,1};
@@ -510,7 +516,10 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     }
     spdlog::info("Magazine native clone prepared: nodes={} parts={}; initializing VR visibility",s.cloneCount,p.parts.size());
     for(bool fullBody:{true,false})for(const auto& path:fullBody?p.excludedFullPieces:p.excludedEmptyPieces) {
-        auto* node=magazinePiece(fullBody?s.clone.get():s.emptyClone.get(),path);if(!node)return reject("excluded magazine piece is missing from extraction clone");setCull(node,true);
+        bool absent{};auto* piece=magazinePiece(fullBody?s.clone.get():s.emptyClone.get(),path,&absent);
+        if(absent)continue;
+        if(!piece)return reject("excluded magazine piece is ambiguous or invalid in extraction clone");
+        setCull(piece,true);
     }
     setCull(s.clone.get(),true);
     setCull(s.emptyClone.get(),true);

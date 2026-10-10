@@ -122,7 +122,7 @@ int main(int argc,char** argv) {
         }
         for(const auto& magazine:entry.magazines) {
             for(const auto& form:{magazine.fullForm,magazine.emptyForm})assert(form.plugin=="diamond_generated.esp"&&forms.insert(form.localId).second);
-            assert(!magazine.expectedFullModel.empty()&&!magazine.expectedEmptyModel.empty()&&!magazine.expectedFullName.empty());
+            assert(!magazine.expectedFullModel.empty()&&!magazine.expectedEmptyModel.empty());
         }
         variants+=entry.profile.variants.size();magazines+=entry.magazines.size();
     }
