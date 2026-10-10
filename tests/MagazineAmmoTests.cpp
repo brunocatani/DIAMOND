@@ -113,9 +113,12 @@ int main() {
         assert(state->mechanism.operating==1&&state->mechanism.manualTarget==1);
         assert(dropped->find(other)->rounds==17);
         // Same native ID on pickup must restore; a different inventory ID must too.
-        assert(dropped->changeIdentity(loose,first.key));
+        assert(!dropped->recoverPickup(first.key.weapon,loose.owner,0x14,7,2));
+        assert(!dropped->recoverPickup(first.key.weapon,loose.owner,0x14,0,1));
+        assert(dropped->recoverPickup(first.key.weapon,loose.owner,0x14,7,1));
+        assert(!dropped->recoverPickup(first.key.weapon,loose.owner,0x14,7,1));
         assert(dropped->find(first.key)->mechanism.operating==1&&!(dropped->find(first.key)->flags&Installed));
-        second.key.unique=44;assert(dropped->changeIdentity(other,second.key));
+        second.key.unique=44;assert(dropped->recoverPickup(second.key.weapon,other.owner,0x14,44,1));
         assert(dropped->find(second.key)->rounds==17);
         assert(dropped->changeIdentity(first.key,loose));
         assert(dropped->changeIdentity(loose,{first.key.weapon,0,0}));

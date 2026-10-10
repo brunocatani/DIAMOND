@@ -81,6 +81,12 @@ public:
         if(after.valid()){saved.key=after;if(!add(saved))available=false;}
         return true;
     }
+    bool recoverPickup(std::uint32_t weapon,std::uint32_t reference,std::uint32_t container,std::uint32_t unique,std::int32_t count) noexcept {
+        // ContainerChanged carries the exact consumed world reference even
+        // when pickup preserves ExtraUniqueID and emits no identity change.
+        if(!reference||!container||!unique||count!=1)return false;
+        return changeIdentity({weapon,reference,0},{weapon,container,unique});
+    }
     void clear() noexcept {worldCount_=weaponCount_=0;available=true;}
 private:
     std::array<MagazineRounds,kWorldLimit> world_{};
