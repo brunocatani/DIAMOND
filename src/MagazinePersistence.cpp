@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "MagazinePersistence.h"
 #include "MagazineArchive.h"
+#include "LoosePresentation.h"
 #include <RE/Bethesda/Events.h>
 #include <spdlog/spdlog.h>
 #include <Windows.h>
@@ -69,6 +70,7 @@ struct MagazinePersistence::IdentityEvents : RE::BSTEventSink<IdentityEvent>, RE
     std::array<RE::TESContainerChangedEvent,64> pickupSamples{};
     std::size_t pickupSampleCount{};
     RE::BSEventNotifyControl ProcessEvent(const IdentityEvent& value,RE::BSTEventSource<IdentityEvent>*) noexcept override {
+        loose_presentation::move({value.weapon,value.oldOwner,value.oldId},{value.weapon,value.newOwner,value.newId});
         // Native notifications may run on a transfer/VM thread. Never touch
         // engine objects or the ledger while the event source is dispatching.
         std::scoped_lock lock(mutex);
@@ -179,6 +181,7 @@ void MagazinePersistence::save(const F4SE::SerializationInterface* api) noexcept
         {std::scoped_lock lock(instance->mutex_);instance->identities_->apply(instance->ammo_,true);*copy=instance->ammo_;}
         const auto world=copy->world();const auto weapons=copy->weapons();
         const bool ok=magazine_archive::save(*copy,[&](auto type,auto version,const void* data,std::uint32_t bytes){return api->WriteRecord(type,version,data,bytes);});
+        loose_presentation::save(*api);
         if(!ok)spdlog::error("Magazine ammunition serialization write failed");
         else spdlog::info("Saved magazine ammunition: loose={} weapons={}",world.size(),weapons.size());
     }catch(...){try{spdlog::error("Magazine ammunition save failed");}catch(...) {}}
@@ -187,7 +190,14 @@ void MagazinePersistence::load(const F4SE::SerializationInterface* api) noexcept
     try {
         if(!api||!instance)return;
         auto loaded=std::make_unique<MagazineAmmo>();
-        magazine_archive::load(*loaded,[&](auto& type,auto& revision,auto& length){return api->GetNextRecordInfo(type,revision,length);},
+        loose_presentation::clear();
+        magazine_archive::load(*loaded,[&](auto& type,auto& revision,auto& length){
+            for(unsigned n=0;n<MagazineAmmo::kWeaponLimit+64;++n) {
+                if(!api->GetNextRecordInfo(type,revision,length))return false;
+                if(!loose_presentation::loadRecord(*api,type,revision,length))return true;
+            }
+            return false;
+        },
             [&](void* data,std::size_t bytes){return api->ReadRecordData(data,static_cast<std::uint32_t>(bytes));},
             [&](std::uint32_t& form){return resolve(*api,form);});
         if(!loaded->available)spdlog::error("Magazine ammunition save data invalid; physical reload/supply disabled to avoid refilling unknown magazines");
@@ -196,6 +206,7 @@ void MagazinePersistence::load(const F4SE::SerializationInterface* api) noexcept
     }catch(...){if(instance){std::scoped_lock lock(instance->mutex_);instance->ammo_.available=false;++instance->epoch_;}try{spdlog::error("Magazine ammunition load failed");}catch(...) {}}
 }
 void MagazinePersistence::revert(const F4SE::SerializationInterface*) noexcept {
+    loose_presentation::clear();
     if(!instance)return;std::scoped_lock lock(instance->mutex_);instance->identities_->clear();instance->ammo_.clear();++instance->epoch_;
 }
 }

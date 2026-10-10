@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "Runtime.h"
+#include "LoosePresentation.h"
 #include "NativeReserve.h"
 #include "NativeAmmoHUD.h"
 #include "NativeMagazineHUD.h"
@@ -92,6 +93,9 @@ bool Runtime::connect() {
     if(rock_.acquire(3,authoredHands_)!=Status::Ok){spdlog::error("ROCK Touch 1.1 is required to retain the inserted magazine grip");rock_.close();return false;}
     partCollision_=&grabLocations_->v1_5.v1_4.v1_3.v1_2;parts_=&partCollision_->v1;
     spdlog::info("ROCK WeaponParts 1.6 connected: authored operating-point capture and nearest-surface binding available");
+    const loose_presentation::contract::Api* itemStates{};
+    if(rock_.acquire(3,itemStates)==Status::Ok)loose_presentation::connect(itemStates,rock_.owner());
+    else spdlog::warn("ROCK WeaponParts 1.7 unavailable; loose weapon presentation cannot be retained");
     const weaponparts::v1_6::Api* magazineParts{};
     if(magazineRock_.owner())magazineRock_.close();
     if(magazineRock_.connect(query,"DIAMOND_Magazines")!=Status::Ok||magazineRock_.acquire(3,magazineParts)!=Status::Ok){magazineRock_.close();rock_.close();return false;}

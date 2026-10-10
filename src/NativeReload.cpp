@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "LoadedFormID.h"
 #include "NativeReload.h"
+#include "LoosePresentation.h"
 #include "NativeCasing.h"
 #include "NativeReserve.h"
 #include "Admission.h"
@@ -40,6 +41,7 @@ struct NativeReload::Scene {
     bool dropping{},dropFull{};
     float dropElapsed{},dropLoadWait{};
     bool retainedDrop{};
+    bool presentationWarning{};
     float dropDistance{},dropStartDistance{};
 };
 NativeReload::NativeReload()=default;
@@ -271,6 +273,58 @@ bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags,const
     auto next=*state;next.mechanism=mechanism;next.rounds=rounds;next.flags=flags|(state->flags&ReserveSeparated);if(!next.valid())return false;*state=next;reserve::renew(scene_->weaponForm);return true;
 }
 bool NativeReload::ammunitionBound() const noexcept {return scene_&&ammo_&&ammo_->find(scene_->ammoKey);}
+void NativeReload::capturePresentation(const Profile& profile) noexcept {
+    if(!scene_||!ammunitionBound())return;
+    auto& s=*scene_;auto* root=s.weaponRoot.get();if(!root)return;
+    loose_presentation::contract::ItemState state;
+    std::array<RE::NiAVObject*,loose_presentation::contract::kMaxItemParts> nodes{};
+    bool complete=true;
+    const auto append=[&](RE::NiAVObject* node) {
+        if(!node||node==root||std::find(nodes.begin(),nodes.begin()+state.count,node)!=nodes.begin()+state.count)return;
+        if(state.count==nodes.size()){complete=false;return;}
+        std::array<RE::NiAVObject*,64> reverse{};std::size_t depth{};
+        for(auto* at=node;at&&at!=root;at=at->parent) {
+            if(depth==reverse.size()){complete=false;return;}reverse[depth++]=at;
+        }
+        if(!depth||reverse[depth-1]->parent!=root){complete=false;return;}
+        auto& part=state.parts[state.count];std::size_t used{};
+        for(std::size_t i=depth;i>0;--i) {
+            const auto* name=reverse[i-1]->name.c_str();if(!name||!*name){complete=false;return;}
+            const auto bytes=std::strlen(name);if(used+bytes+1>=sizeof(part.path)){complete=false;return;}
+            if(used)part.path[used++]='/';std::memcpy(part.path+used,name,bytes);used+=bytes;part.path[used]=0;
+        }
+        part.local=copy(node->local);part.hidden=node->GetAppCulled()?1u:0u;
+        nodes[state.count++]=node;
+    };
+    const auto appendChain=[&](RE::NiAVObject* node) {
+        for(unsigned depth=0;node&&node!=root&&depth<64;++depth,node=node->parent)append(node);
+    };
+    appendChain(s.full.get());if(!s.sharedBody)appendChain(s.empty.get());
+    for(std::size_t i=0;i<s.payloadCount;++i)appendChain(s.payloadNodes[i]);
+    for(std::size_t i=0;i<s.excludedCount;++i)appendChain(s.excludedNodes[i]);
+    for(std::size_t i=0;i<s.parkedCount;++i)appendChain(s.parked[i].get());
+    for(auto index:profile.slideTracks) {
+        const auto& track=profile.tracks[index];std::string_view path=track.runtimePath.empty()?track.path:track.runtimePath;
+        if(path.starts_with("Weapon/"))path.remove_prefix(7);
+        RE::NiAVObject* at=root;
+        for(unsigned depth=0;at&&!path.empty()&&depth<64;++depth) {
+            const auto split=path.find('/');auto* parent=at->IsNode();RE::NiAVObject* next{};
+            if(parent)for(const auto& child:parent->children)if(child&&child->name.c_str()&&path.substr(0,split)==child->name.c_str()) {
+                if(next){complete=false;next=nullptr;break;}next=child.get();
+            }
+            at=next;if(split==path.npos)break;path.remove_prefix(split+1);
+        }
+        if(!at){complete=false;break;}appendChain(at);
+    }
+    if(complete)loose_presentation::publish(s.ammoKey,state);
+    else {
+        loose_presentation::move(s.ammoKey,{s.ammoKey.weapon,0,0});
+        if(!s.presentationWarning) {
+            s.presentationWarning=true;
+            spdlog::warn("Loose weapon presentation capture incomplete weapon={:08X} parts={}; missing/ambiguous path or description capacity exceeded",s.weaponForm,state.count);
+        }
+    }
+}
 bool NativeReload::countForSave(std::uint32_t& output) const noexcept {
     return scene_&&ammunitionBound()&&equippedMagazineKey(scene_->weaponForm,false)==scene_->ammoKey&&count(scene_->weaponForm,output);
 }
@@ -640,10 +694,16 @@ void NativeReload::clear() noexcept {
     sound_.clear();
     if(!scene_)return;
     auto& s=*scene_;
+    // A dropped item's outgoing model can still be ROCK's transition visual.
+    // Its ledger key has moved already; restoring defaults here would refill
+    // that retained model before the loose replacement takes over.
+    const bool retainItemPose=ammo_&&s.ammoKey.valid()&&!ammo_->find(s.ammoKey);
+    if(!retainItemPose) {
     for(std::size_t i=0;i<s.payloadCount;++i)setCull(s.payloadNodes[i],s.payloadCulled[i]);
     for(std::size_t i=0;i<s.excludedCount;++i)setCull(s.excludedNodes[i],s.excludedCulled[i]);
     for(std::size_t i=0;i<s.parkedCount;++i)setCull(s.parked[i].get(),s.parkedCulled[i]);
     if(s.hidden){if(s.full)setCull(s.full.get(),s.fullCulled);if(s.empty&&!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);}
+    }
     if(s.clone&&s.worldRoot&&s.clone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.clone.get(),detached);}
     if(s.emptyClone&&s.worldRoot&&s.emptyClone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.emptyClone.get(),detached);}
     scene_.reset();
