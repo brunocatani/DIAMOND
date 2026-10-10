@@ -94,6 +94,33 @@ int main() {
         assert(typed->available&&typed->find(0xff001100)->rounds==17&&!typed->find(0xff001100)->ammoForm);
         assert(typed->weapons()[0].rounds==item.rounds&&!typed->weapons()[0].ammoForm);
     }
+    {
+        // Native 3E2770 drops inventory identity 14/7 onto world ref/0;
+        // 3E3DD0 later maps that reference back to an inventory stack.
+        auto dropped=std::make_unique<MagazineAmmo>();
+        InstalledMagazine first;first.key={0x0d01ec2e,0x14,7};first.fullForm=100;first.emptyForm=101;
+        first.capacity=30;first.rounds=0;first.flags=Chamber|ReserveSeparated;
+        first.mechanism={1,1,1,MechanismState::Stored|MechanismState::Racked|MechanismState::Ejected};
+        assert(dropped->add(first));
+        auto second=first;second.key.unique=8;second.flags=Installed|ReserveSeparated;second.rounds=17;second.mechanism={};
+        assert(dropped->add(second));
+        const WeaponMagazineKey loose{first.key.weapon,0xff00b2ca,0},other{first.key.weapon,0xff00b2cb,0};
+        assert(dropped->changeIdentity(first.key,loose)&&dropped->find(loose));
+        assert(dropped->changeIdentity(second.key,other)&&dropped->find(other));
+        load(*dropped,save(*dropped),false);assert(dropped->available&&dropped->weapons().size()==2);
+        const auto* state=dropped->find(loose);
+        assert(state&&!state->rounds&&!(state->flags&Installed)&&(state->flags&Chamber));
+        assert(state->mechanism.operating==1&&state->mechanism.manualTarget==1);
+        assert(dropped->find(other)->rounds==17);
+        // Same native ID on pickup must restore; a different inventory ID must too.
+        assert(dropped->changeIdentity(loose,first.key));
+        assert(dropped->find(first.key)->mechanism.operating==1&&!(dropped->find(first.key)->flags&Installed));
+        second.key.unique=44;assert(dropped->changeIdentity(other,second.key));
+        assert(dropped->find(second.key)->rounds==17);
+        assert(dropped->changeIdentity(first.key,loose));
+        assert(dropped->changeIdentity(loose,{first.key.weapon,0,0}));
+        assert(!dropped->find(loose)&&dropped->find(second.key)->rounds==17);
+    }
     // Truncated, duplicate, unsupported or impossible counts never become full magazines.
     auto broken=archive;broken[0].bytes.pop_back();load(*ammo,broken);assert(!ammo->available);
     broken=archive;broken[0].version=99;load(*ammo,broken);assert(!ammo->available);

@@ -9,7 +9,10 @@ namespace diamond {
 struct WeaponMagazineKey {
     std::uint32_t weapon{},owner{},unique{};
     auto operator<=>(const WeaponMagazineKey&) const = default;
-    bool valid() const noexcept {return weapon&&owner&&unique&&unique<=65535;}
+    // Native drops move the identity to {weapon, worldReference, 0}; pickup
+    // moves that exact reference back to an inventory owner/unique ID. Only
+    // a zero owner is deletion. A zero inventory ID alone is not deletion.
+    bool valid() const noexcept {return weapon&&owner&&unique<=65535;}
 };
 struct MagazineRounds {
     std::uint32_t reference{},fullForm{},emptyForm{},capacity{},rounds{},ammoForm{};
