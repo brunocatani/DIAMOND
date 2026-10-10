@@ -99,9 +99,10 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         const std::string type=j.at("mechanism");
         if(type=="ar15")p.mechanism=Mechanism::ChargingHandle;
         else if(type=="m1a")p.mechanism=Mechanism::OperatingHandle;
+        else if(type=="cell-lever")p.mechanism=Mechanism::CellLever;
         else if(type=="reciprocating-bolt")p.mechanism=Mechanism::ReciprocatingBolt;
         else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
-        p.springReturn=p.mechanism!=Mechanism::ManualBolt;p.framePath="Weapon";
+        p.springReturn=p.mechanism!=Mechanism::ManualBolt&&p.mechanism!=Mechanism::CellLever;p.framePath="Weapon";
         p.openBolt=v.value("openBolt",false);
         require(!p.openBolt||p.mechanism==Mechanism::ChargingHandle,"Open-bolt action requires an independent charging handle");
         p.hkSlap=j.value("hkSlap",false);p.lastShotHoldOpen=v.value("lastShotHoldOpen",j.value("lastShotHoldOpen",true));p.singleHandle=j.value("singleHandle",false);
@@ -124,7 +125,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             track.runtimePath=authoredRuntimePath(track.runtimePath,track.path);
             require(validSourcePath(track.runtimePath)&&sourceLeaf(track.runtimePath)==track.name,"Invalid operating native path");
             require(std::none_of(p.tracks.begin(),p.tracks.end(),[&](const auto& previous){return previous.runtimePath==track.runtimePath;}),"Duplicate operating native path");
-            if(!p.springReturn){track.opening=poses(t.at("opening"));track.closing=poses(t.at("closing"));track.firedRest=pose(t.at("firedRest"));}
+            if(p.mechanism==Mechanism::ManualBolt){track.opening=poses(t.at("opening"));track.closing=poses(t.at("closing"));track.firedRest=pose(t.at("firedRest"));}
             p.slideTracks.push_back(static_cast<unsigned>(p.tracks.size()));p.tracks.push_back(std::move(track));
         }
         require(!p.tracks.empty()&&p.tracks.size()<=16,"Invalid operating group size");
@@ -140,13 +141,14 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             p.fireCycle=poses(v.at("fireCycle"));p.fireDuration=v.at("fireDuration");p.fireOpen=v.at("fireOpen");
             require(std::isfinite(p.fireDuration)&&p.fireDuration>0&&p.fireDuration<=2&&p.fireOpen>0&&p.fireOpen<p.fireCycle.size(),"Invalid native firing cycle");
             p.ejectProgress=.95f;
-        }else {
+        }else if(p.mechanism==Mechanism::ManualBolt) {
             p.inputAxis=v.at("inputAxis").get<std::array<float,3>>();p.inputTravel=v.at("inputTravel");p.ejectProgress=v.at("ejectProgress");
             float norm=0;for(auto x:p.inputAxis){require(std::isfinite(x),"Invalid bolt input axis");norm+=x*x;}
             require(std::abs(norm-1)<.001f&&std::isfinite(p.inputTravel)&&p.inputTravel>.01f&&p.inputTravel<100&&p.ejectProgress>0&&p.ejectProgress<=1,"Invalid manual bolt input");
             p.openingProgress=progress(v.at("openingProgress"));p.closingProgress=progress(v.at("closingProgress"));
             for(const auto& t:p.tracks)require(t.opening.size()==p.openingProgress.size()&&t.closing.size()==p.closingProgress.size(),"Incomplete manual bolt curve");
         }
+        if(p.mechanism==Mechanism::CellLever){p.ejectProgress=.95f;p.lastShotHoldOpen=false;}
         readOperatingFingers(v,p);
         pack.variants.push_back(std::move(variant));
     }
@@ -154,7 +156,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
     return pack;
 }
 Pose sampleMechanism(const Profile& p,std::uint32_t track,float pull,bool closing,bool fired,float fireSeconds) {
-    if(p.mechanism==Mechanism::Pistol)return sampleSlide(p,track,pull);
+    if(p.mechanism==Mechanism::Pistol||p.mechanism==Mechanism::CellLever)return sampleSlide(p,track,pull);
     const auto& t=p.tracks.at(track);pull=std::clamp(pull,0.f,1.f);
     if(p.singleHandle&&track==p.slideTrack)return sampleSlide(p,track,fireSeconds>=0?0.f:pull);
     if(p.mechanism==Mechanism::ManualBolt) {

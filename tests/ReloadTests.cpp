@@ -243,15 +243,17 @@ int main(int argc,char** argv) {
     auto pack=loadSlidePack(argv[1]);std::vector<GrabLocations> applicable;
     for(const auto& g:loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE))if(matchesGrabSource(pack,g))applicable.push_back(g);
     applyGrabLocations(pack,applicable);const auto magazines=loadMagazines(argv[2]);
+    const bool cellTest=argc==4&&std::string_view(argv[3])=="--cell-lever";
     const bool eitherHandTest=argc==4&&std::string_view(argv[3])=="--either-hand";
     const bool ammoTest=argc==4&&std::string_view(argv[3])=="--magazine-ammo";
     const bool recoveryTest=argc==4&&std::string_view(argv[3])=="--recovery";
     const bool ejectionTest=argc==4&&std::string_view(argv[3])=="--chamber-ejection";
     const bool retainedTest=(argc==4&&std::string_view(argv[3])=="--retained")||(argc==5&&std::string_view(argv[4])=="--retained");
-    const auto magazineId=argc>=4&&!eitherHandTest&&!recoveryTest&&!ammoTest&&!ejectionTest&&!(retainedTest&&argc==4)?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
+    const auto magazineId=argc>=4&&!cellTest&&!eitherHandTest&&!recoveryTest&&!ammoTest&&!ejectionTest&&!(retainedTest&&argc==4)?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
     const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine.localId==magazineId&&
         (v.receiver==pack.standardReceiver||std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.receiver)!=pack.embeddedMagazineReceivers.end());});
-    assert(variant!=pack.variants.end());const auto& profile=variant->profile;
+    assert(variant!=pack.variants.end());auto profile=variant->profile;
+    if(cellTest){profile.mechanism=Mechanism::CellLever;profile.springReturn=false;profile.lastShotHoldOpen=false;profile.boltTrack=profile.slideTrack;profile.ejectProgress=.95f;}
     auto mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
     // The legacy Glock fixture predates right-hand authoring. Give this
     // routing test a distinct explicit right fit, never a runtime fallback.
@@ -325,11 +327,29 @@ int main(int argc,char** argv) {
         optional.parkedMagazinePaths={"Weapon/WrongParent/WeaponOptics2"};
         assert(!reload.bind(optional,binding,sources,soundProfile));
     }
-    const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources,soundProfile));slide.externalControl(true);};
+    const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources,soundProfile,false,cellTest));slide.externalControl(true);};
     const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto palm=hand;palm.translate[0]+=5;auto event=reload.update(frame,test::paper,slide,pouchGrab,retainedTest?&palm:nullptr);
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
+    if(cellTest) {
+        const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
+        const auto closed=sampleSlide(profile,profile.slideTrack,0),open=sampleSlide(profile,profile.slideTrack,1);
+        const auto pull=[&](float u){hand=transform(closed);for(unsigned i=0;i<3;++i)hand.translate[i]+=u*(open.position[i]-closed.position[i]);};
+        rounds=4;bind();step();assert(!reload.ammo().chambered&&reload.ammo().magazine==4&&!rightGate);
+        reloadHeld=true;step();reloadHeld=false;repeat(8);assert(!absent&&rounds==4);
+        --rounds;step();assert(!reload.ammo().chambered&&reload.ammo().magazine==3);
+        assert(reload.captureForSave(slide)&&savedRounds==3&&!(savedFlags&Chamber));
+        grip=true;pull(0);step();pull(.4f);step();assert(!absent&&rightGate);
+        pull(1);step();grip=false;repeat(8);assert(absent&&rounds==0&&slide.progress()>.99f);
+        const auto cell=lastDroppedReference;assert(magazineRounds.at(cell)==3&&!liveRounds&&!spentCases);
+        handAt(100);heldReference=cell;step();handAt(mag.travel);repeat(5);handAt(0);repeat(12);
+        assert(!absent&&rounds==3&&!reload.ammo().chambered&&rightGate);
+        ++gripSequence;grip=true;pull(1);step();pull(0);step();grip=false;repeat(3);
+        assert(rounds==3&&!rightGate&&!reload.ammo().chambered);
+        assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
+        std::cout<<"PASS cell button isolation, lever ejection, partial charge recovery, closure and persistence\n";return 0;
+    }
     if(eitherHandTest) {
         eitherHandScenario=true;
         assert(mag.rightGrip.hand==Hand::Right);

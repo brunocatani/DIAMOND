@@ -30,10 +30,10 @@ namespace diamond {
         void pull(const Point& handInAuthoringSpace) noexcept;
         void release() noexcept { held_=false; }
         void tick(float seconds) noexcept;
-        void reset() noexcept {progress_=peak_=manualTarget_=0;held_=manual_=closing_=overpulled_=displaced_=false;}
+        void reset() noexcept {progress_=peak_=manualTarget_=0;held_=manual_=stays_=closing_=overpulled_=displaced_=false;}
         void holdOpen() noexcept {progress_=1;peak_=1;}
         void restore(const Profile& profile,const MechanismState& state) noexcept {
-            reset();manual_=profile.mechanism==Mechanism::ManualBolt;manualDuration_=profile.duration;
+            reset();stays_=profile.mechanism==Mechanism::CellLever;manual_=profile.mechanism==Mechanism::ManualBolt;manualDuration_=profile.duration;
             progress_=peak_=state.operating;manualTarget_=state.manualTarget;closing_=(state.flags&MechanismState::Closing)!=0;
         }
         float manualTarget() const noexcept {return manualTarget_;}
@@ -48,7 +48,7 @@ namespace diamond {
         Point handStart_{};
         float progress_{},peak_{};
         bool held_{},overpulled_{},displaced_{};
-        bool manual_{},closing_{};
+        bool manual_{},stays_{},closing_{};
         Point axis_{};
         float travel_{},startProgress_{},manualTarget_{},manualDuration_{};
     };

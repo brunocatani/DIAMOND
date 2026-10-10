@@ -69,6 +69,21 @@ diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& p
 }
 }
 int main(int argc,char** argv) {
+    if(argc==2&&std::string_view(argv[1])=="--cell-lever") {
+        diamond::Profile cell;cell.mechanism=diamond::Mechanism::CellLever;cell.springReturn=false;
+        cell.frames=3;cell.openFrame=0;cell.closedFrame=2;cell.slideTrack=cell.boltTrack=0;
+        diamond::Track lever;lever.poses={diamond::Pose{{0,0,0},{0,0,.70710678f,.70710678f},1},diamond::Pose{{0,0,0},{0,0,.38268343f,.92387953f},1},diamond::Pose{{0,0,0},{0,0,0,1},1}};
+        cell.tracks.push_back(lever);
+        diamond::SlideMotion motion;
+        assert(motion.begin(cell,{2,0,0}));motion.pull({0,2,0});assert(std::abs(motion.progress()-1)<.001f);
+        motion.release();motion.tick(5);assert(std::abs(motion.progress()-1)<.001f);
+        diamond::MechanismState saved{1,1,0,diamond::MechanismState::Stored|diamond::MechanismState::Ejected};
+        motion.restore(cell,saved);motion.tick(5);assert(std::abs(motion.progress()-1)<.001f);
+        assert(motion.begin(cell,{0,2,0}));motion.pull({2,0,0});assert(motion.progress()<.001f);
+        const auto rest=diamond::sampleMechanism(cell,0,0,false,true,.1f);
+        assert(std::abs(rest.quaternion[3]-1)<.001f);
+        return 0;
+    }
     assert(argc==2);const auto pack=diamond::loadSlidePack(argv[1]);
     const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[](const auto& v){return v.receiver.localId==0xfaf&&v.magazine.localId==0xfa4;});
     assert(variant!=pack.variants.end());const auto& profile=variant->profile;
