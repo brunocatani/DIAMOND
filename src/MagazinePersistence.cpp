@@ -20,6 +20,47 @@ bool resolve(const F4SE::SerializationInterface& api,std::uint32_t& form) {
 }
 }
 struct MagazinePersistence::IdentityEvents : RE::BSTEventSink<IdentityEvent>, RE::BSTEventSink<RE::TESContainerChangedEvent> {
+    using AddInventory=void(*)(RE::TESObjectREFR*,RE::TESBoundObject*,RE::BSTSmartPointer<RE::ExtraDataList>*,std::uint32_t,RE::TESObjectREFR*,const void*,RE::TESObjectREFR*);
+    static inline AddInventory addInventory{};
+    static inline IdentityEvents* pickupSink{}; // resident; published before installing the call
+    static void pickup(RE::TESObjectREFR* container,RE::TESBoundObject* object,
+        RE::BSTSmartPointer<RE::ExtraDataList>* extra,std::uint32_t amount,
+        RE::TESObjectREFR* oldContainer,const void* filter,RE::TESObjectREFR* reference) noexcept {
+        // 3E18EB passes the exact world reference as argument 7. 3E3DD0
+        // consumes its smart-pointer argument; retain our own scoped reference.
+        // Ordinary pickup can omit BOTH IDs from ContainerChanged (18:58 run).
+        const bool weapon=container&&object&&object->IsWeapon()&&reference&&amount==1&&extra&&*extra;
+        RE::BSTSmartPointer<RE::ExtraDataList> retained=weapon?*extra:RE::BSTSmartPointer<RE::ExtraDataList>{};
+        const auto source=weapon?reference->GetFormID():0;
+        addInventory(container,object,extra,amount,oldContainer,filter,reference);
+        if(!retained||!container->inventoryList)return;
+        // Observe actual insertion, not activation intent. Never match another
+        // same-base weapon or retain an engine pointer in the event queue.
+        unsigned matches{};
+        {const RE::BSAutoReadLock lock{container->inventoryList->rwLock};
+            if(container->inventoryList->data.size()>65535)return;
+            for(const auto& item:container->inventoryList->data)if(item.object==object) {
+                unsigned visited{};
+                for(auto* stack=item.stackData.get();stack&&visited++<65535;stack=stack->nextStack.get())
+                    if(stack->extra.get()==retained.get()&&stack->count==1)++matches;
+            }
+        }
+        if(matches!=1)return;
+        const auto base=REL::Module::get().base();
+        using Read=void(*)(RE::ExtraDataList*,std::uint16_t*,std::uint32_t*);
+        const auto read=reinterpret_cast<Read>(base+0x98830);
+        std::uint16_t unique{};std::uint32_t owner{};read(retained.get(),&unique,&owner);
+        if(!unique) {
+            // Same native allocator used by equippedMagazineKey, now while
+            // the exact source reference is still available.
+            unique=reinterpret_cast<std::uint16_t(*)(RE::TESObjectREFR*)>(base+0x3E3A10)(container);
+            if(!unique)return;
+            reinterpret_cast<void(*)(RE::ExtraDataList*,std::uint16_t,std::uint32_t)>(base+0x98880)(retained.get(),unique,container->GetFormID());
+            container->AddChange(0x20);read(retained.get(),&unique,&owner);
+        }
+        if(unique&&owner==container->GetFormID())
+            pickupSink->ProcessEvent(IdentityEvent{source,owner,object->GetFormID(),0,unique},static_cast<RE::BSTEventSource<IdentityEvent>*>(nullptr));
+    }
     std::mutex mutex;
     std::array<IdentityEvent,4096> events{};
     std::size_t count{};bool overflow{};std::atomic_bool registered{};
@@ -101,10 +142,25 @@ bool MagazinePersistence::installIdentityEvents() noexcept {
     using ContainerGet=RE::BSTEventSource<RE::TESContainerChangedEvent>*(*)();
     auto* containerSource=reinterpret_cast<ContainerGet>(base+0x42abb0)();
     if(!containerSource)return false;
+    // FO4VR 1.2.72, 3E15E0 pickup: source reference in stack argument 7;
+    // this call adds the item, while 3E1933 separately adds its native ammo.
+    constexpr std::uint8_t pickupCall[]{0xE8,0xE0,0x24,0,0};
+    constexpr std::uint8_t readId[]{0x48,0x89,0x5c,0x24,0x08,0x57,0x48,0x83,0xec,0x20,0x48,0x8b,0xfa};
+    constexpr std::uint8_t writeId[]{0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x56,0x41,0x56,0x41,0x57};
+    constexpr std::uint8_t allocateId[]{0x4c,0x8b,0xdc,0x53,0x56,0x57,0x48,0x83,0xec,0x60,0x33,0xf6};
+    if(std::memcmp(reinterpret_cast<void*>(base+0x3E18EB),pickupCall,sizeof(pickupCall))||
+        std::memcmp(reinterpret_cast<void*>(base+0x98830),readId,sizeof(readId))||
+        std::memcmp(reinterpret_cast<void*>(base+0x98880),writeId,sizeof(writeId))||
+        std::memcmp(reinterpret_cast<void*>(base+0x3E3A10),allocateId,sizeof(allocateId)))return false;
+    auto& trampoline=F4SE::GetTrampoline();if(trampoline.free_size()<14)return false;
+    IdentityEvents::addInventory=reinterpret_cast<IdentityEvents::AddInventory>(base+0x3E3DD0);
+    IdentityEvents::pickupSink=identities_.get();
+    try {trampoline.write_call<5>(base+0x3E18EB,&IdentityEvents::pickup);}
+    catch(...) {REL::safe_write(base+0x3E18EB,pickupCall,sizeof(pickupCall));return false;}
     source->RegisterSink(static_cast<RE::BSTEventSink<IdentityEvent>*>(identities_.get()));
     containerSource->RegisterSink(static_cast<RE::BSTEventSink<RE::TESContainerChangedEvent>*>(identities_.get()));
     identities_->registered=true;
-    spdlog::info("Native inventory identity and exact-reference pickup notifications qualified and registered");return true;
+    spdlog::info("Native inventory identity and exact-reference pickup notifications qualified and registered; committed pickup bridge installed");return true;
 }
 bool MagazinePersistence::applyIdentityEvents() noexcept {
     const bool changed=identities_->apply(ammo_,false);

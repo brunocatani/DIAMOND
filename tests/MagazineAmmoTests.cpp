@@ -120,6 +120,23 @@ int main() {
         assert(dropped->find(first.key)->mechanism.operating==1&&!(dropped->find(first.key)->flags&Installed));
         second.key.unique=44;assert(dropped->recoverPickup(second.key.weapon,other.owner,0x14,44,1));
         assert(dropped->find(second.key)->rounds==17);
+        // Reproduced 10 October: empty ContainerChanged notification followed
+        // by late inventory-ID assignment, then a drop to the SAME reference.
+        // The committed pickup bridge supplies the exact mapping before bind.
+        // Repeated cycles must retain prepayment, missing-magazine/catch state,
+        // and the independent same-base weapon without creating a fresh load.
+        for(unsigned cycle=0;cycle<8;++cycle) {
+            assert(dropped->changeIdentity(first.key,loose));
+            assert(!dropped->recoverPickup(first.key.weapon,0,0x14,0,1));
+            assert(dropped->recoverPickup(first.key.weapon,loose.owner,0x14,7,1));
+            assert(!dropped->recoverPickup(first.key.weapon,loose.owner,0x14,7,1));
+            const auto* restored=dropped->find(first.key);
+            assert(dropped->available&&dropped->weapons().size()==2&&!dropped->find(loose));
+            assert(restored&&restored->loaded()==1&&(restored->flags&ReserveSeparated)&&!(restored->flags&Installed));
+            assert(restored->mechanism.operating==1&&restored->mechanism.manualTarget==1);
+            assert(dropped->find(second.key)->rounds==17);
+            load(*dropped,save(*dropped),false);
+        }
         assert(dropped->changeIdentity(first.key,loose));
         assert(dropped->changeIdentity(loose,{first.key.weapon,0,0}));
         assert(!dropped->find(loose)&&dropped->find(second.key)->rounds==17);
