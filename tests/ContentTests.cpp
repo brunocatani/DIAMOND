@@ -66,7 +66,7 @@ int main(int argc,char** argv) {
             for(std::size_t i=0;i<grips.size();++i) {
                 const auto& a=grips[i];const auto& b=entry.magazines[i];
                 assert(a.record==b.record&&a.capacity==b.capacity&&a.parts.size()==b.parts.size());
-                assert(a.emptyHidePrefix==b.emptyHidePrefix&&a.emptyHideNodes==b.emptyHideNodes&&a.parkedMagazinePath==b.parkedMagazinePath);
+                assert(a.emptyHidePrefix==b.emptyHidePrefix&&a.emptyHideNodes==b.emptyHideNodes&&a.parkedMagazinePaths==b.parkedMagazinePaths);
                 assert(a.rightGrip.hand==b.rightGrip.hand);
                 const auto same=[](const auto& x,const auto& y){
                     for(int k=0;k<9;++k)assert(x.rotate[k]==y.rotate[k]);

@@ -33,11 +33,12 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
         spdlog::warn("Magazine source binding failed: weapon={:08X} magazine={:06X} full={} empty={} paths='{}'/'{}'",
             binding.weaponForm,profile.record.localId,magazineSources_[0],magazineSources_[1],profile.fullPath,profile.emptyPath);return false;
     }
-    bool spareAbsent{};
-    parkedMagazineSource_=profile.parkedMagazinePath.empty()?0:resolveSource(profile.parkedMagazinePath,binding.weaponForm,binding.generation,sources,&spareAbsent);
-    if(!profile.parkedMagazinePath.empty()&&!parkedMagazineSource_&&!spareAbsent) {
-        spdlog::warn("Magazine spare binding failed: weapon={:08X} magazine={:06X} path='{}' missing or ambiguous",
-            binding.weaponForm,profile.record.localId,profile.parkedMagazinePath);return false;
+    parkedMagazineCount_=0;
+    if(profile.parkedMagazinePaths.size()>parkedMagazineSources_.size())return false;
+    for(const auto& path:profile.parkedMagazinePaths) {
+        bool absent{};const auto key=resolveSource(path,binding.weaponForm,binding.generation,sources,&absent);
+        if(!key&&!absent){spdlog::warn("Magazine spare binding failed: weapon={:08X} path='{}' ambiguous or wrong hierarchy",binding.weaponForm,path);return false;}
+        if(key)parkedMagazineSources_[parkedMagazineCount_++]=key;
     }
     std::uint32_t count{};
     if(!native_.count(binding.weaponForm,count)||!native_.bindMagazine(profile,api_.slide.owner,*api_.slide.parts,binding.weaponForm,binding.generation,sources))return false;
@@ -104,10 +105,10 @@ bool ReloadDriver::waitForMagazine(Status status) {
 }
 Status ReloadDriver::updateMagazineCollision() {
     const bool absent=magazine_.phase()!=MagazinePhase::Seated;
-    if(absent||parkedMagazineSource_){
+    if(absent||parkedMagazineCount_){
         weaponparts::v1_2::CollisionSuppression request;request.weaponGenerationKey=binding_.generation;
         if(absent){request.sourceCount=magazineSources_[0]==magazineSources_[1]?1u:2u;std::copy_n(magazineSources_.begin(),request.sourceCount,request.sourceKeys);}
-        if(parkedMagazineSource_)request.sourceKeys[request.sourceCount++]=parkedMagazineSource_;
+        for(std::size_t i=0;i<parkedMagazineCount_;++i)request.sourceKeys[request.sourceCount++]=parkedMagazineSources_[i];
         const auto sample=api_.slide.parts->getSample(api_.slide.owner,&request.sample);if(sample!=Status::Ok)return sample;
         const auto status=api_.partCollision->setCollisionSuppression(api_.slide.owner,&request);if(status!=Status::Ok)return status;
         if(!magazineCollisionLease_)spdlog::info("Reload: installed magazine collision disabled sources={},{}; loose magazine collision retained",magazineSources_[0],magazineSources_[1]);

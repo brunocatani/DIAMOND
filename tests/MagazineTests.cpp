@@ -61,6 +61,9 @@ int main(int argc,char** argv) {
         auto bad=named;bad["magazines"][0]["fullPath"]=path;assert(rejects(bad));
     }
     auto hidden=named;hidden["magazines"][0]["emptyHideNodes"]={"LoadedBody"};assert(rejects(hidden));
+    auto spares=named;spares["magazines"][0].erase("parkedMagazinePath");spares["magazines"][0]["parkedMagazinePaths"]={"Weapon/WeaponMagazine2","Weapon/WeaponOptics1"};
+    assert(parseMagazines(spares.dump())[0].parkedMagazinePaths.size()==2);
+    spares["magazines"][0]["parkedMagazinePaths"].push_back("Weapon/WeaponMagazine2");assert(rejects(spares));
     auto alias=named;alias["magazines"][0]["parkedMagazinePath"]=alias["magazines"][0]["fullPath"];assert(rejects(alias));
     auto nested=named;nested["magazines"][0]["emptyPath"]="Weapon/Receiver/MagMount/LoadedBody/EmptyBody";assert(rejects(nested));
     auto pieces=named;pieces["magazines"][0]["excludedFullPieces"]={"LoadedBody/AlternativeBullet:0"};

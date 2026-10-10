@@ -66,7 +66,13 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
                 p.emptyHideNodes.push_back(std::move(name));
             }
         }
-        if(j.contains("parkedMagazinePath")){p.parkedMagazinePath=j.at("parkedMagazinePath");require(validSourcePath(p.parkedMagazinePath),"Invalid parked magazine root");}
+        if(j.contains("parkedMagazinePaths"))p.parkedMagazinePaths=j.at("parkedMagazinePaths").get<std::vector<std::string>>();
+        else if(j.contains("parkedMagazinePath"))p.parkedMagazinePaths.push_back(j.at("parkedMagazinePath").get<std::string>());
+        require(p.parkedMagazinePaths.size()<=14,"Spare branches exceed the collision source capacity");
+        for(std::size_t i=0;i<p.parkedMagazinePaths.size();++i) {
+            const auto& path=p.parkedMagazinePaths[i];require(validSourcePath(path),"Invalid parked magazine root");
+            require(std::find(p.parkedMagazinePaths.begin(),p.parkedMagazinePaths.begin()+i,path)==p.parkedMagazinePaths.begin()+i,"Duplicate parked magazine root");
+        }
         p.model=j.at("model").get<std::string>();p.capacity=j.at("capacity").get<std::uint32_t>();require(p.capacity>0&&p.capacity<=65535,"Invalid capacity");
         p.sharedBody=j.at("rail").value("sharedBody",false);
         if(j.contains("fullPath"))p.fullPath=j.at("fullPath");
@@ -76,7 +82,7 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
             sourceLeaf(p.fullPath)==j.at("fullName").get<std::string>()&&sourceLeaf(p.emptyPath)==j.at("emptyName").get<std::string>(),"Invalid magazine native paths");
         require((p.fullPath==p.emptyPath)==p.sharedBody,"Inconsistent magazine root paths");
         require(p.sharedBody||(!p.fullPath.starts_with(p.emptyPath+"/")&&!p.emptyPath.starts_with(p.fullPath+"/")),"Separate magazine carriers must be independent branches");
-        require(p.parkedMagazinePath.empty()||(p.parkedMagazinePath!=p.fullPath&&p.parkedMagazinePath!=p.emptyPath),"Parked magazine aliases active body");
+        for(const auto& path:p.parkedMagazinePaths)require(path!=p.fullPath&&path!=p.emptyPath&&!p.fullPath.starts_with(path+"/")&&!p.emptyPath.starts_with(path+"/"),"Parked magazine aliases active body");
         require(!p.isPayload(sourceLeaf(p.fullPath)),"Payload selector hides magazine body");
         for(const auto* field:{"excludedFullPieces","excludedEmptyPieces"})if(j.contains(field)) {
             const bool full=std::string_view(field)=="excludedFullPieces";auto& list=full?p.excludedFullPieces:p.excludedEmptyPieces;

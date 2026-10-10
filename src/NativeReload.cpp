@@ -18,10 +18,10 @@ struct NativeReload::Scene {
     RE::NiPointer<RE::NiNode> weaponRoot,worldRoot,clone;
     RE::NiPointer<RE::NiNode> emptyClone;
     RE::NiPointer<RE::NiAVObject> full,empty;
-    RE::NiPointer<RE::NiAVObject> parked;
-    bool parkedCulled{};
-    std::array<RE::NiAVObject*,128> cloneNodes{}; // borrowed from owned clone
-    std::size_t cloneCount{};
+    std::array<RE::NiPointer<RE::NiAVObject>,14> parked;
+    std::array<bool,14> parkedCulled{};
+    std::size_t parkedCount{};
+    std::vector<RE::NiAVObject*> cloneNodes; // borrowed from retained clones, populated only during binding
     std::array<RE::NiAVObject*,128> payloadNodes{};
     std::array<bool,128> payloadCulled{};
     std::size_t payloadCount{};
@@ -440,12 +440,13 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         if(s.excludedCount==s.excludedNodes.size())return reject("too many excluded magazine pieces");
         s.excludedNodes[s.excludedCount]=node;s.excludedCulled[s.excludedCount++]=node->GetAppCulled();
     }
-    if(!p.parkedMagazinePath.empty()) {
-        bool absent{};const auto key=resolveSource(p.parkedMagazinePath,weapon,generation,sources,&absent);
+    for(const auto& path:p.parkedMagazinePaths) {
+        bool absent{};const auto key=resolveSource(path,weapon,generation,sources,&absent);
         auto* parked=key?sourceNode(root,owner,api,generation,key,rootKey):nullptr;
         if(!absent) {
             if(!parked||parked==full||parked==empty)return reject("native spare magazine is unresolved or aliases the physical body");
-            s.parked.reset(parked);s.parkedCulled=parked->GetAppCulled();
+            if(s.parkedCount==s.parked.size())return reject("spare branches exceed the collision source capacity");
+            s.parked[s.parkedCount].reset(parked);s.parkedCulled[s.parkedCount++]=parked->GetAppCulled();
         }
     }
     spdlog::info("Magazine native admission: source={} emptySource={} cloning",fullKey,emptyKey);
@@ -454,20 +455,20 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     RE::NiPointer<RE::NiObject> cloned{reinterpret_cast<Clone>(REL::Module::get().base()+0x1C13FF0)(full,&process)};
     auto* node=cloned?cloned->IsNode():nullptr;
     if(!node||node==full||node->parent)return reject("engine did not produce an independent detached magazine clone");
-    s.clone.reset(node);s.cloneNodes[0]=node;s.cloneCount=1;
-    for(std::size_t i=0;i<s.cloneCount;++i) {
+    s.clone.reset(node);s.cloneNodes.push_back(node);
+    for(std::size_t i=0;i<s.cloneNodes.size();++i) {
         auto* current=s.cloneNodes[i];
         if(auto* geometry=current->IsTriShape();geometry&&geometry->skinInstance)return reject("magazine contains unsupported skinned geometry");
         if(auto* parent=current->IsNode())for(const auto& child:parent->children) {
             if(!child)continue;
-            if(s.cloneCount==s.cloneNodes.size()||child->parent!=parent)return reject("magazine clone hierarchy exceeds its bound or has incorrect parents");
-            s.cloneNodes[s.cloneCount++]=child.get();
+            if(child->parent!=parent||std::find(s.cloneNodes.begin(),s.cloneNodes.end(),child.get())!=s.cloneNodes.end())return reject("magazine clone hierarchy has repeated nodes or incorrect parents");
+            s.cloneNodes.push_back(child.get());
         }
     }
     // This clone is the short, socket-constrained extraction presentation.
     // At the exported clearance point an engine reference owns all subsequent
     // motion and collision. Held magazines never use this visual clone.
-    for(std::size_t i=0;i<s.cloneCount;++i){s.cloneNodes[i]->collisionObject.reset();s.cloneNodes[i]->controllers.reset();}
+    for(std::size_t i=0;i<s.cloneNodes.size();++i){s.cloneNodes[i]->collisionObject.reset();s.cloneNodes[i]->controllers.reset();}
     for(const auto& part:p.parts) {
         auto* match=magazinePart(s.clone.get(),part);
         if(!match){spdlog::warn("Unresolved magazine clone part '{}' path '{}' for magazine {:06X}",part.name,part.path,p.record.localId);return reject("authored magazine part is absent or ambiguous in clone");}
@@ -476,7 +477,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     }
     // Topological traversal: animation tracks supply absolute weapon poses;
     // unanimated helpers retain the cloned local transform.
-    for(std::size_t i=0;i<s.cloneCount;++i) {
+    for(std::size_t i=0;i<s.cloneNodes.size();++i) {
         auto* current=s.cloneNodes[i];
         const auto found=std::find_if(p.parts.begin(),p.parts.end(),[&](const auto& part){return magazinePart(s.clone.get(),part)==current;});
         if(current==s.clone.get()){current->world=copy(p.seat);current->local=copy(transform(Pose{}));}
@@ -491,9 +492,9 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     RE::NiObject* emptySource=p.sharedBody?s.clone.get():empty;
     RE::NiPointer<RE::NiObject> emptyCopy{reinterpret_cast<Clone>(REL::Module::get().base()+0x1C13FF0)(emptySource,&emptyProcess)};
     auto* emptyNode=emptyCopy?emptyCopy->IsNode():nullptr;
-    if(!emptyNode||emptyNode==emptySource||emptyNode->parent||s.cloneCount==s.cloneNodes.size())return reject("empty extraction clone failed");
-    s.emptyClone.reset(emptyNode);const auto emptyStart=s.cloneCount;s.cloneNodes[s.cloneCount++]=emptyNode;
-    for(std::size_t i=emptyStart;i<s.cloneCount;++i) {
+    if(!emptyNode||emptyNode==emptySource||emptyNode->parent)return reject("empty extraction clone failed");
+    s.emptyClone.reset(emptyNode);const auto emptyStart=s.cloneNodes.size();s.cloneNodes.push_back(emptyNode);
+    for(std::size_t i=emptyStart;i<s.cloneNodes.size();++i) {
         auto* current=s.cloneNodes[i];current->collisionObject.reset();current->controllers.reset();
         if(p.sharedBody&&current!=emptyNode&&current->name.c_str()) {
             const std::string_view name=current->name.c_str();
@@ -502,19 +503,19 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
         }
         if(auto* shape=current->IsTriShape();shape&&shape->skinInstance)return reject("empty extraction clone is skinned");
         if(auto* parent=current->IsNode())for(const auto& child:parent->children)if(child) {
-            if(child->parent!=parent||s.cloneCount==s.cloneNodes.size())return reject("empty extraction hierarchy invalid");
-            s.cloneNodes[s.cloneCount++]=child.get();
+            if(child->parent!=parent||std::find(s.cloneNodes.begin(),s.cloneNodes.end(),child.get())!=s.cloneNodes.end())return reject("empty extraction hierarchy has repeated nodes or incorrect parents");
+            s.cloneNodes.push_back(child.get());
         }
     }
     // M1A's empty follower is a distinct sampled pose, not a hidden body.
     s.emptyClone->world=copy(p.seat);
-    for(std::size_t i=emptyStart+1;i<s.cloneCount;++i) {
+    for(std::size_t i=emptyStart+1;i<s.cloneNodes.size();++i) {
         auto* current=s.cloneNodes[i];
         const auto found=std::find_if(p.emptyParts.begin(),p.emptyParts.end(),[&](const auto& part){return magazinePart(s.emptyClone.get(),part)==current;});
         if(found!=p.emptyParts.end()) {current->world=copy(found->weaponLocal);current->local=copy(compose(inverse(copy(current->parent->world)),found->weaponLocal));}
         else current->world=copy(compose(copy(current->parent->world),copy(current->local)));
     }
-    spdlog::info("Magazine native clone prepared: nodes={} parts={}; initializing VR visibility",s.cloneCount,p.parts.size());
+    spdlog::info("Magazine native clone prepared: nodes={} parts={}; initializing VR visibility",s.cloneNodes.size(),p.parts.size());
     for(bool fullBody:{true,false})for(const auto& path:fullBody?p.excludedFullPieces:p.excludedEmptyPieces) {
         bool absent{};auto* piece=magazinePiece(fullBody?s.clone.get():s.emptyClone.get(),path,&absent);
         if(absent)continue;
@@ -597,7 +598,7 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     if(!s.clone||!s.full||!s.empty||!player||!player->loadedData||player->loadedData->data3D.get()!=s.worldRoot.get())return reject("player/retained scene roots changed");
     if(absent){setCull(s.full.get(),true);if(!s.sharedBody)setCull(s.empty.get(),true);s.hidden=true;}
     else if(s.hidden){setCull(s.full.get(),s.fullCulled);if(!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);s.hidden=false;}
-    if(s.parked)setCull(s.parked.get(),true);
+    for(std::size_t i=0;i<s.parkedCount;++i)setCull(s.parked[i].get(),true);
     for(std::size_t i=0;i<s.excludedCount;++i)setCull(s.excludedNodes[i],true);
     if(!s.dropping){setCull(s.clone.get(),true);setCull(s.emptyClone.get(),true);return true;}
     const auto parent=copy(s.worldRoot->world);
@@ -620,7 +621,7 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     if(!visual->parent)s.worldRoot->AttachChild(visual,true);
     if(visual->parent!=s.worldRoot.get())return reject("extraction clone parent changed");
     visual->local=copy(compose(inverse(parent),dropWorld));setCull(visual,false);
-    for(std::size_t i=0;i<s.cloneCount;++i)s.cloneNodes[i]->UpdateWorldData(nullptr);
+    for(std::size_t i=0;i<s.cloneNodes.size();++i)s.cloneNodes[i]->UpdateWorldData(nullptr);
     if(s.retainedDrop?distance>=p.travel*.1f:s.dropElapsed>=p.dropSeconds*.1f) {
         if(!s.dropReference) {
             s.dropReference=spawnCounted(ammo_,s.fullForm,s.emptyForm,s.capacity,s.dropRounds,dropWorld,0,pending->ammoForm);
@@ -655,7 +656,7 @@ void NativeReload::clear() noexcept {
     auto& s=*scene_;
     for(std::size_t i=0;i<s.payloadCount;++i)setCull(s.payloadNodes[i],s.payloadCulled[i]);
     for(std::size_t i=0;i<s.excludedCount;++i)setCull(s.excludedNodes[i],s.excludedCulled[i]);
-    if(s.parked)setCull(s.parked.get(),s.parkedCulled);
+    for(std::size_t i=0;i<s.parkedCount;++i)setCull(s.parked[i].get(),s.parkedCulled[i]);
     if(s.hidden){if(s.full)setCull(s.full.get(),s.fullCulled);if(s.empty&&!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);}
     if(s.clone&&s.worldRoot&&s.clone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.clone.get(),detached);}
     if(s.emptyClone&&s.worldRoot&&s.emptyClone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.emptyClone.get(),detached);}

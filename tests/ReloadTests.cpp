@@ -260,7 +260,7 @@ int main(int argc,char** argv) {
         mag.rightGrip.placement.translate[0]+=2;mag.rightGrip.fingers=mag.fingers;
         mag.rightGrip.fingers[0].translate[0]+=.25f;
     }
-    parkedMagazineExpected=!mag.parkedMagazinePath.empty();
+    parkedMagazineExpected=!mag.parkedMagazinePaths.empty();
     const auto soundPack=retainedTest?loadSounds(std::filesystem::path(argv[1]).parent_path()/(std::filesystem::path(argv[1]).stem().string()+"Sounds.json")):
         argc==5?loadSounds(argv[4]):std::vector<SoundProfile>{};
     const SoundProfile* soundProfile=nullptr;for(const auto& s:soundPack)if(s.magazine==mag.record)soundProfile=&s;
@@ -309,18 +309,20 @@ int main(int argc,char** argv) {
     if(retainedTest)sources[1].bodyId=800;
     sources[3].sourceKey=802;sources[3].parentKey=9;std::strcpy(sources[3].name,"MagHelperRotate");
     sources[4].sourceKey=803;sources[4].parentKey=9;std::strcpy(sources[4].name,"WeaponOptics2");
-    if(mag.parkedMagazinePath=="Weapon/WeaponOptics2/MagHelperRotate/MagHelper") {
+    if(mag.parkedMagazinePaths==std::vector<std::string>{"Weapon/WeaponOptics2/MagHelperRotate/MagHelper"}) {
         std::strcpy(sources[2].name,"MagHelper");sources[2].parentKey=802;sources[3].parentKey=803;
         // The original imported path skipped a real animated bone and failed
         // before cloning. Never solve that by ignoring arbitrary ancestors.
         assert(!resolveSource("Weapon/MagHelperRotate/MagHelper",binding.weaponForm,binding.generation,sources));
-        assert(resolveSource(mag.parkedMagazinePath,binding.weaponForm,binding.generation,sources)==801);
+        assert(resolveSource(mag.parkedMagazinePaths.front(),binding.weaponForm,binding.generation,sources)==801);
     }
     {
-        auto optional=mag;optional.parkedMagazinePath="Weapon/RemovedSpare";
+        auto optional=mag;optional.parkedMagazinePaths={"Weapon/WeaponOptics2","Weapon/RemovedSpare"};
+        assert(reload.bind(optional,binding,sources,soundProfile));assert(reload.clear());
+        optional.parkedMagazinePaths={"Weapon/RemovedSpare"};
         assert(reload.bind(optional,binding,sources,soundProfile));
         assert(reload.clear());
-        optional.parkedMagazinePath="Weapon/WrongParent/WeaponOptics2";
+        optional.parkedMagazinePaths={"Weapon/WrongParent/WeaponOptics2"};
         assert(!reload.bind(optional,binding,sources,soundProfile));
     }
     const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources,soundProfile));slide.externalControl(true);};

@@ -57,7 +57,7 @@ int main(int argc,char** argv) {
         for(const auto& m:mags) {
             assert(m.parts.size()==1&&m.parts.front().name=="WeaponMagazine");
             if(std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),m.record)!=pack.embeddedMagazineReceivers.end())
-                assert(m.parkedMagazinePath=="Weapon/WeaponOptics2/MagHelperRotate/MagHelper");
+                assert(m.parkedMagazinePaths==std::vector<std::string>{"Weapon/WeaponOptics2/MagHelperRotate/MagHelper"});
             assert(m.rightGrip.hand==Hand::Right&&m.handInMagazine.scale>0&&m.rightGrip.placement.scale>0);
         }
         // An embedded SMG body takes authority over an unequipped legacy mag

@@ -89,7 +89,8 @@ namespace diamond {
         float soundInsertion_{};
         SlideBinding binding_;
         std::array<std::uint64_t,2> magazineSources_{};
-        std::uint64_t parkedMagazineSource_{};
+        std::array<std::uint64_t,14> parkedMagazineSources_{};
+        std::size_t parkedMagazineCount_{};
         bool magazineCollisionLease_{};
         std::uint32_t lastCount_{};
         std::uint64_t lastTapSequence_{};
