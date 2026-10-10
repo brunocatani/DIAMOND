@@ -121,6 +121,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             track.boltFollower=t.value("boltFollower",false);
             if(track.payload){track.runtimePath="Weapon/WeaponMagazine/"+track.name;track.loadedRest=pose(t.at("loadedRest"));track.emptyRest=pose(t.at("emptyRest"));}
             if(t.contains("runtimePath"))track.runtimePath=t.at("runtimePath");
+            track.runtimePath=authoredRuntimePath(track.runtimePath,track.path);
             require(validSourcePath(track.runtimePath)&&sourceLeaf(track.runtimePath)==track.name,"Invalid operating native path");
             require(std::none_of(p.tracks.begin(),p.tracks.end(),[&](const auto& previous){return previous.runtimePath==track.runtimePath;}),"Duplicate operating native path");
             if(!p.springReturn){track.opening=poses(t.at("opening"));track.closing=poses(t.at("closing"));track.firedRest=pose(t.at("firedRest"));}

@@ -1,4 +1,5 @@
 #include "Admission.h"
+#include "SourcePath.h"
 #include "SlideMotion.h"
 #include <nlohmann/json.hpp>
 #include <cassert>
@@ -10,6 +11,20 @@
 
 using namespace rock::api;
 int main(int argc,char** argv) {
+    if(argc==2&&std::string_view(argv[1])=="--authored-helpers") {
+        const auto path=diamond::authoredRuntimePath("Weapon/WeaponMagazine/WeaponMagazineChild1","Mag/WeaponMagazine/WeaponMagazineHelper/WeaponMagazineChild1");
+        assert(path=="Weapon/WeaponMagazine/WeaponMagazineHelper/WeaponMagazineChild1");
+        std::array<weaponparts::SourceV1,5> nodes{};const char* names[]={"Weapon","P-Mag","WeaponMagazine","WeaponMagazineHelper","WeaponMagazineChild1"};
+        for(std::size_t i=0;i<nodes.size();++i){nodes[i].sourceKey=i+1;nodes[i].parentKey=i;nodes[i].weaponGenerationKey=77;std::strcpy(nodes[i].name,names[i]);}
+        assert(!diamond::resolveSource("Weapon/WeaponMagazine/WeaponMagazineChild1",123,77,nodes));
+        assert(diamond::resolveSource(path,123,77,nodes)==5);
+        nodes[4].parentKey=2;assert(!diamond::resolveSource(path,123,77,nodes));nodes[4].parentKey=4;
+        auto duplicate=std::vector<weaponparts::SourceV1>(nodes.begin(),nodes.end());duplicate.push_back(nodes.back());duplicate.back().sourceKey=6;
+        assert(!diamond::resolveSource(path,123,77,duplicate));
+        assert(diamond::authoredRuntimePath("Weapon/WeaponBolt","Scene Root/WeaponBolt")=="Weapon/WeaponBolt");
+        assert(diamond::authoredRuntimePath("Weapon/OtherBone/WeaponMagazineChild1","Mag/WeaponMagazine/WeaponMagazineHelper/WeaponMagazineChild1")=="Weapon/OtherBone/WeaponMagazineChild1");
+        std::cout<<"PASS authored helper insertion, exact live binding and ambiguous/wrong-parent rejection\n";return 0;
+    }
     if(argc==2&&std::string_view(argv[1])=="--magazine-spare-mount") {
         // Hierarchy observed for all four G3 records in the 2026-10-09 run.
         for(const auto form:{0x28000800u,0x2800109fu,0x28002092u,0x280037a8u}) {
