@@ -102,6 +102,7 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
             for(float component:p.capturePointInMagazine)require(std::isfinite(component)&&std::abs(component)<1000,"Invalid magazine capture point");
         }
         p.outward=rail.at("outwardInWeapon").get<Point>();p.travel=rail.at("travel");p.captureRadius=rail.at("captureRadius");p.releaseMargin=rail.at("releaseMargin");
+        p.ejectionSpeed=j.value("ejectionSpeed",0.f);require(std::isfinite(p.ejectionSpeed)&&p.ejectionSpeed>=0&&p.ejectionSpeed<=1000,"Invalid magazine ejection speed");
         p.dropSeconds=rail.at("animationSeconds");require(std::isfinite(p.dropSeconds)&&p.dropSeconds>0&&p.dropSeconds<=2,"Invalid magazine extraction duration");
         require(std::abs(dot(p.outward,p.outward)-1)<.001f&&std::isfinite(p.travel)&&p.travel>0&&p.travel<1000&&
             std::isfinite(p.captureRadius)&&p.captureRadius>0&&p.captureRadius<p.travel&&std::isfinite(p.releaseMargin)&&p.releaseMargin>0,"Invalid insertion rail");

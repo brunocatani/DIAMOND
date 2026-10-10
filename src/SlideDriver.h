@@ -68,6 +68,7 @@ namespace diamond {
         void releaseLock() noexcept {locked_=notched_=false;slapFrames_={};}
         bool openBolt() const noexcept {return profile_&&profile_->openBolt;}
         bool firingCycle() const noexcept {return fireSeconds_>=0;}
+        bool acceptsSlap() const noexcept {return profile_&&(profile_->hkSlap||profile_->slapClose);}
         bool usesSlap() const noexcept {return profile_&&profile_->hkSlap;}
         bool catchesLastShot() const noexcept {return profile_&&profile_->lastShotHoldOpen;}
         bool notched() const noexcept {return notched_;}

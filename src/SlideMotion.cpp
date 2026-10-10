@@ -38,6 +38,7 @@ bool validTransform(const rock::api::Transform& t) noexcept {
 bool SlideMotion::begin(const Profile& profile,const Point& hand) {
     handStart_=hand;held_=true;overpulled_=displaced_=false;startProgress_=progress_;
     stays_=profile.mechanism==Mechanism::CellLever;
+    if(stays_)closing_=false;
     manual_=profile.mechanism==Mechanism::ManualBolt;
     if(manual_){axis_=profile.inputAxis;travel_=profile.inputTravel;manualDuration_=profile.duration;return true;}
     const auto current=transform(sampleSlide(profile,profile.slideTrack,progress_));
@@ -91,6 +92,6 @@ void SlideMotion::tick(float seconds) noexcept {
         return;
     }
     // Reload Maker WeaponSimulation::tick returns at four strokes/second.
-    if(!manual_&&!stays_&&!held_&&std::isfinite(seconds)&&seconds>0)progress_=std::max(0.f,progress_-seconds*4.f);
+    if(!manual_&&(!stays_||closing_)&&!held_&&std::isfinite(seconds)&&seconds>0)progress_=std::max(0.f,progress_-seconds*4.f);
 }
 }

@@ -103,7 +103,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
         require(std::find(receiver->records.begin(),receiver->records.end(),variant.receiver)!=receiver->records.end()&&
             std::find(magazine->records.begin(),magazine->records.end(),variant.magazine)!=magazine->records.end(),"Unknown variant selector");
         require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==variant.receiver&&v.magazine==variant.magazine;}),"Duplicate variant selector");
-        auto& p=variant.profile;const auto& source=data.at("source");p.weapon=form(source.at("weaponRecord"));
+        auto& p=variant.profile;p.slapClose=data.value("slapClose",false);const auto& source=data.at("source");p.weapon=form(source.at("weaponRecord"));
         require(p.weapon==pack.weapon,"Mismatched weapon in slide pack");p.recipeId=text(data.at("recipeId"));
         p.animation=text(source.at("animation"));
         const auto& mods=source.at("mods");require(mods.is_array()&&!mods.empty()&&mods.size()<=64,"Invalid profile mod list");

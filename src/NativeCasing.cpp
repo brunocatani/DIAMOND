@@ -252,6 +252,15 @@ bool eject(RE::TESObjectREFR* actor,const void* instance,ChamberEjection kind) n
     if(!context.reference)spdlog::warn("Live cartridge ejection failed: ammo={:08X} model={} reference not created; chamber round retained",ammo->formID,ammo->model.c_str());
     return context.reference!=0;
 }
+bool launchReference(std::uint32_t id,const std::array<float,3>& velocity,const std::array<float,3>& spin) noexcept {
+    if(!motion.available())return false;
+    for(auto v:velocity)if(!std::isfinite(v))return false;
+    for(auto v:spin)if(!std::isfinite(v))return false;
+    auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(id);
+    auto* base=ref?ref->GetObjectReference():nullptr;auto* cell=ref?ref->GetParentCell():nullptr;
+    if(!base||!cell||ref->IsDeleted()||ref->IsDisabled())return false;
+    return motion.add({id,base->formID,cell->formID,velocity,spin});
+}
 void resetMotion() noexcept {motion.clear();}
 void update(const rock::api::core::SnapshotV1& frame,const rock::api::grab::v1_3::Api* grab,std::uint64_t owner) noexcept {
     using namespace rock::api;

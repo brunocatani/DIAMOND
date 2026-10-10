@@ -29,6 +29,7 @@ namespace diamond {
         bool begin(const Profile& profile,const Point& handInAuthoringSpace);
         void pull(const Point& handInAuthoringSpace) noexcept;
         void release() noexcept { held_=false; }
+        void close() noexcept {closing_=true;manualTarget_=0;}
         void tick(float seconds) noexcept;
         void reset() noexcept {progress_=peak_=manualTarget_=0;held_=manual_=stays_=closing_=overpulled_=displaced_=false;}
         void holdOpen() noexcept {progress_=1;peak_=1;}

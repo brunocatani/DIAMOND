@@ -29,7 +29,7 @@ namespace diamond {
         std::vector<Part> emptyParts;
         Point outward{};
         Point capturePointInMagazine{}; // Explicit authored point; default is the native carrier origin.
-        float travel{},captureRadius{},releaseMargin{},dropSeconds{};
+        float travel{},captureRadius{},releaseMargin{},dropSeconds{},ejectionSpeed{};
     };
     std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path);
     std::vector<MagazineProfile> parseMagazines(std::string_view bytes);

@@ -103,7 +103,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         else if(type=="reciprocating-bolt")p.mechanism=Mechanism::ReciprocatingBolt;
         else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
         p.springReturn=p.mechanism!=Mechanism::ManualBolt&&p.mechanism!=Mechanism::CellLever;p.framePath="Weapon";
-        p.openBolt=v.value("openBolt",false);
+        p.openBolt=v.value("openBolt",false);p.slapClose=v.value("slapClose",false);
         require(!p.openBolt||p.mechanism==Mechanism::ChargingHandle,"Open-bolt action requires an independent charging handle");
         p.hkSlap=j.value("hkSlap",false);p.lastShotHoldOpen=v.value("lastShotHoldOpen",j.value("lastShotHoldOpen",true));p.singleHandle=j.value("singleHandle",false);
         require(!p.hkSlap||p.mechanism==Mechanism::ChargingHandle,"Locking handle requires independent bolt motion");

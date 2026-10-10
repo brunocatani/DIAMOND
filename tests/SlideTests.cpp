@@ -80,6 +80,9 @@ int main(int argc,char** argv) {
         diamond::MechanismState saved{1,1,0,diamond::MechanismState::Stored|diamond::MechanismState::Ejected};
         motion.restore(cell,saved);motion.tick(5);assert(std::abs(motion.progress()-1)<.001f);
         assert(motion.begin(cell,{0,2,0}));motion.pull({2,0,0});assert(motion.progress()<.001f);
+        motion.restore(cell,saved);motion.close();motion.tick(.1f);assert(motion.progress()>0&&motion.progress()<1);
+        auto closing=saved;closing.operating=motion.progress();closing.flags|=diamond::MechanismState::Closing;
+        motion.restore(cell,closing);motion.tick(1);assert(motion.progress()==0);
         const auto rest=diamond::sampleMechanism(cell,0,0,false,true,.1f);
         assert(std::abs(rest.quaternion[3]-1)<.001f);
         return 0;

@@ -104,7 +104,7 @@ bool SlideDriver::readHand(const core::SnapshotV1& frame,Hand hand,hands::HandFr
 bool SlideDriver::slapContact(const core::SnapshotV1& frame,Hand hand,const Transform* palm) noexcept {
     if(hand!=Hand::Left&&hand!=Hand::Right)return false;
     const auto slot=hand==Hand::Left?1u:0u;
-    if(!usesSlap()||!notched_||motion_.held()||!palm||!validTransform(*palm)||!profile_->grabPoints||
+    if(!acceptsSlap()||!(notched_||(profile_->slapClose&&motion_.progress()>.001f))||motion_.held()||!palm||!validTransform(*palm)||!profile_->grabPoints||
         !std::isfinite(frame.deltaSeconds)||frame.deltaSeconds<=0||frame.deltaSeconds>.1f){slapFrames_[slot]=0;return false;}
     parts::SourcePoseV1 source;
     if(api_.parts->querySourcePose(api_.owner,binding_.generation,binding_.trackKeys[profile_->slideTrack],&source)!=Status::Ok||!validTransform(source.world)){slapFrames_[slot]=0;return false;}
@@ -124,7 +124,7 @@ bool SlideDriver::slapContact(const core::SnapshotV1& frame,Hand hand,const Tran
         if(start2<=radius*radius)continue;
         const float u=std::clamp(projection/length2,0.f,1.f);float distance2=0;
         for(int i=0;i<3;++i){const float d=previous[i]+u*delta[i]-point.position[i];distance2+=d*d;}
-        if(distance2<=radius*radius){releaseLock();return true;}
+        if(distance2<=radius*radius){releaseLock();motion_.close();return true;}
     }
     return false;
 }

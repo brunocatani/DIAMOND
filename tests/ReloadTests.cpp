@@ -254,6 +254,8 @@ int main(int argc,char** argv) {
         (v.receiver==pack.standardReceiver||std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.receiver)!=pack.embeddedMagazineReceivers.end());});
     assert(variant!=pack.variants.end());auto profile=variant->profile;
     if(cellTest){profile.mechanism=Mechanism::CellLever;profile.springReturn=false;profile.lastShotHoldOpen=false;profile.boltTrack=profile.slideTrack;profile.ejectProgress=.95f;}
+    std::vector<Profile::GrabPoint> cellPoints(1);cellPoints[0].position={0,0,0};cellPoints[0].radius=1;cellPoints[0].hands=3;
+    if(cellTest){profile.slapClose=true;profile.grabPoints=cellPoints;}
     auto mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
     // The legacy Glock fixture predates right-hand authoring. Give this
     // routing test a distinct explicit right fit, never a runtime fallback.
@@ -347,6 +349,13 @@ int main(int argc,char** argv) {
         assert(!absent&&rounds==3&&!reload.ammo().chambered&&rightGate);
         ++gripSequence;grip=true;pull(1);step();pull(0);step();grip=false;repeat(3);
         assert(rounds==3&&!rightGate&&!reload.ammo().chambered);
+        // Reopen by hand, then close using a swept free-palm contact.
+        ++gripSequence;grip=true;pull(0);step();pull(1);step();grip=false;repeat(3);
+        auto palm=transform(Pose{});palm.translate[0]=-3;
+        assert(!slide.slapContact(frame,Hand::Left,&palm));
+        ++frame.frameIndex;assert(!slide.slapContact(frame,Hand::Left,&palm)); // stationary hover
+        ++frame.frameIndex;palm.translate[0]=0;assert(slide.slapContact(frame,Hand::Left,&palm));
+        repeat(30);assert(slide.progress()==0&&!reload.ammo().chambered);
         assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
         std::cout<<"PASS cell button isolation, lever ejection, partial charge recovery, closure and persistence\n";return 0;
     }

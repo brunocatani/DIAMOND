@@ -745,11 +745,11 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
     if(!updateMagazine(frame,anchor.world,hand,handValid,pouchGrab))return fail("physical magazine handoff or guide failed",slide);
     if(handLease_)slide.yieldFingerPose(magazineHand_);
     const bool wasLocked=slide.locked();
-    if(slide.usesSlap())for(const auto side:{Hand::Left,Hand::Right}) {
+    if(slide.acceptsSlap())for(const auto side:{Hand::Left,Hand::Right}) {
         grab::HandInteractionStateV1 state;
         const bool free=side!=firing&&api_.grab->v1_2.v1_1.v1.getHandInteractionStateV1(api_.slide.owner,side,&state)==Status::Ok&&handoffAvailable(state,frame,side);
         const auto* palm=free?(side==Hand::Left?rawLeftPalm:rawRightPalm):nullptr;
-        if(slide.slapContact(frame,side,palm)){soundEvent(SoundTrigger::BoltRelease);manualLock_=false;emptyLatched_=true;spdlog::info("Reload: free-palm slap released handle notch");}
+        if(slide.slapContact(frame,side,palm)){soundEvent(SoundTrigger::BoltRelease);manualLock_=false;emptyLatched_=true;spdlog::info("Reload: free-palm slap closed operating part");}
     }
     slide.allowNotch(lastCount_==0);
     slide.allowManualUnlock(magazine_.phase()==MagazinePhase::Seated&&lastCount_>0);
