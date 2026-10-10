@@ -23,6 +23,10 @@ struct MagazinePersistence::IdentityEvents : RE::BSTEventSink<IdentityEvent>, RE
     std::mutex mutex;
     std::array<IdentityEvent,4096> events{};
     std::size_t count{};bool overflow{};std::atomic_bool registered{};
+    // Diagnostic-only samples never consume authority-event capacity or disable
+    // ammunition when full. Incomplete native identity fields are recorded without changing admission.
+    std::array<RE::TESContainerChangedEvent,64> pickupSamples{};
+    std::size_t pickupSampleCount{};
     RE::BSEventNotifyControl ProcessEvent(const IdentityEvent& value,RE::BSTEventSource<IdentityEvent>*) noexcept override {
         // Native notifications may run on a transfer/VM thread. Never touch
         // engine objects or the ledger while the event source is dispatching.
@@ -31,6 +35,10 @@ struct MagazinePersistence::IdentityEvents : RE::BSTEventSink<IdentityEvent>, RE
         return RE::BSEventNotifyControl::kContinue;
     }
     RE::BSEventNotifyControl ProcessEvent(const RE::TESContainerChangedEvent& value,RE::BSTEventSource<RE::TESContainerChangedEvent>*) noexcept override {
+        if(value.newContainerFormID&&value.itemCount==1) {
+            std::scoped_lock lock(mutex);
+            if(pickupSampleCount<pickupSamples.size())pickupSamples[pickupSampleCount++]=value;
+        }
         if(value.referenceFormID&&value.newContainerFormID&&value.uniqueID&&value.itemCount==1) {
             // Same ordered queue as identity changes; duplicates are harmless
             // because only the still-existing exact world key can be moved.
@@ -43,17 +51,31 @@ struct MagazinePersistence::IdentityEvents : RE::BSTEventSink<IdentityEvent>, RE
         std::unique_lock lock(mutex,std::defer_lock);
         if(wait)lock.lock();else if(!lock.try_lock())return false;
         bool changed=overflow;
-        if(overflow)ammo.available=false;
+        if(overflow){spdlog::error("Magazine identity event queue overflow: queued={} capacity={}",count,events.size());ammo.available=false;}
         for(std::size_t i=0;i<count;++i){const auto& e=events[i];
+            const WeaponMagazineKey before{e.weapon,e.oldOwner,e.oldId},after{e.weapon,e.newOwner,e.newId};
+            const auto* previous=ammo.find(before);const auto* destination=ammo.find(after);
+            const bool conflict=ammo.available&&before!=after&&previous&&after.valid()&&destination;
+            const bool tracked=std::any_of(ammo.weapons().begin(),ammo.weapons().end(),[&](const auto& item){return item.key.weapon==e.weapon;});
+            if(tracked)spdlog::info("Weapon identity notification: weapon={:08X} from={:08X}/{} to={:08X}/{} sourcePresent={} destinationPresent={}",
+                e.weapon,e.oldOwner,e.oldId,e.newOwner,e.newId,previous!=nullptr,destination!=nullptr);
+            if(conflict)spdlog::error("Weapon ammunition identity conflict: weapon={:08X} from={:08X}/{} to={:08X}/{} sourceLoaded={} destinationLoaded={}; both records retained",
+                e.weapon,e.oldOwner,e.oldId,e.newOwner,e.newId,previous->loaded(),destination->loaded());
             const auto moved=!e.oldId&&e.newId?ammo.recoverPickup(e.weapon,e.oldOwner,e.newOwner,e.newId,1):
-                ammo.changeIdentity({e.weapon,e.oldOwner,e.oldId},{e.weapon,e.newOwner,e.newId});changed=moved||changed;
-            if(moved)if(const auto* state=ammo.find(WeaponMagazineKey{e.weapon,e.newOwner,e.newId}))
+                ammo.changeIdentity(before,after);changed=moved||changed;
+            if(moved&&ammo.available)if(const auto* state=ammo.find(after))
                 spdlog::info("Weapon state transferred: weapon={:08X} from={:08X}/{} to={:08X}/{} magazine={} operating={:.4f} bolt={:.4f} mechanismFlags={:02X}",
                     e.weapon,e.oldOwner,e.oldId,e.newOwner,e.newId,bool(state->flags&Installed),state->mechanism.operating,state->mechanism.bolt,state->mechanism.flags);
         }
+        for(std::size_t i=0;i<pickupSampleCount;++i){const auto& e=pickupSamples[i];
+            const bool tracked=std::any_of(ammo.weapons().begin(),ammo.weapons().end(),[&](const auto& item){return item.key.weapon==e.baseObjectFormID;});
+            if(tracked)spdlog::info("Weapon pickup notification: weapon={:08X} reference={:08X} fromContainer={:08X} toContainer={:08X} unique={} count={} exactMapping={}",
+                e.baseObjectFormID,e.referenceFormID,e.oldContainerFormID,e.newContainerFormID,e.uniqueID,e.itemCount,bool(e.referenceFormID&&e.uniqueID));
+        }
+        pickupSampleCount=0;
         count=0;overflow=false;return changed;
     }
-    void clear() {std::scoped_lock lock(mutex);count=0;overflow=false;}
+    void clear() {std::scoped_lock lock(mutex);count=0;pickupSampleCount=0;overflow=false;}
 };
 MagazinePersistence::MagazinePersistence():identities_(std::make_unique<IdentityEvents>()){}
 MagazinePersistence::~MagazinePersistence()=default; // resident; native callbacks end with the game
