@@ -160,7 +160,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
         if(profile_->grabPoints&&std::none_of(profile_->grabPoints->begin(),profile_->grabPoints->end(),[&](const auto& p){return (p.hands&mask)!=0;}))continue;
         parts::WeaponPartGripStateV1 candidate;
         if(api_.parts->getWeaponPartGripStateV1(api_.owner,hand,&candidate)==Status::Ok&&candidate.active&&candidate.attachOnly&&candidate.gripSequence&&
-            candidate.weaponGenerationKey==binding_.generation&&candidate.providerOwnerToken==api_.owner&&candidate.providerGroupId==group&&(profile_->mechanism!=Mechanism::Pistol||hand!=firing)){
+            candidate.weaponGenerationKey==binding_.generation&&candidate.providerOwnerToken==api_.owner&&candidate.providerGroupId==group){
             holding=hand;grip=candidate;break;
         }
     }

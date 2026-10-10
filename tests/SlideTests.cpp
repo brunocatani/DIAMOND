@@ -16,7 +16,7 @@ std::array<parts::WeaponPartDriveTargetV1,64> submitted;
 std::uint32_t submittedCount{};
 std::uint64_t gripSequence=1;
 bool held{},targets{},paperLease{},inputGate{},handValid=true,refusePaper{},rejectDrive{},noResults{},failClearOnce{};
-Hand firingHand=Hand::Right;
+Hand firingHand=Hand::Right,operatingHand=Hand::Left;
 unsigned targetClears{},driveClears{};
 
 Status ROCK_CALL setTargets(OwnerToken,const parts::WeaponPartTargetV1*,std::uint32_t count) noexcept {targets=count>0;return Status::Ok;}
@@ -26,7 +26,7 @@ Status ROCK_CALL drive(OwnerToken,const parts::WeaponPartDriveTargetV1* values,s
 }
 Status ROCK_CALL clearDrive(OwnerToken) noexcept {if(failClearOnce){failClearOnce=false;return Status::Busy;}submittedCount=0;++driveClears;return Status::Ok;}
 Status ROCK_CALL getGrip(OwnerToken owner,Hand hand,parts::WeaponPartGripStateV1* out) noexcept {
-    *out={};if(held&&hand==Hand::Left){out->active=out->attachOnly=1;out->hand=hand;out->gripSequence=gripSequence;
+    *out={};if(held&&hand==operatingHand){out->active=out->attachOnly=1;out->hand=hand;out->gripSequence=gripSequence;
         out->weaponGenerationKey=equipped.weaponGenerationKey;out->providerOwnerToken=owner;out->providerGroupId=1;}
     return Status::Ok;
 }
@@ -151,6 +151,18 @@ int main(int argc,char** argv) {
     held=false;assert(step(driver).event==diamond::SlideEvent::Released);
     bool returned=false;for(int i=0;i<30;++i){const auto event=step(driver);if(event.event==diamond::SlideEvent::Returned){returned=true;break;}}
     assert(returned&&!paperLease&&!inputGate&&submittedCount==0&&targets);
+
+    // Physical slide acquisition is independent of configured firing hand.
+    // The provider's active AttachOnly grab remains the ownership authority.
+    for(const auto primary:{Hand::Left,Hand::Right})for(const auto side:{Hand::Left,Hand::Right}) {
+        held=false;driver.clear();firingHand=primary;operatingHand=side;bind();step(driver);
+        ++gripSequence;held=true;pullTo(0);
+        assert(step(driver).event==diamond::SlideEvent::Grabbed);
+        pullTo(.6f);step(driver);assert(std::abs(driver.progress()-.6f)<.002f);
+        held=false;step(driver);for(int i=0;i<30;++i)step(driver);
+        assert(!paperLease&&!inputGate);
+    }
+    firingHand=Hand::Right;operatingHand=Hand::Left;held=false;bind();step(driver);
 
     // Regrabbing during spring return preserves the current stroke position.
     ++gripSequence;held=true;pullTo(0);step(driver);pullTo(.8f);step(driver);held=false;step(driver);
