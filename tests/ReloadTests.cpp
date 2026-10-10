@@ -275,7 +275,7 @@ int main(int argc,char** argv) {
         const auto cue=std::find_if(soundProfile->cues.begin(),soundProfile->cues.end(),[&](const auto& c){return c.id==id;});
         return cue==soundProfile->cues.end()?std::ptrdiff_t(0):std::count(playedSounds.begin(),playedSounds.end(),cue->descriptor.localId);
     };
-    weaponparts::v1_6::Api pointApi{};pointApi.setAnchoredOperatingGrabPoints=&registerPoints;
+    weaponparts::v1_6::Api pointApi{};pointApi.setAnchoredOperatingGrabPoints=&registerPoints;pointApi.v1_5.setPinkyOperatingGrabPoints=&registerPoints;
     auto& partCollision=pointApi.v1_5.v1_4.v1_3.v1_2;auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
     parts.getSample=&sample;partCollision.setCollisionSuppression=&suppressInstalledCollision;partCollision.clearCollisionSuppression=&clearInstalledCollision;
     parts.setWeaponPartDriveTargetsV1=&drive;parts.clearWeaponPartDriveTargetsV1=&clearDrive;parts.copyWeaponPartDriveApplicationResultsV1=&results;
@@ -440,7 +440,7 @@ int main(int argc,char** argv) {
             handAt(clearDistance);repeat(12);
             assert(dropped==beforeDrops+1&&heldReference==lastDroppedReference&&magazineRounds.at(heldReference)==remaining);
             assert(!reservation&&!mountedTargets&&slideTargets&&reload.ownsMagazineHand());
-            assert(forceGrabRequests==beforeRequests+(acquisition==1?0u:1u)&&!commandWait&&pose.priority==100);
+            assert(forceGrabRequests==beforeRequests+(acquisition==1?0u:1u)&&!commandWait&&pose.priority>100); // Authored grip outranks ROCK's generic grab.
             handAt(0);repeat(20);assert(absent&&consumed==beforeConsumed&&rounds==1); // blocked immediate recapture
             handAt(clearDistance+mag.captureRadius*3);repeat(110);
             handAt(mag.travel);repeat(8);handAt(0);repeat(15);
@@ -533,6 +533,17 @@ int main(int argc,char** argv) {
         for(unsigned i=0;i<LiveRoundMotion::capacity;++i){auto entry=round;entry.reference+=i;assert(pending.add(entry));}
         auto excess=round;excess.reference+=100;assert(!pending.available()&&!pending.add(excess));
         pending.clear();assert(pending.available());
+        // A gravity-only magazine drop is still a real motion handoff. Zero
+        // velocity must survive deferred body creation and be applied once,
+        // never every frame (which would suppress gravity and later contacts).
+        const LiveRoundLaunch magazineDrop{700,800,600,{},{}};
+        assert(pending.add(magazineDrop));unsigned dropWrites{};bool bodyReady=false;
+        const auto drop=[&](const LiveRoundLaunch& entry,bool timeout){
+            assert(!timeout&&entry.reference==700&&entry.velocity==Point{}&&entry.spin==Point{});
+            if(!bodyReady)return false;++dropWrites;return true;
+        };
+        pending.update(.01f,drop);assert(dropWrites==0&&!pending.empty());
+        bodyReady=true;pending.update(.01f,drop);pending.update(.01f,drop);assert(dropWrites==1&&pending.empty());
         const bool manual=profile.mechanism==Mechanism::ManualBolt;
         const auto repeat=[&](int n){for(int i=0;i<n;++i)step();};
         const auto pull=[&](float u){

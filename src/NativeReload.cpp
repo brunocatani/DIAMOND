@@ -683,14 +683,19 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
                 const auto status=ejectionApi_->request(ejectionOwner_,&request);
                 if(status!=Status::Ok&&status!=Status::RequestQueued)spdlog::warn("Magazine ejection contact lease rejected ref={:08X} status={}",s.dropReference,static_cast<unsigned>(status));
             }
-            if(p.ejectionSpeed>0&&!s.retainedDrop) {
+            if(!s.retainedDrop) {
                 // The guide is weapon-local; rotate its launch direction into
                 // the current world frame, with no translation component.
+                // Ordinary drops need the same delayed dynamic-body handoff:
+                // a newly spawned overlapping body can receive a contact kick
+                // before the ejection-contact lease becomes active. Initialize
+                // its motion once after creation, even with no authored impulse.
+                // Never overwrite a retained hand's release/throw velocity.
                 Point velocity{};
                 for(int c=0;c<3;++c)for(int r=0;r<3;++r)velocity[c]+=world.rotate[r*3+c]*p.outward[r]*p.ejectionSpeed;
-                if(!native_casing::launchReference(s.dropReference,velocity,{0,0,6}))
-                    spdlog::warn("Magazine ejection impulse unavailable: ref={:08X}; recoverable cell retained",s.dropReference);
-                else spdlog::info("Magazine ejection impulse queued: ref={:08X} speed={} direction=({:.3f},{:.3f},{:.3f})",s.dropReference,p.ejectionSpeed,p.outward[0],p.outward[1],p.outward[2]);
+                if(!native_casing::launchReference(s.dropReference,velocity,{0,0,p.ejectionSpeed>0?6.f:0.f}))
+                    spdlog::warn("Magazine release motion unavailable: ref={:08X}; recoverable magazine retained",s.dropReference);
+                else spdlog::info("Magazine release motion queued: ref={:08X} speed={} direction=({:.3f},{:.3f},{:.3f})",s.dropReference,p.ejectionSpeed,p.outward[0],p.outward[1],p.outward[2]);
             }
             pending->pendingRoundsPlusOne=0;pending->dropCell=0;
             spdlog::info("Reload: magazine cleared socket; dynamic reference={:08X} rounds={}/{}",s.dropReference,s.dropRounds,s.capacity);
