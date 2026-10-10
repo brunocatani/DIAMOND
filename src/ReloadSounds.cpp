@@ -44,9 +44,27 @@ std::vector<SoundProfile> parseSounds(std::string_view bytes){
             const auto record=v.at("record").get<std::string>();if(!record.empty())c.descriptor=form(record);
             require(!c.enabled||c.descriptor.localId,"Enabled cue has no descriptor");p.cues.push_back(std::move(c));
         }
+        applyMissingSoundDefaults(p);
         result.push_back(std::move(p));
     }
     return result;
+}
+void applyMissingSoundDefaults(SoundProfile& p) {
+    // Assigned but disabled cues are intentional mutes. Blank old slots are
+    // missing authoring, and receive the same defaults as newly made weapons.
+    const auto assigned=[&](SoundTrigger trigger){return std::find_if(p.cues.begin(),p.cues.end(),[&](const auto& c){return c.trigger==trigger&&c.descriptor.localId;});};
+    const auto fill=[&](SoundTrigger trigger,const char* id,float progress,std::uint32_t localId){
+        if(assigned(trigger)!=p.cues.end())return;
+        SoundCue cue;cue.id=id;cue.trigger=trigger;cue.progress=progress;cue.enabled=true;cue.descriptor={"fallout4.esm",localId};
+        if(trigger==SoundTrigger::Closing){const auto release=assigned(SoundTrigger::BoltRelease);if(release!=p.cues.end()){cue.descriptor=release->descriptor;cue.enabled=release->enabled;cue.gain=release->gain;}}
+        const auto blank=std::find_if(p.cues.begin(),p.cues.end(),[&](const auto& c){return c.trigger==trigger&&!c.descriptor.localId;});
+        if(blank!=p.cues.end()){cue.id=blank->id;*blank=std::move(cue);}
+        else if(p.cues.size()<64)p.cues.push_back(std::move(cue));
+    };
+    // Fallout4.esm: rifle dry fire, combat-rifle bolt open / close.
+    fill(SoundTrigger::DryFire,"default-dry",0,0x1dacd);
+    fill(SoundTrigger::Opening,"default-pull",.035f,0xc7d67);
+    fill(SoundTrigger::Closing,"default-forward",.975f,0xc7d68);
 }
 void validateSoundCoverage(const SlidePack& pack,std::span<const SoundProfile> profiles) {
     for(const auto& p:profiles){
@@ -60,7 +78,7 @@ bool SoundCueGate::cross(std::size_t i,const SoundCue& c,float before,float afte
     if(i>=fired_.size()||!c.enabled||!std::isfinite(before)||!std::isfinite(after))return false;
     const bool reverse=c.trigger==SoundTrigger::Closing;
     const float a=reverse?1-before:before,b=reverse?1-after:after,t=reverse?1-c.progress:c.progress;
-    if(b<t-.04f||(t<.04f&&b<=.0001f&&a>b))fired_[i]=false;
+    if(b<a&&(b<t-.04f||(t<.04f&&b<=.0001f)))fired_[i]=false;
     if(!fired_[i]&&b>a+.00001f&&a<=t&&b>=t){fired_[i]=true;return true;}return false;
 }
 }

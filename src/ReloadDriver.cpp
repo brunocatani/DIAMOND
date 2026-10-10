@@ -831,7 +831,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,const paper::api:
         else if(!trigger.held){dryArmed_=true;if(openBolt_&&slide.firingCycle())slide.lockOpen();}
         else if(dryArmed_){dryArmed_=false;
             if(openBolt_&&!lastCount_&&!slide.held()&&slide.progress()<=.001f){slide.releaseLock();soundEvent(SoundTrigger::DryFire);}
-            else if((cellLever_?!lastCount_:(!wasChambered&&!chambered_))&&!slide.held()&&slide.progress()<=.001f&&slide.boltProgress()<=.001f)soundEvent(SoundTrigger::DryFire);
+            else if(!openBolt_&&(cellLever_?!lastCount_:(!wasChambered&&!chambered_))&&!slide.held())soundEvent(SoundTrigger::DryFire);
         }
     }
     capture.flags=firingBlocked(slide)?1u:0u;
@@ -850,7 +850,15 @@ void ReloadDriver::soundPlay(std::size_t i) noexcept {
     }
 }
 void ReloadDriver::soundEvent(SoundTrigger trigger) noexcept {
-    if(sounds_)for(std::size_t i=0;i<sounds_->cues.size();++i)if(sounds_->cues[i].enabled&&sounds_->cues[i].trigger==trigger)soundPlay(i);
+    if(!sounds_)return;
+    if(trigger==SoundTrigger::BoltRelease&&std::none_of(sounds_->cues.begin(),sounds_->cues.end(),[](const auto& c){return c.trigger==SoundTrigger::BoltRelease&&c.descriptor.localId;}))trigger=SoundTrigger::Closing;
+    for(std::size_t i=0;i<sounds_->cues.size();++i)if(sounds_->cues[i].enabled&&sounds_->cues[i].trigger==trigger){
+        soundPlay(i);
+        // A slap/catch and its following movement must not play the same
+        // borrowed closing sample twice.
+        if(trigger==SoundTrigger::BoltRelease||trigger==SoundTrigger::Closing)
+            for(std::size_t j=0;j<sounds_->cues.size();++j)if(sounds_->cues[j].trigger==SoundTrigger::Closing&&sounds_->cues[j].descriptor==sounds_->cues[i].descriptor)soundGate_.mark(j);
+    }
 }
 void ReloadDriver::soundCross(SoundTrigger trigger,float before,float after) noexcept {
     if(sounds_)for(std::size_t i=0;i<sounds_->cues.size();++i)if(sounds_->cues[i].trigger==trigger&&soundGate_.cross(i,sounds_->cues[i],before,after))soundPlay(i);
