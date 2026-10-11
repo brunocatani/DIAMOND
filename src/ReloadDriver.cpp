@@ -582,7 +582,25 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
     if(retryMagazine(physicalStatus))return waitForMagazine(physicalStatus);
     if(physicalStatus!=Status::Ok||physical.referenceFormId!=magazineReference_||physical.gripSequence!=held.gripSequence||!validTransform(physical.rootWorld))return false;
     const auto actualLocal=compose(inverse(weaponWorld),physical.rootWorld),raw=compose(inverse(weaponWorld),hand.transform);
-    const auto before=magazine_.phase();magazine_.move(*profile_,raw,&actualLocal,feedHasRoom()&&(!cellLever_||cellAccessOpen_)&&!native_.dropping()&&!(magazineReference_==cooldownReference_&&captureCooldown_>0));
+    bool loadingContact=false;
+    if(magazine_.phase()==MagazinePhase::Free&&api_.slide.parts->queryWeaponContactAtPoint){
+        const auto actualPoint=transformPoint(actualLocal,profile_->capturePointInMagazine),seatPoint=transformPoint(profile_->seat,profile_->capturePointInMagazine);
+        Point offset{};float depth=0;for(int i=0;i<3;++i){offset[i]=actualPoint[i]-seatPoint[i];depth+=offset[i]*profile_->outward[i];}
+        depth=std::clamp(depth,0.f,profile_->travel);float radialSquared=0;
+        for(int i=0;i<3;++i){const float d=offset[i]-profile_->outward[i]*depth;radialSquared+=d*d;}
+        const auto radius=profile_->loadingAssistRadius();
+        if(radialSquared<=radius*radius){
+            std::uint32_t base{};Transform rendered{};Point center{};float bodyRadius{};
+            if(NativeReload::worldMagazine(magazineReference_,base,rendered,center,bodyRadius)){
+                const auto localCenter=transformPoint(inverse(rendered),center);
+                const auto physicalCenter=transformPoint(physical.rootWorld,localCenter);
+                weaponparts::WeaponContactQuery query;std::copy(physicalCenter.begin(),physicalCenter.end(),query.pointGame);
+                query.radiusGame=bodyRadius;weaponparts::WeaponContactResult result;
+                loadingContact=api_.slide.parts->queryWeaponContactAtPoint(api_.slide.owner,&query,&result)==Status::Ok&&result.valid&&result.weaponGenerationKey==binding_.generation;
+            }
+        }
+    }
+    const auto before=magazine_.phase();magazine_.move(*profile_,raw,&actualLocal,feedHasRoom()&&(!cellLever_||cellAccessOpen_)&&!native_.dropping()&&!(magazineReference_==cooldownReference_&&captureCooldown_>0),loadingContact);
     const bool inserting=magazine_.phase()==MagazinePhase::Rail||magazine_.phase()==MagazinePhase::Seating;
     if(inserting) {
         // Suppress the exact held body set, without releasing or replacing its

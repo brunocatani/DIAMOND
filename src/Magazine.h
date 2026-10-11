@@ -36,7 +36,7 @@ namespace diamond {
         Point capturePointInMagazine{}; // Explicit authored point; default is the native carrier origin.
         float travel{},captureRadius{},releaseMargin{},dropSeconds{},ejectionSpeed{};
         float contactAssistRadius{};
-        float loadingAssistRadius() const noexcept {return contactAssistRadius>0?contactAssistRadius:(unitLoading?std::max(2.5f,captureRadius*3.f):0.f);}
+        float loadingAssistRadius() const noexcept {return contactAssistRadius>0?contactAssistRadius:std::max(2.5f,captureRadius*3.f);}
     };
     std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path);
     std::vector<MagazineProfile> parseMagazines(std::string_view bytes);
@@ -52,7 +52,7 @@ namespace diamond {
         bool eject() noexcept;
         void supply(const MagazineProfile&,const rock::api::Transform& handInWeapon,rock::api::Hand hand=rock::api::Hand::Left) noexcept;
         void requireGuideExit() noexcept {waitingForPhysicalExit_=true;}
-        void move(const MagazineProfile&,const rock::api::Transform& handInWeapon,const rock::api::Transform* physicalMagazine=nullptr,bool captureEnabled=true) noexcept;
+        void move(const MagazineProfile&,const rock::api::Transform& handInWeapon,const rock::api::Transform* physicalMagazine=nullptr,bool captureEnabled=true,bool weaponContact=false) noexcept;
         void dropped() noexcept {if(carried())phase_=MagazinePhase::Waiting;}
         void seat() noexcept {phase_=MagazinePhase::Seated;}
         MagazinePhase phase() const noexcept {return phase_;}
@@ -63,7 +63,7 @@ namespace diamond {
         rock::api::Transform pose_{};
         Point previous_{},railStartHand_{};
         float railStartDistance_{};
-        bool waitingForPhysicalExit_{};
+        bool waitingForPhysicalExit_{},assistedCapture_{};
         rock::api::Hand hand_{rock::api::Hand::Left};
     };
 }

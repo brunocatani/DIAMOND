@@ -19,6 +19,8 @@ std::uint64_t gripSequence=1;
 std::uint32_t rounds=2,shells{},drives{};
 std::uint32_t liveRounds{},spentCases{},ejectionCount{};
 bool failEject{},restoreSpent{};
+unsigned contactQueries{};
+Status ROCK_CALL loadingContact(OwnerToken,const weaponparts::WeaponContactQuery* query,weaponparts::WeaponContactResult*) noexcept {assert(query->radiusGame==1);++contactQueries;return Status::NotReady;}
 bool restoreRecordedAmmo{};
 Status guideResult=Status::Ok;
 bool mountedGrip{},magGripHeld{},mountedTargets{},slideTargets{},retainedDrop{},loadingDriven{};
@@ -200,6 +202,7 @@ NativeReload::NativeReload()=default;
 NativeReload::~NativeReload()=default;
 void NativeReload::capturePresentation(const Profile&,std::span<const std::uint64_t>,std::span<const rock::api::weaponparts::WeaponPartDriveTargetV1>) noexcept {}
 bool NativeReload::initialize() noexcept{return true;}
+bool NativeReload::worldMagazine(std::uint32_t id,std::uint32_t& base,rock::api::Transform& world,Point& center,float& radius) noexcept {const auto it=test::references.find(id);if(it==test::references.end())return false;base=1;world=it->second;center={world.translate[0],world.translate[1],world.translate[2]};radius=1;return true;}
 std::uint32_t NativeReload::capacity() const noexcept{return test::boundMagazine?test::boundMagazine->capacity:0;}
 bool NativeReload::hasReserve() const noexcept{return true;}
 bool NativeReload::count(std::uint32_t,std::uint32_t& out) const noexcept{out=test::rounds;return true;}
@@ -283,7 +286,7 @@ int main(int argc,char** argv) {
     auto& partCollision=pointApi.v1_5.v1_4.v1_3.v1_2;auto& parts=partCollision.v1;parts.setWeaponPartTargetsV1=&targets;parts.clearWeaponPartTargetsV1=&clearTargets;
     parts.getSample=&sample;partCollision.setCollisionSuppression=&suppressInstalledCollision;partCollision.clearCollisionSuppression=&clearInstalledCollision;
     parts.setWeaponPartDriveTargetsV1=&drive;parts.clearWeaponPartDriveTargetsV1=&clearDrive;parts.copyWeaponPartDriveApplicationResultsV1=&results;
-    parts.getWeaponPartGripStateV1=&readGrip;parts.querySourcePose=&source;
+    parts.queryWeaponContactAtPoint=&loadingContact;parts.getWeaponPartGripStateV1=&readGrip;parts.querySourcePose=&source;
     hands::ApiV1 hands{};hands.getHandFrameV1=&readHand;
     weapon::ApiV1 weapons{};weapons.getEquippedWeaponStateV1=&readWeapon;weapons.getPrimaryHandV1=&primary;
     input::v1_4::Api input{};input.v1_3.v1_2.v1_1.v1.setHandInputSuppressionV1=&suppress;input.v1_3.v1_2.v1_1.v1.clearHandInputSuppressionV1=&clearGate;input.v1_3.v1_2.v1_1.v1.getSample=&sample;
@@ -344,12 +347,12 @@ int main(int argc,char** argv) {
         assisted.seat=assisted.handInMagazine=assisted.rightGrip.placement=transform(Pose{});
         for(const auto side:{Hand::Left,Hand::Right}){
             MagazineMotion motion;motion.eject();auto raw=transform(Pose{{4,0,0}});motion.supply(assisted,raw,side);
-            auto physical=transform(Pose{{2,0,0}});motion.move(assisted,raw,&physical,false);assert(motion.phase()==MagazinePhase::Free);
-            motion.move(assisted,raw,&physical);assert(motion.phase()==MagazinePhase::Rail&&motion.pose().translate[1]==2);
+            auto physical=transform(Pose{{2,0,0}});motion.move(assisted,raw,&physical,false,true);assert(motion.phase()==MagazinePhase::Free);
+            motion.move(assisted,raw,&physical,true,true);assert(motion.phase()==MagazinePhase::Rail&&motion.pose().translate[1]==2);
             raw.translate[1]-=2;motion.move(assisted,raw,&physical);assert(motion.phase()==MagazinePhase::Seating);
             motion.eject();motion.dropped();motion.reset();motion.eject();raw=transform(Pose{{4,0,0}});motion.supply(assisted,raw,side);
-            motion.move(assisted,raw,&raw);assert(motion.phase()==MagazinePhase::Free);
-            assisted.unitLoading=false;motion.move(assisted,raw,&physical);assert(motion.phase()==MagazinePhase::Free);assisted.unitLoading=true;
+            motion.move(assisted,raw,&raw,true,true);assert(motion.phase()==MagazinePhase::Free);
+            assisted.unitLoading=false;motion.move(assisted,raw,&physical);assert(motion.phase()==MagazinePhase::Free);motion.move(assisted,raw,&physical,true,true);assert(motion.phase()==MagazinePhase::Rail);assisted.unitLoading=true;
         }
         const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
         const auto closed=sampleSlide(profile,profile.slideTrack,0),open=sampleSlide(profile,profile.slideTrack,1);
@@ -371,6 +374,7 @@ int main(int argc,char** argv) {
         assert(reload.captureForSave(slide)&&savedRounds==0&&(savedFlags&Installed)&&(savedFlags&CatchOpen));
         assert(reload.clear());slide.clear();
         }
+        assert(contactQueries>0);
         std::cout<<"PASS bilateral tube shell insertion, chamber isolation, retained tube, bolt eject/catch/release and persistence\n";return 0;
     }
     if(manualReleaseTest){
