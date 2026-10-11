@@ -21,7 +21,7 @@ namespace diamond {
         MagazineAmmo* ammunition{};
         rock::api::OwnerToken magazineOwner{}; // independent WeaponParts point/target set
         const rock::api::touch::v1_1::Api* authoredHands{};
-        const rock::api::ejection_contacts::ApiV1* ejectionContacts{};
+        const rock::api::ejection_contacts::v2::Api* ejectionContacts{};
     };
     class ReloadDriver {
     public:

@@ -66,11 +66,12 @@ bool Runtime::connect() {
     stashConversion_=stashQuery?stashQuery(1,sizeof(stash_conversion::ApiV1)):nullptr;
     if(!stashConversion_||stashConversion_->size!=sizeof(*stashConversion_)||stashConversion_->version!=1||!stashConversion_->registerConverter){spdlog::error("ROCK StashConversion 1.0 required for magazine ammunition returns");return false;}
     const auto restQuery=reinterpret_cast<object_rest::Query>(GetProcAddress(rockModule,object_rest::kExport));
-    const auto ejectionQuery=reinterpret_cast<ejection_contacts::Query>(GetProcAddress(GetModuleHandleW(L"ROCK.dll"),ejection_contacts::kExport));
-    ejectionContacts_=ejectionQuery?ejectionQuery(1,sizeof(ejection_contacts::ApiV1)):nullptr;
-    if(!ejectionContacts_||ejectionContacts_->size!=sizeof(*ejectionContacts_)||ejectionContacts_->version!=1||!ejectionContacts_->request||!ejectionContacts_->cancel) {
-        spdlog::error("ROCK EjectionContacts 1.0 is required for weapon-only magazine clearance");return false;
+    const auto ejectionQuery=reinterpret_cast<ejection_contacts::v2::Query>(GetProcAddress(GetModuleHandleW(L"ROCK.dll"),ejection_contacts::v2::kExport));
+    ejectionContacts_=ejectionQuery?ejectionQuery(2,sizeof(ejection_contacts::v2::Api)):nullptr;
+    if(!ejectionContacts_||ejectionContacts_->size!=sizeof(*ejectionContacts_)||ejectionContacts_->version!=2||!ejectionContacts_->request||!ejectionContacts_->cancel) {
+        spdlog::error("ROCK EjectionContacts 2.0 is required for magazine clearance from the weapon and both hands");return false;
     }
+    spdlog::info("ROCK EjectionContacts 2.0 bound: magazine clearance includes both physical hands");
     objectRest_=restQuery?restQuery(1,sizeof(object_rest::ApiV1)):nullptr;
     if(!objectRest_||objectRest_->version!=1||objectRest_->size<sizeof(*objectRest_)||!objectRest_->watch||!objectRest_->cancel) {
         spdlog::error("ROCK ObjectRest 1.0 is required for physical magazine retirement; install the matching ROCK build");return false;

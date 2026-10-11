@@ -1,5 +1,5 @@
 #pragma once
-#include <ROCK/EjectionContacts.h>
+#include <ROCK/EjectionContactsV2.h>
 #include <ROCK/Core.h>
 #include "Magazine.h"
 #include "NativeSound.h"
@@ -36,7 +36,7 @@ namespace diamond {
         bool bindMagazine(const MagazineProfile&,rock::api::OwnerToken,
             const rock::api::weaponparts::ApiV1&,std::uint32_t weapon,std::uint64_t generation,
             std::span<const rock::api::weaponparts::SourceV1>);
-        void ejectionContacts(const rock::api::ejection_contacts::ApiV1* api,rock::api::OwnerToken owner) noexcept {ejectionApi_=api;ejectionOwner_=owner;}
+        void ejectionContacts(const rock::api::ejection_contacts::v2::Api* api,rock::api::OwnerToken owner) noexcept {ejectionApi_=api;ejectionOwner_=owner;}
         void ejectionFrame(const rock::api::core::SnapshotV1& frame) noexcept {ejectionKey_.worldGeneration=frame.worldGeneration;ejectionKey_.skeletonGeneration=frame.skeletonGeneration;ejectionKey_.providerGeneration=frame.providerGeneration;}
         bool startDrop(std::uint32_t rounds) noexcept;
         bool retainDrop(float distance,bool held) noexcept;
@@ -55,7 +55,7 @@ namespace diamond {
     private:
         bool ready_{};
         bool capacityLayout_{}; // live instance capacity reads verified
-        const rock::api::ejection_contacts::ApiV1* ejectionApi_{};
+        const rock::api::ejection_contacts::v2::Api* ejectionApi_{};
         rock::api::OwnerToken ejectionOwner_{};
         rock::api::ReferenceKey ejectionKey_{};
         MagazineAmmo* ammo_{}; // Runtime owns it; frame/serialization lock held by caller.

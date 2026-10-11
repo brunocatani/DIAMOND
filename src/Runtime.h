@@ -76,7 +76,7 @@ namespace diamond {
         const rock::api::grab::v1_3::Api* grab_{};
         const rock::api::storage::ApiV1* contacts_{};
         const rock::api::object_rest::ApiV1* objectRest_{};
-        const rock::api::ejection_contacts::ApiV1* ejectionContacts_{};
+        const rock::api::ejection_contacts::v2::Api* ejectionContacts_{};
         const paper::physical_reload::v2::Api* physical_{};
         const paper::api::PaperProviderApiV1* paper_{};
         std::uint64_t callback_{},paperOwner_{};
