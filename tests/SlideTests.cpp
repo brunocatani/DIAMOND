@@ -8,7 +8,7 @@ namespace {
 using namespace rock::api;
 namespace parts=rock::api::weaponparts;
 core::SnapshotV1 frame;
-paper::api::PaperRuntimeStateV1 paperState;
+
 weapon::EquippedWeaponStateV1 equipped;
 Transform authorInRoot,authorWorld;
 diamond::Point handPoint;
@@ -46,8 +46,8 @@ Status ROCK_CALL suppress(OwnerToken,const input::v1_3::ReloadGestureRequest* va
     assert(value->hand==firingHand&&value->leaseFrames==2&&value->flags==1);inputGate=true;return Status::Ok;
 }
 Status ROCK_CALL clearInput(OwnerToken) noexcept {inputGate=false;return Status::Ok;}
-paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v2::Request* value) noexcept {
-    assert(value->weaponGenerationKey==equipped.weaponGenerationKey&&value->observedFrame==paperState.frameIndex);
+paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v3::Request* value) noexcept {
+    assert(value->weaponGenerationKey==equipped.weaponGenerationKey&&value->observedFrame==frame.frameIndex);
     if(refusePaper)return paper::api::PaperResultV1::OwnerConflict;paperLease=true;return paper::api::PaperResultV1::Ok;
 }
 paper::api::PaperResultV1 PAPER_CALL clearPaper(std::uint64_t) noexcept {paperLease=false;return paper::api::PaperResultV1::Ok;}
@@ -57,7 +57,7 @@ Status ROCK_CALL results(OwnerToken owner,parts::WeaponPartDriveApplicationResul
         out[i].frameIndex=frame.frameIndex;out[i].result=rejectDrive?parts::WeaponPartDriveApplicationV1::LostPriority:parts::WeaponPartDriveApplicationV1::Applied;}
     return Status::Ok;
 }
-diamond::SlideUpdate step(diamond::SlideDriver& driver){++frame.frameIndex;paperState.frameIndex=frame.frameIndex;return driver.update(frame,paperState);}
+diamond::SlideUpdate step(diamond::SlideDriver& driver){++frame.frameIndex;return driver.update(frame);}
 float difference(const Transform& a,const Transform& b){float max=0;for(int i=0;i<9;++i)max=std::max(max,std::abs(a.rotate[i]-b.rotate[i]));for(int i=0;i<3;++i)max=std::max(max,std::abs(a.translate[i]-b.translate[i]));return std::max(max,std::abs(a.scale-b.scale));}
 diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& point){
     // Independent q*v*q^-1 reference for the authoring convention. This checks
@@ -109,13 +109,12 @@ int main(int argc,char** argv) {
     weapon::ApiV1 weaponApi;weaponApi.getEquippedWeaponStateV1=&readWeapon;weaponApi.getPrimaryHandV1=&readFiring;
     input::v1_4::Api inputApi;inputApi.setGameplayReloadGesture=&suppress;inputApi.v1_3.clearReloadGesture=&clearInput;
     inputApi.v1_3.v1_2.v1_1.v1.getSample=[](OwnerToken,SampleV1* out) noexcept { *out={};out->frameIndex=frame.frameIndex;out->worldGeneration=frame.worldGeneration;out->skeletonGeneration=frame.skeletonGeneration;out->providerGeneration=frame.providerGeneration;return Status::Ok;};
-    paper::physical_reload::v2::Api paperApi;paperApi.acquire=&acquire;paperApi.clear=&clearPaper;
+    paper::physical_reload::v3::Api paperApi;paperApi.acquire=&acquire;paperApi.clear=&clearPaper;
     diamond::SlideDriver driver;driver.connect({1,2,&partsApi,&handsApi,&weaponApi,&inputApi,&paperApi});
     frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
     frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     frame.deltaSeconds=1.f/90;
     equipped.weaponFormId=100;equipped.weaponGenerationKey=11;equipped.flags=1|512;
-    paperState.weaponFormId=100;paperState.weaponGenerationKey=11;paperState.worldGeneration=1;paperState.skeletonGeneration=2;paperState.rockProviderGeneration=3;paperState.paperProviderGeneration=4;
     diamond::SlideBinding binding;binding.weaponForm=100;binding.generation=11;binding.anchorKey=9;
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
     parts::WeaponPartTargetV1 target;target.flags=2|256;target.sourceKey=binding.trackKeys[profile.slideTrack];

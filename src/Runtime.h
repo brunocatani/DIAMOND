@@ -13,7 +13,7 @@
 #include <ROCK/Client.h>
 #include <ROCK/StashConversion.h>
 #include <ROCK/InputV1_4.h>
-#include <PAPERPhysicalReloadV2.h>
+#include <PAPERPhysicalReloadV3.h>
 #include <optional>
 
 namespace diamond {
@@ -34,10 +34,11 @@ namespace diamond {
     private:
         static void ROCK_CALL onFrame(const rock::api::core::SnapshotV1*,void*) noexcept;
         void frame(const rock::api::core::SnapshotV1&);
+        void claimPhysicalReload(const rock::api::core::SnapshotV1&);
         void report(int state,const char* message);
         void reportSlide(const SlideUpdate& update);
         void clearMechanisms();
-        void recover(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,
+        void recover(const rock::api::core::SnapshotV1&,
             const rock::api::weapon::EquippedWeaponStateV1&);
         static rock::api::stash_conversion::Result ROCK_CALL convertStash(std::uint32_t,std::uint32_t,void*) noexcept;
         rock::api::stash_conversion::Result returnMagazine(std::uint32_t,std::uint32_t);
@@ -77,7 +78,7 @@ namespace diamond {
         const rock::api::storage::ApiV1* contacts_{};
         const rock::api::object_rest::ApiV1* objectRest_{};
         const rock::api::ejection_contacts::v2::Api* ejectionContacts_{};
-        const paper::physical_reload::v2::Api* physical_{};
+        const paper::physical_reload::v3::Api* physical_{};
         const paper::api::PaperProviderApiV1* paper_{};
         std::uint64_t callback_{},paperOwner_{};
         std::array<rock::api::weaponparts::SourceV1,rock::api::weaponparts::kMaxSources> sources_{};

@@ -30,7 +30,7 @@ namespace diamond {
         bool ammunitionBound() const noexcept {return native_.ammunitionBound();}
         bool captureForSave(const SlideDriver&) noexcept;
         bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr,bool openBolt=false,bool cellLever=false);
-        SlideUpdate update(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,SlideDriver&,bool pouchGrab=false,
+        SlideUpdate update(const rock::api::core::SnapshotV1&,SlideDriver&,bool pouchGrab=false,
             const rock::api::Transform* leftPalm=nullptr,const rock::api::Transform* rightPalm=nullptr,
             const rock::api::Transform* rawLeftPalm=nullptr,const rock::api::Transform* rawRightPalm=nullptr);
         // Until a queued supply is adopted, ordinary world-magazine posing can
@@ -47,7 +47,7 @@ namespace diamond {
         bool resolveMagazineAmmo(std::uint32_t reference) noexcept {std::uint32_t rounds{};return native_.magazineRounds(reference,rounds);}
         bool canSupplyMagazine() const noexcept {return profile_&&native_.hasReserve()&&!ownsMagazineHand()&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
         bool clear() noexcept;
-        bool guardRecovery(const rock::api::core::SnapshotV1&,const paper::api::PaperRuntimeStateV1&,
+        bool guardRecovery(const rock::api::core::SnapshotV1&,
             std::uint32_t weapon,std::uint64_t generation,bool manualCycle);
         bool bound() const noexcept {return profile_!=nullptr;}
         WeaponAmmo ammo() const noexcept {

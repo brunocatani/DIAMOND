@@ -78,7 +78,7 @@ int main(int argc,char** argv) {
     services.grabLocations=&api;driver.connect(services);failPoints=true;
     assert(driver.bind(profile,binding,std::span(&target,1))==Status::GenerationMismatch&&!targets&&!driver.bound());
     failClear=true;assert(driver.bind(profile,binding,std::span(&target,1))==Status::GenerationMismatch&&targets&&!driver.bound());
-    assert(driver.update({},{}).event==diamond::SlideEvent::Cancelled&&!targets);failPoints=false;
+    assert(driver.update({}).event==diamond::SlideEvent::Cancelled&&!targets);failPoints=false;
     profile.grabPoints->clear();assert(driver.bind(profile,binding,{})==Status::Ok&&!targets&&driver.bound());driver.clear();
     profile.grabPoints.reset();assert(driver.bind(profile,binding,std::span(&target,1))==Status::Ok&&targets&&received.empty());driver.clear();
     // Explicit empty policy still resolves all animated followers, even when

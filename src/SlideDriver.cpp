@@ -129,7 +129,7 @@ bool SlideDriver::slapContact(const core::SnapshotV1& frame,Hand hand,const Tran
     }
     return false;
 }
-SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState) {
+SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
     if(cleanupPending_){
         if(clearTargetsPending_){const auto cleared=clear();if(cleared.event==SlideEvent::Failed)return {};}
         else {if(releaseControl()!=0)return {};cleanupPending_=false;firing_=Hand::None;}
@@ -142,10 +142,6 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     const auto required=static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::Valid)|static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::WeaponDrawn);
     if(api_.weapon->getEquippedWeaponStateV1(api_.owner,&equipped)!=Status::Ok||equipped.weaponGenerationKey!=binding_.generation||
         equipped.weaponFormId!=binding_.weaponForm||(equipped.flags&required)!=required)return clear();
-    if(paperState.weaponGenerationKey!=binding_.generation||paperState.weaponFormId!=binding_.weaponForm||
-        paperState.worldGeneration!=frame.worldGeneration||paperState.skeletonGeneration!=frame.skeletonGeneration||
-        paperState.rockProviderGeneration!=frame.providerGeneration||paperState.frameIndex>frame.frameIndex||frame.frameIndex-paperState.frameIndex>1)return clear();
-
     Hand firing{};if(api_.weapon->getPrimaryHandV1(api_.owner,&firing)!=Status::Ok||(firing!=Hand::Left&&firing!=Hand::Right))return clear();
     if((control_||inputGate_)&&firing!=firing_) {
         if(control_)return clear();
@@ -224,12 +220,12 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     // The slide-only path leases PAPER for its gesture. A full reload session
     // owns that lease externally and keeps it after the slide returns.
     if(!api_.externalControl) {
-        paper::physical_reload::v2::Request request;
-        if(mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::physical_reload::v2::Flag::ManualCycle);
+        paper::physical_reload::v3::Request request;
+        if(mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::physical_reload::v3::Flag::ManualCycle);
         request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
-        request.observedFrame=paperState.frameIndex;request.worldGeneration=frame.worldGeneration;
+        request.observedFrame=frame.frameIndex;request.worldGeneration=frame.worldGeneration;
         request.skeletonGeneration=frame.skeletonGeneration;request.rockProviderGeneration=frame.providerGeneration;
-        request.paperProviderGeneration=paperState.paperProviderGeneration;
+
         const auto paperResult=api_.paper->acquire(api_.paperOwner,&request);
         if(paperResult!=paper::api::PaperResultV1::Ok)return fail("PAPER declined slide control",static_cast<std::uint32_t>(paperResult));
         control_=true;

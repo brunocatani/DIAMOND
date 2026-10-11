@@ -12,7 +12,7 @@
 namespace test {
 using namespace rock::api;
 core::SnapshotV1 frame;
-paper::api::PaperRuntimeStateV1 paper;
+
 weapon::EquippedWeaponStateV1 weapon;
 Transform hand;
 std::uint64_t gripSequence=1;
@@ -184,12 +184,12 @@ Status ROCK_CALL setPose(OwnerToken,const animation::HandVisualAuthorityRequestV
     return Status::Ok;
 }
 Status ROCK_CALL clearPose(OwnerToken,Hand) noexcept{if(refuseFingerClear){--refuseFingerClear;return Status::Busy;}poseLease=false;return Status::Ok;}
-paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v2::Request* request) noexcept{
-    assert(request->version==2&&request->flags==expectedPhysicalFlags);
+paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v3::Request* request) noexcept{
+    assert(request->version==3&&request->flags==expectedPhysicalFlags);
     if(paperResult==paper::api::PaperResultV1::Ok)paperLease=true;return paperResult;
 }
 paper::api::PaperResultV1 PAPER_CALL clearPaper(std::uint64_t) noexcept{paperLease=false;return paper::api::PaperResultV1::Ok;}
-paper::api::PaperResultV1 PAPER_CALL readPaper(std::uint64_t owner,paper::physical_reload::v2::State* s) noexcept{*s={};s->active=paperLease;s->owner=owner;return paper::api::PaperResultV1::Ok;}
+paper::api::PaperResultV1 PAPER_CALL readPaper(std::uint64_t owner,paper::physical_reload::v3::State* s) noexcept{*s={};s->active=paperLease;s->owner=owner;return paper::api::PaperResultV1::Ok;}
 }
 // Test the production orchestrator through its existing native boundary. These
 // definitions replace ONLY NativeReload.cpp in this test executable.
@@ -197,7 +197,7 @@ namespace diamond {
 struct NativeReload::Scene {};
 NativeReload::NativeReload()=default;
 NativeReload::~NativeReload()=default;
-void NativeReload::capturePresentation(const Profile&,std::span<const std::uint64_t>) noexcept {}
+void NativeReload::capturePresentation(const Profile&,std::span<const std::uint64_t>,std::span<const rock::api::weaponparts::WeaponPartDriveTargetV1>) noexcept {}
 bool NativeReload::initialize() noexcept{return true;}
 std::uint32_t NativeReload::capacity() const noexcept{return test::boundMagazine?test::boundMagazine->capacity:0;}
 bool NativeReload::hasReserve() const noexcept{return true;}
@@ -293,11 +293,11 @@ int main(int argc,char** argv) {
     storage::ApiV1 contacts{};contacts.suppressContacts=&suppressContacts;contacts.clearContacts=&clearContacts;
     animation::ApiV1 animation{};animation.setHandVisualAuthorityV1=&setPose;animation.clearHandVisualAuthorityV1=&clearPose;
     touch::v1_1::Api authoredApi{};authoredApi.v1.getSample=&sample;authoredApi.setAuthoredHand=&authoredHand;authoredApi.clearAuthoredHand=&clearAuthoredHand;
-    paper::physical_reload::v2::Api paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;paperApi.read=&readPaper;
+    paper::physical_reload::v3::Api paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;paperApi.read=&readPaper;
     frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
     frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);frame.deltaSeconds=1.f/90;
     test::weapon.weaponFormId=100;test::weapon.weaponGenerationKey=11;test::weapon.flags=1|512;
-    test::paper.weaponFormId=100;test::paper.weaponGenerationKey=11;test::paper.worldGeneration=1;test::paper.skeletonGeneration=2;test::paper.rockProviderGeneration=3;test::paper.paperProviderGeneration=4;
+
     SlideBinding binding;binding.weaponForm=100;binding.generation=11;binding.anchorKey=9;
     expectedPhysicalFlags=profile.mechanism==Mechanism::ManualBolt?1u:0u;
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
@@ -331,7 +331,7 @@ int main(int argc,char** argv) {
         assert(!reload.bind(optional,binding,sources,soundProfile));
     }
     const auto bind=[&]{assert(slide.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(reload.bind(mag,binding,sources,soundProfile,false,cellTest));slide.externalControl(true);};
-    const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;auto palm=hand;palm.translate[0]+=5;auto event=reload.update(frame,test::paper,slide,pouchGrab,retainedTest?&palm:nullptr);
+    const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();auto palm=hand;palm.translate[0]+=5;auto event=reload.update(frame,slide,pouchGrab,retainedTest?&palm:nullptr);
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
@@ -408,8 +408,8 @@ int main(int argc,char** argv) {
             assert(spawned==beforeSpawn&&consumed==beforeConsume&&dropped==beforeDrop);
             // Rebuild the scene using the same saved item state after a hard
             // failure; the exact loose reference stays in the player's hand.
-            denyInstalledCollision=true;++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
-            assert(reload.update(frame,test::paper,slide).event==SlideEvent::Failed);
+            denyInstalledCollision=true;++frame.frameIndex;
+            assert(reload.update(frame,slide).event==SlideEvent::Failed);
             assert(!(savedFlags&Installed)&&bool(savedFlags&Chamber)==loaded&&heldReference==reference);
             denyInstalledCollision=false;restoreRecordedAmmo=true;rounds=mag.capacity;bind();step();restoreRecordedAmmo=false;
             assert(reload.bound()&&absent&&rounds==(loaded?1u:0u)&&heldReference==reference&&guideLease);
@@ -598,12 +598,12 @@ int main(int argc,char** argv) {
         // Rejected reference creation restores the original chamber count.
         rounds=3;bind();step();failEject=true;++gripSequence;grip=true;pull(0);step();pull(1);
         bool failed=false;
-        for(int i=0;i<90&&!failed;++i){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;failed=reload.update(frame,test::paper,slide,false).event==SlideEvent::Failed;}
+        for(int i=0;i<90&&!failed;++i){++frame.frameIndex;physicsStep();failed=reload.update(frame,slide,false).event==SlideEvent::Failed;}
         assert(failed&&rounds==3&&liveRounds+spentCases==oldEjections);
         grip=false;failEject=false;assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
         // A failed debit must never create a world item in the first place.
         rounds=3;bind();step();failFill=true;++gripSequence;grip=true;pull(0);step();pull(1);failed=false;
-        for(int i=0;i<90&&!failed;++i){++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;failed=reload.update(frame,test::paper,slide,false).event==SlideEvent::Failed;}
+        for(int i=0;i<90&&!failed;++i){++frame.frameIndex;physicsStep();failed=reload.update(frame,slide,false).event==SlideEvent::Failed;}
         assert(failed&&rounds==3&&liveRounds+spentCases==oldEjections);
         grip=false;failFill=false;assert(slide.clear().event!=SlideEvent::Failed&&reload.clear());
         // Ejecting the last live round still creates one item after debit to 0.
@@ -661,7 +661,7 @@ int main(int argc,char** argv) {
                     for(int a=0;a<3;++a)hand.translate[a]=start.position[a]+u*stroke[a];
                 }
             };
-            const auto advance=[&]{++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;const auto e=probe.update(frame,test::paper);assert(e.event!=SlideEvent::Failed);
+            const auto advance=[&]{++frame.frameIndex;const auto e=probe.update(frame);assert(e.event!=SlideEvent::Failed);
                 if(probe.held()) {
                     assert(poseLease&&pose.hand==side&&pose.flags==2&&pose.fingerLocalTransformMask==0x7fff);
                     const auto& expected=profile.operatingFingers[side==Hand::Left?0:1];assert(expected.hand==side);
@@ -678,17 +678,17 @@ int main(int argc,char** argv) {
             if(side==Hand::Left&&rotation[3]==1) {
                 // A failed clear is retried before another grab can acquire.
                 ++gripSequence;grip=true;assert(probe.bind(profile,binding,std::span(&target,1))==Status::Ok);place(0);advance();
-                grip=false;refuseFingerClear=2;++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
-                assert(probe.update(frame,test::paper).event==SlideEvent::Failed&&poseLease);
-                ++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
-                assert(probe.update(frame,test::paper).event==SlideEvent::Cancelled&&!poseLease);
+                grip=false;refuseFingerClear=2;++frame.frameIndex;
+                assert(probe.update(frame).event==SlideEvent::Failed&&poseLease);
+                ++frame.frameIndex;
+                assert(probe.update(frame).event==SlideEvent::Cancelled&&!poseLease);
                 assert(probe.clear().event!=SlideEvent::Failed);
                 // Magazine handoff replaces the same owner's slot. Releasing
                 // the old operating grab must not erase that new full pose.
                 ++gripSequence;grip=true;assert(probe.bind(profile,binding,std::span(&target,1))==Status::Ok);place(0);advance();
                 animation::HandVisualAuthorityRequestV1 magazinePose;magazinePose.hand=side;magazinePose.flags=3;setPose(1,&magazinePose);
-                probe.yieldFingerPose(side);grip=false;++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;
-                assert(probe.update(frame,test::paper).event!=SlideEvent::Failed&&poseLease&&pose.flags==3);
+                probe.yieldFingerPose(side);grip=false;++frame.frameIndex;
+                assert(probe.update(frame).event!=SlideEvent::Failed&&poseLease&&pose.flags==3);
                 probe.clear();assert(poseLease);clearPose(1,side);
             }
         }
@@ -758,7 +758,7 @@ int main(int argc,char** argv) {
         }
         // Repeated reloads retain ownership through the native pose runtime's
         // disabled state during hand detach. No rebind or redraw between cycles.
-        test::paper.statusFlags=0x0f;
+
         for(int cycle=0;cycle<2;++cycle) {
             rounds=0;step();repeat(30);assert(slide.locked()==!manual&&rightGate&&reload.bound());
             if(!manual){++gripSequence;grip=true;pull(slide.progress());step();grip=false;step();}
@@ -769,7 +769,7 @@ int main(int argc,char** argv) {
             else {reloadHeld=true;step();reloadHeld=false;repeat(35);}
             assert(reload.bound()&&paperLease&&reload.ammo().chambered&&!rightGate);
         }
-        test::paper.statusFlags=0x1f;
+
         // Tactical magazine changes retain a real chambered round.
         reloadHeld=true;step();reloadHeld=false;repeat(5);assert(absent&&rounds==1&&!rightGate);
         handAt(100);step(true);repeat(4);handAt(mag.travel);repeat(5);handAt(0);repeat(10);
@@ -867,11 +867,11 @@ int main(int argc,char** argv) {
     for(int i=0;i<5;++i)step();assert(shells==1);
     grip=false;for(int i=0;i<30;++i)step();assert(!rightGate&&paperLease);
     // Native refill/removal failure unwinds all leases without a new clone.
-    failFill=true;reloadHeld=true;step();reloadHeld=false;++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;
-    assert(reload.update(frame,test::paper,slide).event==SlideEvent::Failed);
+    failFill=true;reloadHeld=true;step();reloadHeld=false;++frame.frameIndex;physicsStep();
+    assert(reload.update(frame,slide).event==SlideEvent::Failed);
     assert(!reload.bound()&&!carried&&!absent&&!paperLease&&!inputLease&&!leftGate&&!rightGate&&!reservation&&!poseLease);
     failFill=false;reloadHeld=false;bind();step();paperResult=paper::api::PaperResultV1::NotReady;
-    ++frame.frameIndex;test::paper.frameIndex=frame.frameIndex;const auto denied=reload.update(frame,test::paper,slide);
+    ++frame.frameIndex;const auto denied=reload.update(frame,slide);
     assert(denied.event!=SlideEvent::Failed&&reload.bound()&&slide.bound()&&inputLease&&rightGate);
     paperResult=paper::api::PaperResultV1::Ok;step();assert(reload.bound()&&paperLease);
     // A refused collision lease must leave the native object available and
@@ -881,13 +881,13 @@ int main(int argc,char** argv) {
     assert(heldReference&&carried);const auto refusedReference=heldReference;
     denyContacts=true;handAt(mag.travel);bool refused=false;
     for(int i=0;i<5&&!refused;++i) {
-        ++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;
-        refused=reload.update(frame,test::paper,slide).event==SlideEvent::Failed;
+        ++frame.frameIndex;physicsStep();
+        refused=reload.update(frame,slide).event==SlideEvent::Failed;
     }
     assert(refused&&!reload.bound()&&!contactLease&&!guideLease&&!poseLease&&!installedCollisionSuppressed&&heldReference==refusedReference&&references.contains(refusedReference));
     denyContacts=false;reloadHeld=false;bind();step();denyInstalledCollision=true;reloadHeld=true;step();reloadHeld=false;
-    ++frame.frameIndex;physicsStep();test::paper.frameIndex=frame.frameIndex;
-    assert(reload.update(frame,test::paper,slide).event==SlideEvent::Failed);
+    ++frame.frameIndex;physicsStep();
+    assert(reload.update(frame,slide).event==SlideEvent::Failed);
     assert(!reload.bound()&&!installedCollisionSuppressed&&!contactLease&&!guideLease&&!poseLease&&!absent);
     // Draw and carry a spare while the installed magazine remains seated.
     denyInstalledCollision=false;reloadHeld=false;heldReference=0;rounds=mag.capacity;handAt(100);bind();step();

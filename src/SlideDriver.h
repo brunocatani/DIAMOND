@@ -6,7 +6,7 @@
 #include <ROCK/InputV1_4.h>
 #include <ROCK/Weapon.h>
 #include <ROCK/WeaponPartsV1_6.h>
-#include <PAPERPhysicalReloadV2.h>
+#include <PAPERPhysicalReloadV3.h>
 #include <utility>
 
 namespace diamond {
@@ -17,7 +17,7 @@ namespace diamond {
         const rock::api::hands::ApiV1* hands{};
         const rock::api::weapon::ApiV1* weapon{};
         const rock::api::input::v1_4::Api* input{};
-        const paper::physical_reload::v2::Api* paper{};
+        const paper::physical_reload::v3::Api* paper{};
         bool externalControl{};
         const rock::api::weaponparts::v1_6::Api* grabLocations{};
         const rock::api::animation::ApiV1* animation{};
@@ -41,7 +41,7 @@ namespace diamond {
         void connect(SlideServices services) noexcept {api_=services;}
         rock::api::Status bind(const Profile& profile,const SlideBinding& binding,
             std::span<const rock::api::weaponparts::WeaponPartTargetV1> targets) noexcept;
-        SlideUpdate update(const rock::api::core::SnapshotV1& frame,const paper::api::PaperRuntimeStateV1& paperState);
+        SlideUpdate update(const rock::api::core::SnapshotV1& frame);
         SlideUpdate clear() noexcept;
         bool suspend() noexcept {return releaseControl()==0;}
         bool bound() const noexcept {return profile_!=nullptr;}
