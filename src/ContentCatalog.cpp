@@ -43,10 +43,18 @@ Mechanism mechanism(std::string_view id) {
     if(id=="rifle.hk-slap-detachable.v1"||id=="rifle.hk-slap-catch-detachable.v1"||id=="rifle.aug-locking-handle.v1")return Mechanism::ChargingHandle;
     if(id=="rifle.ar15-detachable.v1"||id=="rifle.ar15-stroke-detachable.v1"||id=="rifle.independent-handle-rocking.v1")return Mechanism::ChargingHandle;
     if(id=="rifle.operating-handle-rocking.v1")return Mechanism::OperatingHandle;
-    if(id=="rifle.reciprocating-detachable.v1"||id=="rifle.reciprocating-rocking.v1"||
+    if(id=="rifle.reciprocating-detachable.v1"||id=="rifle.reciprocating-manual-detachable.v1"||id=="rifle.reciprocating-rocking.v1"||
        id=="rifle.rotary-handle-detachable.v1"||id=="shotgun.self-loading-detachable.v1")return Mechanism::ReciprocatingBolt;
     if(id=="sniper.manual-bolt-detachable.v1")return Mechanism::ManualBolt;
     throw std::runtime_error("Unsupported reload template/version");
+}
+MagazineRelease templateMagazineRelease(std::string_view id) {
+    if(id=="energy.cell-lever.v1")return MagazineRelease::Mechanism;
+    if(id=="rifle.reciprocating-manual-detachable.v1"||id=="rifle.reciprocating-rocking.v1"||
+       id=="rifle.operating-handle-rocking.v1"||id=="rifle.independent-handle-rocking.v1"||
+       id=="rifle.rotary-handle-detachable.v1"||id=="shotgun.self-loading-detachable.v1"||
+       id=="sniper.manual-bolt-detachable.v1"||id=="rifle.hk-slap-detachable.v1"||id=="rifle.hk-slap-catch-detachable.v1")return MagazineRelease::Manual;
+    return MagazineRelease::Button;
 }
 FormKey formKey(const std::string& value) {
     const auto colon=value.find(':');require(colon>0&&colon<255&&value.size()-colon==7&&value.find_first_of("/\\")==std::string::npos,"Invalid object FormKey");
@@ -118,6 +126,7 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::map<s
         if(!metadata.contains("generatedPlugin")&&groupedWeapons.contains({declared.plugin,declared.localId}))continue;
         ContentWeapon entry;entry.packId=id;entry.generatedPlugin=bindings.plugin;entry.templateId=item.at("template");const auto expected=mechanism(entry.templateId);
         entry.profile=parseSlidePack(resolve(item.at("profiles")));
+        for(auto& variant:entry.profile.variants)variant.profile.magazineRelease=templateMagazineRelease(entry.templateId);
         require(bindings.sourcePlugin.empty()||entry.profile.weapon.plugin==bindings.sourcePlugin,"Weapon belongs to another generated source group");
         const bool slap=entry.templateId=="rifle.hk-slap-detachable.v1"||entry.templateId=="rifle.hk-slap-catch-detachable.v1"||entry.templateId=="rifle.aug-locking-handle.v1";
         require(std::all_of(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& v){return v.profile.hkSlap==slap&&v.profile.singleHandle==(entry.templateId=="rifle.aug-locking-handle.v1");}),"Locking-handle behavior differs from its declared template");

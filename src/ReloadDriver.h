@@ -63,6 +63,7 @@ namespace diamond {
         bool waitForMagazine(rock::api::Status);
         rock::api::Status updateMagazineCollision();
         bool configureMountedTargets(std::span<const rock::api::weaponparts::SourceV1>);
+        bool prepareMountedAcquisition(const rock::api::core::SnapshotV1&);
         bool clearMountedTargets() noexcept;
         bool reserveMagazineHand(const rock::api::core::SnapshotV1&);
         bool releaseMagazineReservation() noexcept;
@@ -111,6 +112,12 @@ namespace diamond {
         rock::api::Status magazineWait_{rock::api::Status::Ok};
         bool paperWaiting_{};
         Point withdrawalStart_{};
+        Point mountedOrigin_{};
+        bool mountedOriginValid_{};
+        std::array<bool,2> mountedInputSeen_{},mountedInputHeld_{},mountedHandFree_{};
+        rock::api::Hand mountedAdmissionHand_{rock::api::Hand::None};
+        std::uint64_t mountedAdmissionFrame_{};
+        float mountedPullDistance_{};
         float withdrawalDistance_{},handoffSeconds_{},captureCooldown_{};
         // Bounded evidence for the installed-grip -> loose-reference handoff.
         // Compare completed presentation only with its exact request frame.

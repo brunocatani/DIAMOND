@@ -22,6 +22,7 @@ bool failEject{},restoreSpent{};
 bool restoreRecordedAmmo{};
 Status guideResult=Status::Ok;
 bool mountedGrip{},magGripHeld{},mountedTargets{},slideTargets{},retainedDrop{};
+Hand mountedSide=Hand::Left;
 unsigned naturalGrabMode{},forceGrabRequests{};
 std::uint64_t physicalGripSequence=9;
 Transform displayedHand;
@@ -59,7 +60,7 @@ Status ROCK_CALL targets(OwnerToken owner,const weaponparts::WeaponPartTargetV1*
 Status ROCK_CALL clearTargets(OwnerToken owner) noexcept{if(owner==3){mountedTargets=false;mountedGrip=false;}else slideTargets=false;return Status::Ok;}
 Status ROCK_CALL registerPoints(OwnerToken owner,const weaponparts::v1_3::GrabPoint* points,std::uint32_t count) noexcept {
     assert(count>0&&count<=32);for(unsigned i=0;i<count;++i)assert(points[i].sourceKey>=100&&points[i].weaponGenerationKey==11&&points[i].groupId==(owner==3?2u:1u));
-    if(owner==3)assert(mountedTargets&&count==1);
+    assert(owner!=3); // Magazine acquisition uses source-body contact, not authored points.
     return Status::Ok;
 }
 Status ROCK_CALL drive(OwnerToken,const weaponparts::WeaponPartDriveTargetV1* values,std::uint32_t n) noexcept{assert(paperLease);drives=n;for(unsigned i=0;i<n;++i)driven[i]=values[i].targetTransform;return Status::Ok;}
@@ -71,7 +72,7 @@ Status ROCK_CALL readWeapon(OwnerToken,weapon::EquippedWeaponStateV1* out) noexc
 Status ROCK_CALL primary(OwnerToken,Hand* out) noexcept{*out=primaryHand;return Status::Ok;}
 Status ROCK_CALL source(OwnerToken,std::uint64_t generation,std::uint64_t key,weaponparts::SourcePoseV1* out) noexcept{*out={};out->weaponGenerationKey=generation;out->sourceKey=key;out->world=out->weaponRootLocal=diamond::transform(diamond::Pose{});return Status::Ok;}
 Status ROCK_CALL readGrip(OwnerToken owner,Hand h,weaponparts::WeaponPartGripStateV1* out) noexcept {
-    if(mountedTargets&&mountedGrip&&h==Hand::Left){*out={};out->active=out->attachOnly=1;out->hand=h;out->gripSequence=55;out->weaponGenerationKey=11;out->providerOwnerToken=3;out->providerGroupId=2;return Status::Ok;}
+    if(mountedTargets&&mountedGrip&&h==mountedSide){*out={};out->active=out->attachOnly=1;out->hand=h;out->gripSequence=55;out->weaponGenerationKey=11;out->providerOwnerToken=3;out->providerGroupId=2;return Status::Ok;}
     *out={};if(grip&&h==gripHand){out->active=out->attachOnly=1;out->hand=h;out->gripSequence=gripSequence;out->weaponGenerationKey=weapon.weaponGenerationKey;out->providerOwnerToken=owner;out->providerGroupId=1;}return Status::Ok;
 }
 Status ROCK_CALL readHand(OwnerToken,Hand h,hands::HandFrameV1* out) noexcept {
@@ -87,7 +88,7 @@ Status ROCK_CALL capture(OwnerToken,const input::v1_3::ReloadGestureRequest* req
 Status ROCK_CALL clearCapture(OwnerToken) noexcept{inputLease=rightGate=false;capturedHand=Hand::None;return Status::Ok;}
 Status ROCK_CALL button(OwnerToken owner,input::v1_3::ReloadGestureState* s) noexcept{*s={};s->active=inputLease;s->owner=owner;s->hand=capturedHand;s->tapSequence=taps;return Status::Ok;}
 Status ROCK_CALL rawButton(OwnerToken,Hand h,std::uint32_t id,input::RawWandButtonStateV1* s) noexcept {
-    assert(id==2||id==7||id==33);*s={};s->available=rawAvailable;s->held=id==2?magGripHeld:id==33?triggerHeld:h==Hand::Right?reloadHeld:leftHeld;s->sampleSequence=frame.frameIndex;
+    assert(id==2||id==7||id==33);*s={};s->available=rawAvailable;s->held=id==2?(h==magazineSide&&magGripHeld):id==33?triggerHeld:h==Hand::Right?reloadHeld:leftHeld;s->sampleSequence=frame.frameIndex;
     s->availabilityReason=rawAvailable?input::InputAvailabilityReasonV1::Available:input::InputAvailabilityReasonV1::BlockingMenu;return Status::Ok;
 }
 Status ROCK_CALL interaction(OwnerToken,Hand h,grab::HandInteractionStateV1* s) noexcept {
@@ -244,13 +245,14 @@ int main(int argc,char** argv) {
     auto pack=loadSlidePack(argv[1]);std::vector<GrabLocations> applicable;
     for(const auto& g:loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE))if(matchesGrabSource(pack,g))applicable.push_back(g);
     applyGrabLocations(pack,applicable);const auto magazines=loadMagazines(argv[2]);
+    const bool manualReleaseTest=argc==4&&std::string_view(argv[3])=="--manual-release";
     const bool cellTest=argc==4&&std::string_view(argv[3])=="--cell-lever";
     const bool eitherHandTest=argc==4&&std::string_view(argv[3])=="--either-hand";
     const bool ammoTest=argc==4&&std::string_view(argv[3])=="--magazine-ammo";
     const bool recoveryTest=argc==4&&std::string_view(argv[3])=="--recovery";
     const bool ejectionTest=argc==4&&std::string_view(argv[3])=="--chamber-ejection";
-    const bool retainedTest=(argc==4&&std::string_view(argv[3])=="--retained")||(argc==5&&std::string_view(argv[4])=="--retained");
-    const auto magazineId=argc>=4&&!cellTest&&!eitherHandTest&&!recoveryTest&&!ammoTest&&!ejectionTest&&!(retainedTest&&argc==4)?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
+    const bool retainedTest=manualReleaseTest||(argc==4&&std::string_view(argv[3])=="--retained")||(argc==5&&std::string_view(argv[4])=="--retained");
+    const auto magazineId=argc>=4&&!manualReleaseTest&&!cellTest&&!eitherHandTest&&!recoveryTest&&!ammoTest&&!ejectionTest&&!(retainedTest&&argc==4)?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
     const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine.localId==magazineId&&
         (v.receiver==pack.standardReceiver||std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.receiver)!=pack.embeddedMagazineReceivers.end());});
     assert(variant!=pack.variants.end());auto profile=variant->profile;
@@ -260,7 +262,7 @@ int main(int argc,char** argv) {
     auto mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
     // The legacy Glock fixture predates right-hand authoring. Give this
     // routing test a distinct explicit right fit, never a runtime fallback.
-    if(eitherHandTest) {
+    if(eitherHandTest||manualReleaseTest) {
         mag.rightGrip.hand=Hand::Right;mag.rightGrip.placement=mag.handInMagazine;
         mag.rightGrip.placement.translate[0]+=2;mag.rightGrip.fingers=mag.fingers;
         mag.rightGrip.fingers[0].translate[0]+=.25f;
@@ -335,6 +337,33 @@ int main(int argc,char** argv) {
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
+    if(manualReleaseTest){
+        for(const auto side:{Hand::Left,Hand::Right}){
+            mountedSide=magazineSide=side;primaryHand=side==Hand::Left?Hand::Right:Hand::Left;
+            profile.magazineRelease=MagazineRelease::Manual;rounds=4;handAt(0);bind();step();
+            reloadHeld=true;step();reloadHeld=false;step();assert(!absent&&rounds==4);
+            busy=true;step();magGripHeld=true;step();assert(!mountedTargets&&!poseLease&&!absent);
+            magGripHeld=busy=false;step();
+            magGripHeld=true;handAt(2);step();step();step();assert(!absent&&!mountedTargets); // held-before-contact cannot acquire
+            handAt(0);mountedGrip=true;step();assert(!poseLease&&!absent);
+            magGripHeld=mountedGrip=false;step();mountedGrip=magGripHeld=true;step();assert(reload.supplyHand()==side&&poseLease&&!absent);
+            handAt(.2f);step();assert(!absent&&rounds==4); // no extraction from pose or small motion
+            mountedGrip=magGripHeld=false;step();assert(!absent&&!poseLease);
+            handAt(0);mountedGrip=magGripHeld=true;step();handAt(.6f);step();
+            assert(absent&&retainedDrop&&rounds==1);
+            handAt(mag.travel+mag.releaseMargin+1);for(int i=0;i<16;++i)step();
+            assert(heldReference&&heldReference==lastDroppedReference&&magazineRounds.at(heldReference)==3&&reload.ownsMagazineHand());
+            magGripHeld=mountedGrip=false;heldReference=0;step();
+            slide.lockOpen();reloadHeld=true;step();reloadHeld=false;step();assert(!slide.locked()); // independent bolt release
+            assert(reload.clear());slide.clear();
+        }
+        mountedSide=magazineSide=Hand::Left;primaryHand=Hand::Right;
+        profile.magazineRelease=MagazineRelease::Button;rounds=4;handAt(0);bind();step();
+        mountedGrip=magGripHeld=true;step();handAt(mag.travel);step();assert(!absent&&rounds==4);
+        reloadHeld=true;step();reloadHeld=false;step();assert(absent&&rounds==1&&retainedDrop);
+        assert(reload.clear());slide.clear();
+        std::cout<<"PASS manual acquisition, threshold, release, bilateral handoff and button latch\n";return 0;
+    }
     if(cellTest) {
         const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
         const auto closed=sampleSlide(profile,profile.slideTrack,0),open=sampleSlide(profile,profile.slideTrack,1);
@@ -426,7 +455,7 @@ int main(int argc,char** argv) {
         for(const auto acquisition:{0u,1u,2u})for(const auto remaining:{0u,std::min(3u,mag.capacity),mag.capacity}) {
             naturalGrabMode=acquisition;
             const auto beforeDrops=dropped,beforeConsumed=consumed,beforeRequests=forceGrabRequests;
-            rounds=remaining+1;handAt(0);bind();step();assert(mountedTargets&&slideTargets);
+            rounds=remaining+1;handAt(0);bind();step();assert(!mountedTargets&&slideTargets);
             mountedGrip=magGripHeld=true;step();assert(reload.ownsMagazineHand()&&poseLease&&!slide.held());
             const auto expected=compose(mag.seat,mag.handInMagazine);
             for(int k=0;k<3;++k)assert(std::abs(displayedHand.translate[k]-expected.translate[k])<.001f);

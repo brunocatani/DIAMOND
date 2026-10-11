@@ -74,6 +74,7 @@ namespace diamond {
         bool acceptsSlap() const noexcept {return profile_&&(profile_->hkSlap||profile_->slapClose);}
         bool usesSlap() const noexcept {return profile_&&profile_->hkSlap;}
         bool catchesLastShot() const noexcept {return profile_&&profile_->lastShotHoldOpen;}
+        MagazineRelease magazineRelease() const noexcept {return profile_?profile_->magazineRelease:MagazineRelease::Button;}
         bool notched() const noexcept {return notched_;}
         void latchNotch() noexcept {if(!usesSlap())return;notched_=locked_=true;boltPull_=1;motion_.holdOpen();}
         bool slapContact(const rock::api::core::SnapshotV1&,rock::api::Hand,const rock::api::Transform* palm) noexcept;

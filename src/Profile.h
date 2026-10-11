@@ -14,6 +14,7 @@ namespace diamond {
         std::array<rock::api::Transform,15> joints;
     };
     enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt,ReciprocatingBolt,CellLever};
+    enum class MagazineRelease {Button,Manual,Mechanism};
     struct SavedHand {
         rock::api::Hand hand{rock::api::Hand::None};
         rock::api::Transform placement;
@@ -58,6 +59,7 @@ namespace diamond {
         bool springReturn{};
         std::string framePath;
         Mechanism mechanism{Mechanism::Pistol};
+        MagazineRelease magazineRelease{MagazineRelease::Button};
         std::uint32_t boltTrack{};
         bool manualBoltFromReload{};
         bool slapClose{};
