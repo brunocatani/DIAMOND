@@ -240,6 +240,12 @@ bool NativeReload::bindAmmunition(std::uint32_t loaded,InstalledMagazine& restor
     const bool existing=state!=nullptr;
     const auto currentAmmo=reserve::currentAmmo();if(!currentAmmo)return false;
     bool nativeLoad=!existing;
+    if(state&&s.profile->unitLoading&&state->ammoForm==currentAmmo){
+        const auto excess=state->rounds> s.capacity?state->rounds-s.capacity:0u;
+        if(excess&&!reserve::give(currentAmmo,excess))return false;
+        state->rounds=std::min(state->rounds,s.capacity);state->capacity=s.capacity;
+        state->fullForm=s.fullForm;state->emptyForm=s.emptyForm;
+    }
     if(state&&(state->fullForm!=s.fullForm||state->emptyForm!=s.emptyForm||state->capacity!=s.capacity||(state->ammoForm&&state->ammoForm!=currentAmmo))) {
         if(state->pendingRoundsPlusOne)return false;
         if((state->flags&ReserveSeparated)&&!reserve::give(state->ammoForm,state->loaded())){ammo_->available=false;return false;}
@@ -386,8 +392,16 @@ bool NativeReload::worldRounds(MagazineAmmo& ammo,std::uint32_t id,std::uint32_t
     if(!saved||saved->fullForm!=full||saved->emptyForm!=empty)return false;
     rounds=saved->rounds;return true;
 }
+bool NativeReload::compatibleObjectForms(std::uint32_t id,std::uint32_t& full,std::uint32_t& empty) const noexcept {
+    if(!scene_)return false;full=scene_->fullForm;empty=scene_->emptyForm;
+    if(!scene_->profile->unitLoading)return true;
+    const auto* loose=ammo_?ammo_->find(id):nullptr;const auto* installed=ammo_?ammo_->find(scene_->ammoKey):nullptr;
+    if(!loose||!installed||!installed->ammoForm||loose->capacity!=1||loose->rounds!=1||loose->ammoForm!=installed->ammoForm)return false;
+    full=loose->fullForm;empty=loose->emptyForm;return true;
+}
 bool NativeReload::magazineRounds(std::uint32_t id,std::uint32_t& rounds) noexcept {
-    if(!scene_||!ammo_||!worldRounds(*ammo_,id,scene_->fullForm,scene_->emptyForm,scene_->capacity,rounds))return false;
+    std::uint32_t full{},empty{};
+    if(!compatibleObjectForms(id,full,empty)||!ammo_||!worldRounds(*ammo_,id,full,empty,scene_->profile->unitLoading?1u:scene_->capacity,rounds))return false;
     auto* saved=ammo_->find(id);const auto* installed=ammo_->find(scene_->ammoKey);
     if(!saved||!installed||!installed->ammoForm)return false;
     if(!saved->ammoForm)saved->ammoForm=installed->ammoForm;
@@ -465,8 +479,8 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     // The game's own weapon decides the capacity (owner, 2026-10-08); the
     // published value only covers an unreadable instance.
     if(const auto live=liveCapacity(weapon);live>0&&live<=65535){
-        s.capacity=live;
-        if(live!=p.capacity)spdlog::info("Magazine capacity from the live weapon: {} (pack {})",live,p.capacity);
+        s.capacity=p.unitLoading?std::max(1u,live-1):live;
+        if(s.capacity!=p.capacity)spdlog::info("Feed capacity from the live weapon: {} (pack {})",s.capacity,p.capacity);
     }else s.capacity=p.capacity;s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
     s.emptyForm=loadedFormID<RE::TESForm>(*handler,p.emptyForm);s.profile=&p;s.sharedBody=p.sharedBody;
     const auto matches=[](RE::TESObjectMISC* object,const std::string& model){
@@ -628,21 +642,22 @@ bool NativeReload::hasReserve() const noexcept {
 std::uint32_t NativeReload::spawnMagazine(const Transform& world) noexcept {
     auto* state=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;
     if(!state||!state->ammoForm)return 0;
-    const auto amount=std::min(scene_->capacity,reserve::count(state->ammoForm));
+    const auto capacity=scene_->profile->unitLoading?1u:scene_->capacity;
+    const auto amount=std::min(capacity,reserve::count(state->ammoForm));
     if(!amount)return 0;
     if(!reserve::take(state->ammoForm,amount)){ammo_->available=false;return 0;}
-    const auto id=spawnCounted(ammo_,scene_->fullForm,scene_->emptyForm,scene_->capacity,amount,world,0,state->ammoForm);
+    const auto id=spawnCounted(ammo_,scene_->fullForm,scene_->emptyForm,capacity,amount,world,0,state->ammoForm);
     if(!id&&!reserve::give(state->ammoForm,amount))ammo_->available=false;
     if(id)spdlog::info("Pouch reserve drawn ref={:08X} ammo={:08X} rounds={} remaining={}",id,state->ammoForm,amount,reserve::count(state->ammoForm));
     return id;
 }
 bool NativeReload::magazinePose(std::uint32_t id,Transform& world) const noexcept {
-    if(!scene_)return false;auto* ref=magazineRef(id,scene_->fullForm,scene_->emptyForm);
+    std::uint32_t full{},empty{};if(!compatibleObjectForms(id,full,empty))return false;auto* ref=magazineRef(id,full,empty);
     auto* node=ref?ref->Get3D():nullptr;if(!node)return false;
     world=copy(node->world);return validTransform(world);
 }
 bool NativeReload::consumeMagazine(std::uint32_t id) noexcept {
-    if(!scene_)return false;auto* ref=magazineRef(id,scene_->fullForm,scene_->emptyForm);if(!ref)return false;
+    std::uint32_t full{},empty{};if(!compatibleObjectForms(id,full,empty))return false;auto* ref=magazineRef(id,full,empty);if(!ref)return false;
     // Caller has received ROCK's exact-reference force-release completion.
     // Match regular ROCK LooseGrenadeRuntime's established retirement path.
     if(!ammo_||!ammo_->remove(id))return false;

@@ -45,16 +45,21 @@ namespace diamond {
             magazineReference_=0;magazine_.dropped();return clearHand();
         }
         bool resolveMagazineAmmo(std::uint32_t reference) noexcept {std::uint32_t rounds{};return native_.magazineRounds(reference,rounds);}
-        bool canSupplyMagazine() const noexcept {return profile_&&native_.hasReserve()&&!ownsMagazineHand()&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
+        bool canSupplyMagazine() const noexcept {return profile_&&feedHasRoom()&&native_.hasReserve()&&!ownsMagazineHand()&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
         bool clear() noexcept;
         bool guardRecovery(const rock::api::core::SnapshotV1&,
             std::uint32_t weapon,std::uint64_t generation,bool manualCycle);
         bool bound() const noexcept {return profile_!=nullptr;}
         WeaponAmmo ammo() const noexcept {
-            const bool present=magazine_.phase()==MagazinePhase::Seated;
+            const bool present=feedPresent();
             return {profile_&&present?lastCount_-(chambered_&&lastCount_?1u:0u):0u,chambered_,present,profile_!=nullptr};
         }
     private:
+        bool unitLoading() const noexcept {return profile_&&profile_->unitLoading;}
+        bool feedPresent() const noexcept {return unitLoading()||magazine_.phase()==MagazinePhase::Seated;}
+        bool feedHasRoom() const noexcept {return !unitLoading()||lastCount_-(chambered_&&lastCount_?1u:0u)<native_.capacity();}
+        bool updateLoadingParts();
+        bool clearLoadingParts() noexcept;
         bool clearHand() noexcept;
         bool clearMagazineDrive() noexcept;
         bool clearAuthoredHand() noexcept;
@@ -111,6 +116,9 @@ namespace diamond {
         bool insertedHold_{},authoredHandLease_{};
         rock::api::Status magazineWait_{rock::api::Status::Ok};
         bool paperWaiting_{};
+        std::array<std::uint64_t,16> loadingSources_{};
+        float loadingProgress_{-1};
+        bool loadingDriveActive_{};
         Point withdrawalStart_{};
         Point mountedOrigin_{};
         bool mountedOriginValid_{};

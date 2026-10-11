@@ -169,7 +169,7 @@ void Runtime::resolveForms() {
     for(const auto& entry:catalog_)for(const auto& magazine:entry.magazines)for(const auto& form:{magazine.fullForm,magazine.emptyForm}) {
         if(gripCount==grips.size()){magazineHands_.profiles({});spdlog::error("World magazine catalog exceeds its bounded capacity");return;}
         const auto base=resolve(form);if(!base)continue;grips[gripCount++]={base,&magazine};
-        magazineTypes_[magazineTypeCount_++]={base,resolve(magazine.fullForm),resolve(magazine.emptyForm),magazine.capacity};
+        magazineTypes_[magazineTypeCount_++]={base,resolve(magazine.fullForm),resolve(magazine.emptyForm),magazine.looseCapacity()};
     }
     magazineHands_.profiles(std::span(grips).first(gripCount));
     if(const auto config=pouchSettings_.take())pouchConfig_=config;

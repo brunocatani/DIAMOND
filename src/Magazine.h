@@ -18,12 +18,16 @@ namespace diamond {
             return false;
         }
         std::uint32_t capacity{};
+        bool unitLoading{}; // One loose round loads a fixed internal feed.
+        std::uint32_t looseCapacity() const noexcept {return unitLoading?1u:capacity;}
         bool sharedBody{}; // Exported full/empty tracks resolve to one magazine node.
         rock::api::Transform seat,handInMagazine;
         std::array<rock::api::Transform,15> fingers;
         SavedHand rightGrip;
         struct RailKey {float progress;Pose delta;};
         std::vector<RailKey> motion;
+        struct LoadingPart {std::string path;std::vector<RailKey> motion;};
+        std::vector<LoadingPart> loadingParts;
         struct Part {std::string name;rock::api::Transform weaponLocal;std::string path;};
         std::vector<Part> parts;
         std::vector<Part> emptyParts;

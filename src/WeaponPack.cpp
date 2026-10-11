@@ -104,8 +104,8 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
         p.springReturn=p.mechanism!=Mechanism::ManualBolt&&p.mechanism!=Mechanism::CellLever;p.framePath="Weapon";
         const auto release=v.value("magazineRelease",j.value("magazineRelease",std::string("button")));
-        require(release=="button"||release=="manual"||release=="mechanism","Invalid magazine release mode");
-        p.magazineRelease=release=="manual"?MagazineRelease::Manual:release=="mechanism"?MagazineRelease::Mechanism:MagazineRelease::Button;
+        require(release=="button"||release=="manual"||release=="mechanism"||release=="none","Invalid magazine release mode");
+        p.magazineRelease=release=="none"?MagazineRelease::None:release=="manual"?MagazineRelease::Manual:release=="mechanism"?MagazineRelease::Mechanism:MagazineRelease::Button;
         p.openBolt=v.value("openBolt",false);p.slapClose=v.value("slapClose",false);
         require(!p.openBolt||p.mechanism==Mechanism::ChargingHandle,"Open-bolt action requires an independent charging handle");
         p.hkSlap=j.value("hkSlap",false);p.lastShotHoldOpen=v.value("lastShotHoldOpen",j.value("lastShotHoldOpen",true));p.singleHandle=j.value("singleHandle",false);

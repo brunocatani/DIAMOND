@@ -14,7 +14,7 @@ namespace diamond {
         std::array<rock::api::Transform,15> joints;
     };
     enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt,ReciprocatingBolt,CellLever};
-    enum class MagazineRelease {Button,Manual,Mechanism};
+    enum class MagazineRelease {Button,Manual,Mechanism,None};
     struct SavedHand {
         rock::api::Hand hand{rock::api::Hand::None};
         rock::api::Transform placement;

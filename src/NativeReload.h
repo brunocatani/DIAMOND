@@ -53,6 +53,7 @@ namespace diamond {
         bool consumeMagazine(std::uint32_t reference) noexcept;
         void clear() noexcept;
     private:
+        bool compatibleObjectForms(std::uint32_t reference,std::uint32_t& full,std::uint32_t& empty) const noexcept;
         bool ready_{};
         bool capacityLayout_{}; // live instance capacity reads verified
         const rock::api::ejection_contacts::v2::Api* ejectionApi_{};

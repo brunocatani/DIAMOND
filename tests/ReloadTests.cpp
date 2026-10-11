@@ -21,7 +21,7 @@ std::uint32_t liveRounds{},spentCases{},ejectionCount{};
 bool failEject{},restoreSpent{};
 bool restoreRecordedAmmo{};
 Status guideResult=Status::Ok;
-bool mountedGrip{},magGripHeld{},mountedTargets{},slideTargets{},retainedDrop{};
+bool mountedGrip{},magGripHeld{},mountedTargets{},slideTargets{},retainedDrop{},loadingDriven{};
 Hand mountedSide=Hand::Left;
 unsigned naturalGrabMode{},forceGrabRequests{};
 std::uint64_t physicalGripSequence=9;
@@ -63,8 +63,8 @@ Status ROCK_CALL registerPoints(OwnerToken owner,const weaponparts::v1_3::GrabPo
     assert(owner!=3); // Magazine acquisition uses source-body contact, not authored points.
     return Status::Ok;
 }
-Status ROCK_CALL drive(OwnerToken,const weaponparts::WeaponPartDriveTargetV1* values,std::uint32_t n) noexcept{assert(paperLease);drives=n;for(unsigned i=0;i<n;++i)driven[i]=values[i].targetTransform;return Status::Ok;}
-Status ROCK_CALL clearDrive(OwnerToken) noexcept{drives=0;return Status::Ok;}
+Status ROCK_CALL drive(OwnerToken owner,const weaponparts::WeaponPartDriveTargetV1* values,std::uint32_t n) noexcept{if(owner==3){assert(n==1&&values[0].groupId==2&&values[0].sourceKey==801);loadingDriven=true;return Status::Ok;}assert(paperLease);drives=n;for(unsigned i=0;i<n;++i)driven[i]=values[i].targetTransform;return Status::Ok;}
+Status ROCK_CALL clearDrive(OwnerToken owner) noexcept{if(owner==3){loadingDriven=false;return Status::Ok;}drives=0;return Status::Ok;}
 Status ROCK_CALL results(OwnerToken owner,weaponparts::WeaponPartDriveApplicationResultV1* out,std::uint32_t,std::uint32_t* n) noexcept {
     *n=drives;for(std::uint32_t i=0;i<drives;++i){out[i]={};out[i].ownerToken=owner;out[i].groupId=1;out[i].weaponGenerationKey=weapon.weaponGenerationKey;out[i].frameIndex=frame.frameIndex;out[i].result=weaponparts::WeaponPartDriveApplicationV1::Applied;}return Status::Ok;
 }
@@ -164,7 +164,7 @@ void physicsStep() {
 
     if(frame.frameIndex>installedCollisionExpiry)installedCollisionSuppressed=false;
     if(frame.frameIndex>authoredHandExpiry)authoredHandLease=false;
-    if(absent&&carried)assert(installedCollisionSuppressed); // no invisible mag blocking approach
+    if(absent&&carried&&!boundMagazine->unitLoading)assert(installedCollisionSuppressed); // no invisible mag blocking approach
     if(!heldReference||frame.frameIndex>contactExpiry)contactLease=false;
     if(heldReference&&guideLease&&(!blocked||contactLease))references[heldReference]=physicalTarget;
     // Reproduce 4 October SREP: a held grab acquires the emerging reference
@@ -233,7 +233,7 @@ bool NativeReload::playSound(std::uint32_t id,float) noexcept{test::playedSounds
 bool NativeReload::present(const rock::api::Transform&,bool absent,float) noexcept{test::absent=absent;
     if(test::retainedDrop&&test::retainedDistance<test::boundMagazine->travel+test::boundMagazine->releaseMargin)return true;
     if(test::dropFrames&&!--test::dropFrames){++test::dropped;const auto id=test::lastDroppedReference=test::nextReference++;test::references[id]=test::retainedDrop?magazineRailPose(*test::boundMagazine,test::retainedDistance):transform(Pose{});test::magazineRounds[id]=test::dropRounds;}return true;}
-std::uint32_t NativeReload::spawnMagazine(const rock::api::Transform& pose) noexcept{const auto id=test::nextReference++;test::references[id]=pose;test::magazineRounds[id]=test::boundMagazine->capacity;++test::spawned;return id;}
+std::uint32_t NativeReload::spawnMagazine(const rock::api::Transform& pose) noexcept{const auto id=test::nextReference++;test::references[id]=pose;test::magazineRounds[id]=test::boundMagazine->looseCapacity();++test::spawned;return id;}
 bool NativeReload::magazinePose(std::uint32_t id,rock::api::Transform& pose) const noexcept{const auto found=test::references.find(id);if(found==test::references.end())return false;pose=(test::guideLease&&id==test::heldReference)?test::physicalTarget:found->second;return true;}
 bool NativeReload::consumeMagazine(std::uint32_t id) noexcept{assert(test::heldReference!=id);++test::consumed;test::magazineRounds.erase(id);return test::references.erase(id)==1;}
 void NativeReload::payload(bool) noexcept{}
@@ -246,13 +246,14 @@ int main(int argc,char** argv) {
     for(const auto& g:loadGrabLocations(DIAMOND_GRAB_POINTS_FIXTURE))if(matchesGrabSource(pack,g))applicable.push_back(g);
     applyGrabLocations(pack,applicable);const auto magazines=loadMagazines(argv[2]);
     const bool manualReleaseTest=argc==4&&std::string_view(argv[3])=="--manual-release";
+    const bool tubeTest=argc==4&&std::string_view(argv[3])=="--tube";
     const bool cellTest=argc==4&&std::string_view(argv[3])=="--cell-lever";
     const bool eitherHandTest=argc==4&&std::string_view(argv[3])=="--either-hand";
     const bool ammoTest=argc==4&&std::string_view(argv[3])=="--magazine-ammo";
     const bool recoveryTest=argc==4&&std::string_view(argv[3])=="--recovery";
     const bool ejectionTest=argc==4&&std::string_view(argv[3])=="--chamber-ejection";
     const bool retainedTest=manualReleaseTest||(argc==4&&std::string_view(argv[3])=="--retained")||(argc==5&&std::string_view(argv[4])=="--retained");
-    const auto magazineId=argc>=4&&!manualReleaseTest&&!cellTest&&!eitherHandTest&&!recoveryTest&&!ammoTest&&!ejectionTest&&!(retainedTest&&argc==4)?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
+    const auto magazineId=argc>=4&&!tubeTest&&!manualReleaseTest&&!cellTest&&!eitherHandTest&&!recoveryTest&&!ammoTest&&!ejectionTest&&!(retainedTest&&argc==4)?static_cast<std::uint32_t>(std::stoul(argv[3],nullptr,0)):magazines.front().record.localId;
     const auto variant=std::find_if(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine.localId==magazineId&&
         (v.receiver==pack.standardReceiver||std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),v.receiver)!=pack.embeddedMagazineReceivers.end());});
     assert(variant!=pack.variants.end());auto profile=variant->profile;
@@ -260,9 +261,10 @@ int main(int argc,char** argv) {
     std::vector<Profile::GrabPoint> cellPoints(1);cellPoints[0].position={0,0,0};cellPoints[0].radius=1;cellPoints[0].hands=3;
     if(cellTest){profile.slapClose=true;profile.grabPoints=cellPoints;}
     auto mag=*std::find_if(magazines.begin(),magazines.end(),[&](const auto& m){return m.record.localId==magazineId;});
+    if(tubeTest){mag.unitLoading=true;profile.magazineRelease=MagazineRelease::None;mag.loadingParts.push_back({"Weapon/WeaponExtra3",{{0,Pose{{0,0,1}}},{1,Pose{}}}});}
     // The legacy Glock fixture predates right-hand authoring. Give this
     // routing test a distinct explicit right fit, never a runtime fallback.
-    if(eitherHandTest||manualReleaseTest) {
+    if(eitherHandTest||manualReleaseTest||tubeTest) {
         mag.rightGrip.hand=Hand::Right;mag.rightGrip.placement=mag.handInMagazine;
         mag.rightGrip.placement.translate[0]+=2;mag.rightGrip.fingers=mag.fingers;
         mag.rightGrip.fingers[0].translate[0]+=.25f;
@@ -306,7 +308,7 @@ int main(int argc,char** argv) {
     SlideServices services{1,2,&parts,&hands,&weapons,&input,&paperApi,true};
     services.animation=&animation;
     services.grabLocations=&pointApi;
-    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision,nullptr,retainedTest?3u:0u,&authoredApi}));
+    SlideDriver slide;slide.connect(services);ReloadDriver reload;assert(reload.connect({services,&input,&animation,&grabApi,&contacts,&partCollision,nullptr,(retainedTest||tubeTest)?3u:0u,&authoredApi}));
     weaponparts::WeaponPartTargetV1 target;
     std::array<weaponparts::SourceV1,5> sources{};
     sources[0].sourceKey=9;sources[1].sourceKey=800;sources[2].sourceKey=801;
@@ -336,7 +338,30 @@ int main(int argc,char** argv) {
     const auto step=[&](bool pouchGrab=false){++frame.frameIndex;physicsStep();auto palm=hand;palm.translate[0]+=5;auto event=reload.update(frame,slide,pouchGrab,retainedTest?&palm:nullptr);
         if(event.event==SlideEvent::Failed)std::cerr<<"Frame "<<frame.frameIndex<<": "<<event.reason<<" status="<<event.status<<std::endl;
         assert(event.event!=SlideEvent::Failed);};
-    const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,mag.handInMagazine);};
+    const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,magazineHand(mag,magazineSide));};
+    if(tubeTest){
+        const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
+        const auto closed=sampleSlide(profile,profile.slideTrack,0),open=sampleSlide(profile,profile.slideTrack,1);
+        const auto pull=[&](float u){hand=transform(closed);for(unsigned i=0;i<3;++i)hand.translate[i]+=u*(open.position[i]-closed.position[i]);};
+        for(const auto side:{Hand::Left,Hand::Right}){
+        magazineSide=gripHand=side;primaryHand=side==Hand::Left?Hand::Right:Hand::Left;++gripSequence;const auto liveBefore=liveRounds;
+        rounds=1;bind();step();assert(reload.ammo().magazinePresent&&reload.ammo().chambered);
+        grip=true;pull(0);step();pull(1);step();grip=false;repeat(4);
+        assert(slide.locked()&&!reload.ammo().chambered&&rounds==0&&liveRounds==liveBefore+1);
+        reloadHeld=true;step();reloadHeld=false;step();assert(slide.locked());
+        for(int shell=0;shell<2;++shell){
+            handAt(100);step(true);repeat(6);assert(heldReference&&magazineRounds.at(heldReference)==1);
+            handAt(mag.travel);repeat(5);assert(loadingDriven);handAt(0);repeat(12);assert(!loadingDriven);
+            assert(!heldReference&&rounds==unsigned(shell+1)&&reload.ammo().magazinePresent&&!reload.ammo().chambered&&slide.locked());
+        }
+        ++gripSequence;grip=true;pull(1);step();pull(1.08f);step();grip=false;repeat(40);
+        assert(!slide.locked()&&reload.ammo().chambered&&reload.ammo().magazine==1&&rounds==2);
+        --rounds;step();assert(reload.ammo().chambered&&reload.ammo().magazine==0);--rounds;step();assert(slide.locked()&&!reload.ammo().chambered);
+        assert(reload.captureForSave(slide)&&savedRounds==0&&(savedFlags&Installed)&&(savedFlags&CatchOpen));
+        assert(reload.clear());slide.clear();
+        }
+        std::cout<<"PASS bilateral tube shell insertion, chamber isolation, retained tube, bolt eject/catch/release and persistence\n";return 0;
+    }
     if(manualReleaseTest){
         for(const auto side:{Hand::Left,Hand::Right}){
             mountedSide=magazineSide=side;primaryHand=side==Hand::Left?Hand::Right:Hand::Left;

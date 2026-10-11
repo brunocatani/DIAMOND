@@ -74,6 +74,7 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
             require(std::find(p.parkedMagazinePaths.begin(),p.parkedMagazinePaths.begin()+i,path)==p.parkedMagazinePaths.begin()+i,"Duplicate parked magazine root");
         }
         p.model=j.at("model").get<std::string>();p.capacity=j.at("capacity").get<std::uint32_t>();require(p.capacity>0&&p.capacity<=65535,"Invalid capacity");
+        p.unitLoading=j.value("unitLoading",false);
         p.sharedBody=j.at("rail").value("sharedBody",false);
         if(j.contains("fullPath"))p.fullPath=j.at("fullPath");
         if(j.contains("emptyPath"))p.emptyPath=j.at("emptyPath");
@@ -153,6 +154,21 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
         if(j.contains("emptyParts"))for(const auto& part:j.at("emptyParts"))p.emptyParts.push_back({part.at("name").get<std::string>(),pose(part.at("pose")),part.value("path",std::string{})});
         for(const auto* list:{&p.parts,&p.emptyParts})for(const auto& part:*list)
             require(part.path.empty()||(validSourcePath("Weapon/"+part.path)&&sourceLeaf(part.path)==part.name),"Invalid magazine part path");
+        if(j.contains("loadingParts")){
+            const auto& parts=j.at("loadingParts");require(parts.is_array()&&parts.size()<=16,"Too many loading parts");
+            for(const auto& part:parts){
+                MagazineProfile::LoadingPart loading;loading.path=part.at("path").get<std::string>();
+                require(validSourcePath(loading.path),"Invalid loading part source");
+                const auto& keys=part.at("motion");require(keys.is_array()&&keys.size()>=2&&keys.size()<=257,"Invalid loading part motion");
+                for(const auto& key:keys){
+                    const float u=key.at("progress").get<float>();(void)pose(key.at("pose"));const auto v=key.at("pose").get<std::array<float,10>>();
+                    require(std::isfinite(u)&&u>=0&&u<=1&&(loading.motion.empty()||u>loading.motion.back().progress),"Invalid loading part progress");
+                    loading.motion.push_back({u,{{v[0],v[1],v[2]},{v[3],v[4],v[5],v[6]},v[7]}});
+                }
+                require(loading.motion.front().progress==0&&loading.motion.back().progress==1,"Incomplete loading part motion");
+                p.loadingParts.push_back(std::move(loading));
+            }
+        }
         result.push_back(std::move(p));
     }
     return result;
