@@ -103,6 +103,8 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
             for(float component:p.capturePointInMagazine)require(std::isfinite(component)&&std::abs(component)<1000,"Invalid magazine capture point");
         }
         p.outward=rail.at("outwardInWeapon").get<Point>();p.travel=rail.at("travel");p.captureRadius=rail.at("captureRadius");p.releaseMargin=rail.at("releaseMargin");
+        p.contactAssistRadius=rail.value("contactAssistRadius",0.f);
+        require(std::isfinite(p.contactAssistRadius)&&p.contactAssistRadius>=0&&p.contactAssistRadius<1000,"Invalid loading contact assist radius");
         p.ejectionSpeed=j.value("ejectionSpeed",0.f);require(std::isfinite(p.ejectionSpeed)&&p.ejectionSpeed>=0&&p.ejectionSpeed<=1000,"Invalid magazine ejection speed");
         p.dropSeconds=rail.at("animationSeconds");require(std::isfinite(p.dropSeconds)&&p.dropSeconds>0&&p.dropSeconds<=2,"Invalid magazine extraction duration");
         require(std::abs(dot(p.outward,p.outward)-1)<.001f&&std::isfinite(p.travel)&&p.travel>0&&p.travel<1000&&
@@ -202,6 +204,7 @@ void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& h
     if(!carried()||!validTransform(hand))return;
     // A finite capture sleeve accepts a natural off-axis approach. Exact seat
     // placement and physical readback remain the insertion commit authority.
+    const float assistRadius=p.loadingAssistRadius();
     const float captureRadius=p.captureRadius+std::min(p.captureRadius*.5f,p.travel*.1f);
     const auto freePose=compose(hand,inverse(magazineHand(p,hand_)));
     const auto offset=subtract(transformPoint(physical?*physical:freePose,p.capturePointInMagazine),transformPoint(p.seat,p.capturePointInMagazine));
@@ -212,7 +215,7 @@ void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& h
             pose_=freePose;previous_=offset;
             const auto distance=std::clamp(dot(offset,p.outward),0.f,p.travel);
             Point difference{};for(int i=0;i<3;++i)difference[i]=offset[i]-p.outward[i]*distance;
-            if(dot(difference,difference)>captureRadius*captureRadius)waitingForPhysicalExit_=false;
+            if(dot(difference,difference)>captureRadius*captureRadius&&dot(offset,offset)>assistRadius*assistRadius)waitingForPhysicalExit_=false;
             return;
         }
         const auto step=subtract(offset,previous_);const auto length=dot(step,step);
@@ -224,9 +227,14 @@ void MagazineMotion::move(const MagazineProfile& p,const rock::api::Transform& h
         const float distance=std::clamp(start+u*along,0.f,p.travel);
         if(length>1e-10f)u=std::clamp((along*distance-dot(step,previous_))/length,0.f,1.f);
         Point difference{};for(int i=0;i<3;++i)difference[i]=previous_[i]+u*step[i]-p.outward[i]*distance;
+        const float contactFraction=length>1e-10f?std::clamp(-dot(previous_,step)/length,0.f,1.f):0;
+        Point contact{};for(int i=0;i<3;++i)contact[i]=previous_[i]+contactFraction*step[i];
+        const bool assisted=assistRadius>0&&dot(contact,contact)<=assistRadius*assistRadius;
         pose_=freePose;previous_=offset;
-        if(!captureEnabled||dot(difference,difference)>captureRadius*captureRadius)return;
-        phase_=MagazinePhase::Rail;railStartHand_=position(hand);railStartDistance_=distance;
+        if(!captureEnabled||(!assisted&&dot(difference,difference)>captureRadius*captureRadius))return;
+        phase_=MagazinePhase::Rail;railStartHand_=position(hand);
+        // Assist acquires and aligns; physical seating still needs an inward push.
+        railStartDistance_=assisted?std::clamp(dot(offset,p.outward),std::min(2.f,p.travel*.25f),p.travel):distance;
     }
     const float distance=std::max(0.f,railStartDistance_+dot(subtract(position(hand),railStartHand_),p.outward));
     pose_=magazineRailPose(p,distance);

@@ -340,6 +340,17 @@ int main(int argc,char** argv) {
         assert(event.event!=SlideEvent::Failed);};
     const auto handAt=[&](float distance){auto p=mag.seat;for(int i=0;i<3;++i)p.translate[i]+=mag.outward[i]*distance;hand=compose(p,magazineHand(mag,magazineSide));};
     if(tubeTest){
+        MagazineProfile assisted;assisted.unitLoading=true;assisted.travel=8;assisted.captureRadius=.5f;assisted.releaseMargin=1;assisted.outward={0,1,0};
+        assisted.seat=assisted.handInMagazine=assisted.rightGrip.placement=transform(Pose{});
+        for(const auto side:{Hand::Left,Hand::Right}){
+            MagazineMotion motion;motion.eject();auto raw=transform(Pose{{4,0,0}});motion.supply(assisted,raw,side);
+            auto physical=transform(Pose{{2,0,0}});motion.move(assisted,raw,&physical,false);assert(motion.phase()==MagazinePhase::Free);
+            motion.move(assisted,raw,&physical);assert(motion.phase()==MagazinePhase::Rail&&motion.pose().translate[1]==2);
+            raw.translate[1]-=2;motion.move(assisted,raw,&physical);assert(motion.phase()==MagazinePhase::Seating);
+            motion.eject();motion.dropped();motion.reset();motion.eject();raw=transform(Pose{{4,0,0}});motion.supply(assisted,raw,side);
+            motion.move(assisted,raw,&raw);assert(motion.phase()==MagazinePhase::Free);
+            assisted.unitLoading=false;motion.move(assisted,raw,&physical);assert(motion.phase()==MagazinePhase::Free);assisted.unitLoading=true;
+        }
         const auto repeat=[&](unsigned n){for(unsigned i=0;i<n;++i)step();};
         const auto closed=sampleSlide(profile,profile.slideTrack,0),open=sampleSlide(profile,profile.slideTrack,1);
         const auto pull=[&](float u){hand=transform(closed);for(unsigned i=0;i<3;++i)hand.translate[i]+=u*(open.position[i]-closed.position[i]);};

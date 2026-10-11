@@ -1,5 +1,6 @@
 #pragma once
 #include "SlideMotion.h"
+#include <algorithm>
 
 namespace diamond {
     struct MagazineProfile {
@@ -34,6 +35,8 @@ namespace diamond {
         Point outward{};
         Point capturePointInMagazine{}; // Explicit authored point; default is the native carrier origin.
         float travel{},captureRadius{},releaseMargin{},dropSeconds{},ejectionSpeed{};
+        float contactAssistRadius{};
+        float loadingAssistRadius() const noexcept {return contactAssistRadius>0?contactAssistRadius:(unitLoading?std::max(2.5f,captureRadius*3.f):0.f);}
     };
     std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path);
     std::vector<MagazineProfile> parseMagazines(std::string_view bytes);
