@@ -47,6 +47,7 @@ namespace diamond {
         bool bound() const noexcept {return profile_!=nullptr;}
         const Profile* presentationProfile() const noexcept {return profile_;}
         std::span<const std::uint64_t> presentationTrackKeys() const noexcept {return binding_.trackKeys;}
+        std::span<const rock::api::weaponparts::WeaponPartDriveTargetV1> presentationDrives() const noexcept {return {presentationDrives_.data(),presentationDriveCount_};}
         std::uint32_t weaponForm() const noexcept {return profile_?binding_.weaponForm:0;}
         float progress() const noexcept {return motion_.progress();}
         float boltProgress() const noexcept {return mechanism()==Mechanism::ChargingHandle?boltPull_:motion_.progress();}
@@ -99,6 +100,8 @@ namespace diamond {
         SlideServices api_;
         const Profile* profile_{};
         SlideBinding binding_;
+        std::array<rock::api::weaponparts::WeaponPartDriveTargetV1,rock::api::weaponparts::kMaxDrives> presentationDrives_{};
+        std::uint32_t presentationDriveCount_{};
         SlideMotion motion_;
         rock::api::Hand hand_{rock::api::Hand::None},firing_{rock::api::Hand::None};
         std::uint64_t gripSequence_{},blockedSequence_{},firstDriveFrame_{},lastDriveFrame_{};

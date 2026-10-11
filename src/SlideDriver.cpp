@@ -15,6 +15,7 @@ namespace {
 Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
     std::span<const parts::WeaponPartTargetV1> targets) noexcept {
     clear();
+    presentationDriveCount_=0;
     if(cleanupPending_)return Status::Busy;
     const bool disabled=profile.grabPoints&&profile.grabPoints->empty();
     if(!api_.parts||!binding.generation||!binding.anchorKey||(!disabled&&targets.empty())||targets.size()>parts::kMaxTargets||
@@ -284,6 +285,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame,const paper::api::
     }
     const auto submitted=api_.parts->setWeaponPartDriveTargetsV1(api_.owner,drives.data(),count);
     if(submitted!=Status::Ok)return fail("part drive submission failed",static_cast<std::uint32_t>(submitted));
+    std::copy_n(drives.begin(),count,presentationDrives_.begin());presentationDriveCount_=count;
     if(!drive_)firstDriveFrame_=frame.frameIndex;
     drive_=true;lastDriveFrame_=frame.frameIndex;
     closing_=motion_.progress()==0&&boltPull_==0&&!locked_&&fireSeconds_<0;

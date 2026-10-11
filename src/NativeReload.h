@@ -22,7 +22,7 @@ namespace diamond {
         bool saveAmmunition(std::uint32_t rounds,std::uint32_t flags,const MechanismState&) noexcept;
         bool ammunitionBound() const noexcept;
         bool countForSave(std::uint32_t& count) const noexcept;
-        void capturePresentation(const Profile&,std::span<const std::uint64_t> trackKeys) noexcept;
+        void capturePresentation(const Profile&,std::span<const std::uint64_t> trackKeys,std::span<const rock::api::weaponparts::WeaponPartDriveTargetV1> drives) noexcept;
         bool magazineRounds(std::uint32_t reference,std::uint32_t& rounds) noexcept;
         void recoverPendingDrops() noexcept;
         static bool worldRounds(MagazineAmmo&,std::uint32_t reference,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,std::uint32_t& rounds) noexcept;

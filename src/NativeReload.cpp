@@ -16,6 +16,7 @@
 #include <spdlog/spdlog.h>
 
 namespace diamond {
+namespace parts=rock::api::weaponparts;
 struct NativeReload::Scene {
     RE::NiPointer<RE::NiNode> weaponRoot,worldRoot,clone;
     RE::NiPointer<RE::NiNode> emptyClone;
@@ -278,13 +279,14 @@ bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags,const
     auto next=*state;next.mechanism=mechanism;next.rounds=rounds;next.flags=flags|(state->flags&ReserveSeparated);if(!next.valid())return false;*state=next;reserve::renew(scene_->weaponForm);return true;
 }
 bool NativeReload::ammunitionBound() const noexcept {return scene_&&ammo_&&ammo_->find(scene_->ammoKey);}
-void NativeReload::capturePresentation(const Profile& profile,std::span<const std::uint64_t> trackKeys) noexcept {
+void NativeReload::capturePresentation(const Profile& profile,std::span<const std::uint64_t> trackKeys,std::span<const parts::WeaponPartDriveTargetV1> drives) noexcept {
     if(!scene_||!ammunitionBound())return;
     auto& s=*scene_;auto* root=s.weaponRoot.get();if(!root)return;
     loose_presentation::contract::ItemState state;
     char instanceName[32]{};std::snprintf(instanceName,sizeof(instanceName),"Weapon  (%08X)",s.weaponForm);
     std::array<RE::NiAVObject*,loose_presentation::contract::kMaxItemParts> nodes{};
     bool complete=true;const char* failure="none";const char* failedNode="";std::uint64_t failedSource{};
+    std::array<RE::NiAVObject*,parts::kMaxDrives> drivenNodes{};
     const auto reject=[&](const char* reason,RE::NiAVObject* node=nullptr) {
         if(complete){failure=reason;failedNode=node&&node->name.c_str()?node->name.c_str():"";}
         complete=false;
@@ -323,6 +325,31 @@ void NativeReload::capturePresentation(const Profile& profile,std::span<const st
         auto* at=s.parts&&key?sourceNode(root,s.partOwner,*s.parts,s.weaponGeneration,key,s.rootKey):nullptr;
         if(!at){failedSource=key;reject("bound-source-unavailable");break;}
         appendChain(at);
+    }
+    // Part drives apply after this callback. Reading node locals here can
+    // capture the animation's resting bolt rather than our submitted pose.
+    for(std::size_t i=0;complete&&i<drives.size();++i) {
+        if(i>=drivenNodes.size()||drives[i].weaponGenerationKey!=s.weaponGeneration) {reject("drive-generation");break;}
+        drivenNodes[i]=sourceNode(root,s.partOwner,*s.parts,s.weaponGeneration,drives[i].sourceKey,s.rootKey);
+        if(!drivenNodes[i])reject("drive-source-unavailable");
+    }
+    for(std::size_t i=0;complete&&i<drives.size();++i) {
+        auto* node=drivenNodes[i];
+        std::array<RE::NiAVObject*,64> parents{};std::size_t depth{};
+        for(auto* p=node->parent;p&&p!=root;p=p->parent) {
+            if(depth==parents.size()){reject("drive-parent-depth");break;}
+            parents[depth++]=p;
+        }
+        Transform parentRoot{};
+        for(std::size_t j=depth;complete&&j>0;--j) {
+            auto* parent=parents[j-1];
+            const auto driven=std::find(drivenNodes.begin(),drivenNodes.begin()+drives.size(),parent);
+            if(driven!=drivenNodes.begin()+drives.size())parentRoot=drives[driven-drivenNodes.begin()].targetTransform;
+            else parentRoot=compose(parentRoot,copy(parent->local));
+        }
+        const auto part=std::find(nodes.begin(),nodes.begin()+state.count,node);
+        if(part==nodes.begin()+state.count){reject("drive-not-captured");break;}
+        state.parts[part-nodes.begin()].local=compose(inverse(parentRoot),drives[i].targetTransform);
     }
     if(complete) {
         loose_presentation::publish(s.ammoKey,state);

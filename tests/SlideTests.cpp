@@ -120,7 +120,7 @@ int main(int argc,char** argv) {
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
     parts::WeaponPartTargetV1 target;target.flags=2|256;target.sourceKey=binding.trackKeys[profile.slideTrack];
     target.weaponGenerationKey=11;target.grabMode=parts::WeaponPartGrabModeV1::AttachOnly;target.groupId=1;target.priority=100;
-    const auto bind=[&]{assert(driver.bind(profile,binding,std::span(&target,1))==Status::Ok);};
+    const auto bind=[&]{assert(driver.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(driver.presentationDrives().empty());};
     bind();
     const diamond::MechanismState caught{1,1,1,diamond::MechanismState::Stored|diamond::MechanismState::Locked|diamond::MechanismState::Racked|diamond::MechanismState::Ejected};
     assert(driver.restoreMechanism(caught)&&driver.locked()&&driver.progress()==1);
@@ -146,11 +146,18 @@ int main(int argc,char** argv) {
     };
     bind();assert(step(driver).event==diamond::SlideEvent::None&&!paperLease&&!inputGate);
     held=true;pullTo(0);assert(step(driver).event==diamond::SlideEvent::Grabbed);checkFollowers(0);
+    const auto captured=driver.presentationDrives();
+    assert(captured.size()==submittedCount);
+    for(std::size_t i=0;i<captured.size();++i){
+        assert(captured[i].sourceKey==submitted[i].sourceKey);
+        assert(difference(captured[i].targetTransform,submitted[i].targetTransform)<.0001f);
+    }
     // Every source key in the complete stroke, plus intermediate poses. The
     // barrel's own translation AND rotation must survive every submitted frame.
     const auto intervals=profile.closedFrame-profile.openFrame;
     for(std::uint32_t i=0;i<=intervals*2;++i){
         const auto p=float(i)/float(intervals*2);pullTo(p);step(driver);assert(std::abs(driver.progress()-p)<.002f);checkFollowers(p);
+        for(std::size_t j=0;j<submittedCount;++j)assert(difference(driver.presentationDrives()[j].targetTransform,submitted[j].targetTransform)<.0001f);
         if(i%2==0)for(std::size_t follower=0;follower<profile.slideTracks.size();++follower){
             const auto& original=profile.tracks[profile.slideTracks[follower]].poses[profile.closedFrame-i/2];
             const auto expected=quaternionPoint(framePose,quaternionPoint(original,point));
