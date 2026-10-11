@@ -93,6 +93,19 @@ int main(int argc,char** argv) {
     assert(profile.slideTracks.size()==4);
     diamond::Pose framePose{{8,-3,4},{0,0,.3826834324f,.9238795325f},1.2f};
     authorInRoot=diamond::transform(framePose);
+    // Loose presentation accumulates native parents before converting the
+    // submitted root-local drive back to its immediate parent. Zero-initialized
+    // API transforms collapse every basis vector and make the part disappear.
+    assert(!diamond::validTransform(Transform{}));
+    auto parentRoot=diamond::identityTransform();
+    parentRoot=diamond::compose(parentRoot,authorInRoot);
+    const auto partLocal=diamond::transform(diamond::Pose{{3,7,-2},{0,.2588190451f,0,.9659258263f},.8f});
+    const auto submittedRoot=diamond::compose(parentRoot,partLocal);
+    const auto savedLocal=diamond::compose(diamond::inverse(parentRoot),submittedRoot);
+    assert(diamond::validTransform(savedLocal));
+    assert(difference(savedLocal,partLocal)<.0001f);
+    const auto directRootPart=diamond::compose(diamond::inverse(diamond::identityTransform()),partLocal);
+    assert(difference(directRootPart,partLocal)<.0001f);
     auto moved=framePose;moved.position={1200,-3400,850};moved.quaternion={.3826834324f,0,0,.9238795325f};
     authorWorld=diamond::transform(moved);
     assert(diamond::validTransform(authorWorld));

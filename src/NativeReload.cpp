@@ -340,7 +340,8 @@ void NativeReload::capturePresentation(const Profile& profile,std::span<const st
             if(depth==parents.size()){reject("drive-parent-depth");break;}
             parents[depth++]=p;
         }
-        Transform parentRoot{};
+        // api::Transform{} has a zero matrix, not an identity rotation.
+        auto parentRoot=identityTransform();
         for(std::size_t j=depth;complete&&j>0;--j) {
             auto* parent=parents[j-1];
             const auto driven=std::find(drivenNodes.begin(),drivenNodes.begin()+drives.size(),parent);

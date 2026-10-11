@@ -6,6 +6,9 @@
 
 namespace diamond {
     using Point=std::array<float,3>;
+    constexpr rock::api::Transform identityTransform() noexcept {
+        return {{1,0,0,0,1,0,0,0,1},{0,0,0},1};
+    }
     // ROCK's public matrix stores Ni basis rows: local points use transpose(R).
     rock::api::Transform transform(const Pose& pose) noexcept;
     rock::api::Transform compose(const rock::api::Transform& parent,const rock::api::Transform& child) noexcept;
