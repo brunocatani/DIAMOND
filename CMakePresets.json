@@ -13,6 +13,6 @@
     "name": "fast",
     "configurePreset": "fast",
     "configuration": "Release",
-    "targets": ["DIAMOND", "DiamondProfileCheck", "DiamondProfileTests", "DiamondSlideTests", "DiamondVariantTests", "DiamondMagazineTests", "DiamondReloadTests"]
+    "targets": ["DIAMOND", "DiamondProfileCheck"]
   }]
 }
