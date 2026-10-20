@@ -13,7 +13,6 @@
     "name": "fast",
     "configurePreset": "fast",
     "configuration": "Release",
-    "targets": ["DIAMOND", "DiamondProfileCheck", "DiamondProfileTests", "DiamondSlideTests", "DiamondVariantTests", "DiamondMagazineTests", "DiamondReloadTests"],
-    "nativeToolOptions": ["/m:1", "/p:CL_MPCount=2"]
+    "targets": ["DIAMOND", "DiamondProfileCheck", "DiamondProfileTests", "DiamondSlideTests", "DiamondVariantTests", "DiamondMagazineTests", "DiamondReloadTests"]
   }]
 }
