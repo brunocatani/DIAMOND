@@ -431,7 +431,7 @@ bool ReloadDriver::captureForSave(const SlideDriver& slide) noexcept {
 bool ReloadDriver::clear() noexcept {
     traceMagazine("binding-cleared");traceActive_=false;traceSamples_=0;traceElapsed_=0;poseWitnesses_={};
     sounds_=nullptr;soundGate_.reset();soundForms_.fill(0);soundFailures_=0;dryArmed_=false;soundInsertion_=0;
-    profile_=nullptr;openBolt_=cellFed_=cellLever_=cellAccessOpen_=false;restoreMechanism_={};native_.clear();magazine_.reset();
+    profile_=nullptr;openBolt_=cellFed_=cellLever_=loadingAccessOpen_=false;restoreMechanism_={};native_.clear();magazine_.reset();
     bool ok=clearHand();ok=clearLoadingParts()&&ok;loadingProgress_=-1;const bool targetsCleared=clearMountedTargets(),reservationCleared=releaseMagazineReservation();ok=targetsCleared&&reservationCleared&&ok;
     if(magazineCollisionLease_) {
         if(cleared(api_.partCollision->clearCollisionSuppression(api_.slide.owner)))magazineCollisionLease_=false;
@@ -520,7 +520,7 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             // actual held bodies contradict the completed release command.
             if(held.heldBodyCount&&(held.flags&(1u<<3))&&held.targetFormId==magazineReference_)return false;
             std::uint32_t remaining{};if(!native_.magazineRounds(magazineReference_,remaining))return false;
-            if(unitLoading()&&(remaining!=1||!feedHasRoom())){
+            if(!loadingAccessOpen_||(unitLoading()&&(remaining!=1||!feedHasRoom()))){
                 magazineReference_=0;releasingMagazine_=false;magazine_.dropped();return clearHand();
             }
             const auto loaded=unitLoading()?lastCount_+remaining:remaining+(chambered_?1u:0u);
@@ -601,7 +601,10 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             }
         }
     }
-    const auto before=magazine_.phase();magazine_.move(*profile_,raw,&actualLocal,feedHasRoom()&&(!cellLever_||cellAccessOpen_)&&!native_.dropping()&&!(magazineReference_==cooldownReference_&&captureCooldown_>0),loadingContact);
+    // Closing a loading port releases its guide, not the held object. A
+    // pending handoff also checks access before consuming the loose round.
+    if(!loadingAccessOpen_&&magazine_.phase()!=MagazinePhase::Free){magazine_.dropped();magazine_.supply(*profile_,raw,magazineHand_);}
+    const auto before=magazine_.phase();magazine_.move(*profile_,raw,&actualLocal,feedHasRoom()&&loadingAccessOpen_&&!native_.dropping()&&!(magazineReference_==cooldownReference_&&captureCooldown_>0),loadingContact);
     const bool inserting=magazine_.phase()==MagazinePhase::Rail||magazine_.phase()==MagazinePhase::Seating;
     if(inserting) {
         // Suppress the exact held body set, without releasing or replacing its
@@ -827,7 +830,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
             spdlog::info("Reload: magazine removed; retained chamber={}; draw from pouch or recover a magazine",retained);
         }
     }
-    cellAccessOpen_=slide.progress()>=.95f;
+    loadingAccessOpen_=(!cellLever_&&!(unitLoading()&&manualBolt))||slide.progress()>=.95f;
     loadingProgress_=-1;
     if(!updateMagazine(frame,anchor.world,hand,handValid,pouchGrab))return fail("physical magazine handoff or guide failed",slide);
     if(!updateLoadingParts())return fail("loading part drive unavailable",slide);

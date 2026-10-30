@@ -46,13 +46,13 @@ Mechanism mechanism(std::string_view id) {
     if(id=="rifle.operating-handle-rocking.v1")return Mechanism::OperatingHandle;
     if(id=="shotgun.self-loading-tube.v1"||id=="rifle.reciprocating-detachable.v1"||id=="rifle.reciprocating-manual-detachable.v1"||id=="rifle.reciprocating-rocking.v1"||
        id=="rifle.rotary-handle-detachable.v1"||id=="shotgun.self-loading-detachable.v1")return Mechanism::ReciprocatingBolt;
-    if(id=="sniper.manual-bolt-detachable.v1")return Mechanism::ManualBolt;
+    if(id=="sniper.manual-bolt-detachable.v1"||id=="sniper.manual-bolt-fixed.v1")return Mechanism::ManualBolt;
     throw std::runtime_error("Unsupported reload template/version");
 }
 MagazineRelease templateMagazineRelease(std::string_view id) {
-    if(id=="shotgun.self-loading-tube.v1")return MagazineRelease::None;
+    if(id=="shotgun.self-loading-tube.v1"||id=="sniper.manual-bolt-fixed.v1")return MagazineRelease::None;
     if(id=="energy.cell-lever.v1")return MagazineRelease::Mechanism;
-    if(id=="rifle.reciprocating-manual-detachable.v1"||id=="rifle.reciprocating-rocking.v1"||
+    if(id=="energy.manual-cell.v1"||id=="rifle.reciprocating-manual-detachable.v1"||id=="rifle.reciprocating-rocking.v1"||
        id=="rifle.operating-handle-rocking.v1"||id=="rifle.independent-handle-rocking.v1"||
        id=="rifle.rotary-handle-detachable.v1"||id=="shotgun.self-loading-detachable.v1"||
        id=="sniper.manual-bolt-detachable.v1"||id=="rifle.hk-slap-detachable.v1"||id=="rifle.hk-slap-catch-detachable.v1")return MagazineRelease::Manual;
@@ -137,7 +137,7 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::map<s
         for(const auto& location:locations)if(matchesGrabSource(entry.profile,location))applicable.push_back(location);
         applyGrabLocations(entry.profile,applicable);
         entry.magazines=parseMagazines(resolve(item.at("magazines")));
-        for(auto& magazine:entry.magazines)magazine.unitLoading=entry.templateId=="shotgun.self-loading-tube.v1";
+        for(auto& magazine:entry.magazines)magazine.unitLoading=entry.templateId=="shotgun.self-loading-tube.v1"||entry.templateId=="sniper.manual-bolt-fixed.v1";
         validateMagazineCoverage(entry.profile,entry.magazines);
         const auto& assignments=item.at("magazineObjects");require(assignments.is_array()&&assignments.size()==entry.magazines.size(),"Incomplete logical magazine assignments");
         std::set<std::pair<std::string,std::uint32_t>> assigned;

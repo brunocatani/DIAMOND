@@ -105,7 +105,7 @@ namespace diamond {
         bool releasingMagazine_{},targetLease_{},contactLease_{};
         bool inputLease_{},paperLease_{},handLease_{};
         bool spentCase_{},cycleArmed_{};
-        bool restoreCatch_{},openBolt_{},cellFed_{},cellLever_{},cellAccessOpen_{};
+        bool restoreCatch_{},openBolt_{},cellFed_{},cellLever_{},loadingAccessOpen_{};
         MechanismState restoreMechanism_;
         bool firingBlocked(const SlideDriver&) const noexcept;
         rock::api::Hand magazineHand_{rock::api::Hand::Left},inputHand_{rock::api::Hand::None};
