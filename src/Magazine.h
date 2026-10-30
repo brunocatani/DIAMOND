@@ -20,6 +20,7 @@ namespace diamond {
         }
         std::uint32_t capacity{};
         bool unitLoading{}; // One loose round loads a fixed internal feed.
+        bool tubeFeed{}; // Native tube capacity includes its separate chamber.
         std::uint32_t looseCapacity() const noexcept {return unitLoading?1u:capacity;}
         bool sharedBody{}; // Exported full/empty tracks resolve to one magazine node.
         rock::api::Transform seat,handInMagazine;

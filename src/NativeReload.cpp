@@ -481,7 +481,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,Mechanism mechanism,Own
     if(const auto live=liveCapacity(weapon);live>0&&live<=65535){
         // A manual bolt loads its whole fixed magazine with the chamber open.
         // Only a tube reserves the chamber slot and allows a later top-up.
-        s.capacity=p.unitLoading&&mechanism!=Mechanism::ManualBolt?std::max(1u,live-1):live;
+        s.capacity=p.unitLoading&&(mechanism!=Mechanism::ManualBolt||p.tubeFeed)?std::max(1u,live-1):live;
         if(s.capacity!=p.capacity)spdlog::info("Feed capacity from the live weapon: {} (pack {})",s.capacity,p.capacity);
     }else s.capacity=p.capacity;s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
     s.emptyForm=loadedFormID<RE::TESForm>(*handler,p.emptyForm);s.profile=&p;s.sharedBody=p.sharedBody;
