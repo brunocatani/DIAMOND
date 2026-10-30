@@ -1,4 +1,5 @@
 #include "SlideDriver.h"
+#include "GrabLocations.h"
 #include <cassert>
 #include <cmath>
 #include <cstring>
@@ -69,6 +70,26 @@ diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& p
 }
 }
 int main(int argc,char** argv) {
+    if(argc==4&&std::string_view(argv[1])=="--cell-capture") {
+        auto pack=diamond::loadSlidePack(argv[2]);
+        const auto points=diamond::loadGrabLocations(argv[3]);
+        assert(diamond::applyGrabLocations(pack,points)>0);
+        for(const auto& variant:pack.variants) {
+            const auto& profile=variant.profile;
+            assert(profile.mechanism==diamond::Mechanism::CellLever&&profile.grabPoints&&!profile.grabPoints->empty());
+            const auto contact=profile.grabPoints->front().position;
+            const auto closed=quaternionPoint(diamond::sampleSlide(profile,profile.slideTrack,0),contact);
+            const auto open=quaternionPoint(diamond::sampleSlide(profile,profile.slideTrack,1),contact);
+            diamond::SlideMotion motion;assert(motion.begin(profile,closed));
+            for(float fraction:{.25f,.5f,.75f,1.f}) {
+                diamond::Point hand;for(int axis=0;axis<3;++axis)hand[axis]=closed[axis]+fraction*(open[axis]-closed[axis]);
+                motion.pull(hand);assert(std::abs(motion.progress()-fraction)<.001f);
+            }
+            motion.release();motion.tick(1);assert(std::abs(motion.progress()-1)<.001f);
+            assert(motion.begin(profile,open));motion.pull(closed);assert(motion.progress()<.001f);
+        }
+        std::cout<<"PASS captured cell-door contact travel, held opening and manual closure\n";return 0;
+    }
     if(argc==2&&std::string_view(argv[1])=="--cell-lever") {
         diamond::Profile cell;cell.mechanism=diamond::Mechanism::CellLever;cell.springReturn=false;
         cell.frames=3;cell.openFrame=0;cell.closedFrame=2;cell.slideTrack=cell.boltTrack=0;

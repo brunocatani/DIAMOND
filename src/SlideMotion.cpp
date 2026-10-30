@@ -53,9 +53,9 @@ bool SlideMotion::begin(const Profile& profile,const Point& hand) {
     const auto closed=sampleSlide(profile,track,0),open=sampleSlide(profile,track,1);
     float squared=0;
     for(int i=0;i<3;++i){axis_[i]=open.position[i]-closed.position[i];squared+=axis_[i]*axis_[i];}
-    if(squared<.0001f) {
-        // A purely rotating lever has no translating bolt. Its endpoint
-        // chord gives one straight gesture without erasing the visual arc.
+    if(stays_||squared<.0001f) {
+        // A cell lever can have an offset animation origin. Its actual contact
+        // chord owns the gesture, not that origin's unrelated orbit.
         const auto a=transformPoint(transform(sampleSlide(profile,profile.slideTrack,0)),contact);
         const auto b=transformPoint(transform(sampleSlide(profile,profile.slideTrack,1)),contact);
         squared=0;for(int i=0;i<3;++i){axis_[i]=b[i]-a[i];squared+=axis_[i]*axis_[i];}
