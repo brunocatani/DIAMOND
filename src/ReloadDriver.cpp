@@ -830,7 +830,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
             spdlog::info("Reload: magazine removed; retained chamber={}; draw from pouch or recover a magazine",retained);
         }
     }
-    loadingAccessOpen_=(!cellLever_&&!(unitLoading()&&manualBolt))||slide.progress()>=.95f;
+    loadingAccessOpen_=(!cellLever_&&!(unitLoading()&&manualBolt&&!profile_->loadWhileClosed))||slide.progress()>=.95f;
     loadingProgress_=-1;
     if(!updateMagazine(frame,anchor.world,hand,handValid,pouchGrab))return fail("physical magazine handoff or guide failed",slide);
     if(!updateLoadingParts())return fail("loading part drive unavailable",slide);
