@@ -31,7 +31,7 @@ bool uuid(std::string_view id) {
     return id!="00000000-0000-0000-0000-000000000000";
 }
 std::string_view group(Mechanism m) {
-    switch(m){case Mechanism::Pistol:return "slide";case Mechanism::ChargingHandle:return "charging_handle";
+    switch(m){case Mechanism::ManualCell:return {};case Mechanism::Pistol:return "slide";case Mechanism::ChargingHandle:return "charging_handle";
     case Mechanism::CellLever:return "cell_lever";case Mechanism::OperatingHandle:return "operating_handle";case Mechanism::ManualBolt:case Mechanism::ReciprocatingBolt:return "bolt";}return {};
 }
 }
@@ -76,7 +76,7 @@ std::vector<GrabLocations> loadGrabLocations(const std::filesystem::path& path) 
 }
 bool matchesGrabSource(const SlidePack& pack,const GrabLocations& g) {
     if(g.weapon!=pack.weapon)return false;
-    return std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){const auto& p=v.profile;const auto& input=p.tracks.at(p.slideTrack);
+    return std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){const auto& p=v.profile;if(p.mechanism==Mechanism::ManualCell)return false;const auto& input=p.tracks.at(p.slideTrack);
         return g.group==group(p.mechanism)&&g.model==normalized(input.model)&&g.path==normalized(input.path)&&g.name==input.name;});
 }
 std::size_t applyGrabLocations(SlidePack& pack,std::span<const GrabLocations> records) {
@@ -85,6 +85,7 @@ std::size_t applyGrabLocations(SlidePack& pack,std::span<const GrabLocations> re
     for(const auto& g:records)if(g.weapon==pack.weapon) {
         std::size_t matched=0;
         for(const auto& v:pack.variants) {
+            if(v.profile.mechanism==Mechanism::ManualCell)continue;
             const auto& p=v.profile;require(g.group==group(p.mechanism),"Grab group does not match weapon mechanism");
             const auto& input=p.tracks.at(p.slideTrack);
             if(g.model==normalized(input.model)&&g.path==normalized(input.path)&&g.name==input.name)++matched;
@@ -92,6 +93,7 @@ std::size_t applyGrabLocations(SlidePack& pack,std::span<const GrabLocations> re
         require(matched>0,"Authored grab source does not match any operating input part");total+=matched;
     }
     for(auto& v:pack.variants) {
+        if(v.profile.mechanism==Mechanism::ManualCell){v.profile.grabPoints.reset();continue;}
         auto& p=v.profile;const auto& input=p.tracks.at(p.slideTrack);p.grabPoints.reset();
         for(const auto& g:records)if(g.weapon==pack.weapon&&g.model==normalized(input.model)&&g.path==normalized(input.path)&&g.name==input.name)p.grabPoints=g.points;
     }

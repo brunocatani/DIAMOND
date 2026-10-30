@@ -100,6 +100,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         if(type=="ar15")p.mechanism=Mechanism::ChargingHandle;
         else if(type=="m1a")p.mechanism=Mechanism::OperatingHandle;
         else if(type=="cell-lever")p.mechanism=Mechanism::CellLever;
+        else if(type=="manual-cell")p.mechanism=Mechanism::ManualCell;
         else if(type=="reciprocating-bolt")p.mechanism=Mechanism::ReciprocatingBolt;
         else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
         p.springReturn=p.mechanism!=Mechanism::ManualBolt&&p.mechanism!=Mechanism::CellLever;p.framePath="Weapon";
@@ -114,6 +115,13 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         require(!p.openBolt||!p.hkSlap,"Open-bolt sear and HK handle notch cannot share one action");
         p.manualBoltFromReload=j.value("manualBoltFromReload",false);
         require(!p.manualBoltFromReload||p.mechanism==Mechanism::ChargingHandle,"Reload bolt path needs an independent charging handle");
+        if(p.mechanism==Mechanism::ManualCell) {
+            require(p.magazineRelease==MagazineRelease::Manual&&!p.openBolt&&!p.hkSlap&&!p.slapClose,"Manual cells use direct container exchange");
+            require(v.at("tracks").is_array()&&v.at("tracks").empty(),"Manual cells have no operating tracks");
+            p.springReturn=false;p.lastShotHoldOpen=false;
+            pack.variants.push_back(std::move(variant));
+            continue;
+        }
         for(const auto& t:v.at("tracks")) {
             Track track;track.name=t.at("name");track.path=track.runtimePath="Weapon/"+track.name;track.record=variant.receiver;track.model=t.at("model");
             if(t.contains("sourcePath")){track.path=t.at("sourcePath");require(!track.path.empty()&&track.path.size()<=1024,"Invalid source part path");}

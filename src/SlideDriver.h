@@ -52,14 +52,14 @@ namespace diamond {
         float progress() const noexcept {return motion_.progress();}
         float boltProgress() const noexcept {return mechanism()==Mechanism::ChargingHandle?boltPull_:motion_.progress();}
         MechanismState savedMechanism() const noexcept {
-            if(!profile_)return {};
+            if(!profile_||mechanism()==Mechanism::ManualCell)return {};
             return {motion_.progress(),boltProgress(),motion_.manualTarget(),MechanismState::Stored|
                 (motion_.closingPath()?MechanismState::Closing:0u)|(fired_?MechanismState::Fired:0u)|
                 (notched_?MechanismState::Notched:0u)|(locked_?MechanismState::Locked:0u)|
                 (rackLatched_?MechanismState::Racked:0u)|(ejectLatched_?MechanismState::Ejected:0u)};
         }
         bool restoreMechanism(const MechanismState& state) noexcept {
-            if(!profile_||!state.valid()||!(state.flags&MechanismState::Stored))return false;
+            if(!profile_||mechanism()==Mechanism::ManualCell||!state.valid()||!(state.flags&MechanismState::Stored))return false;
             motion_.restore(*profile_,state);boltPull_=state.bolt;
             locked_=(state.flags&MechanismState::Locked)!=0;notched_=(state.flags&MechanismState::Notched)!=0;
             fired_=(state.flags&MechanismState::Fired)!=0;rackLatched_=(state.flags&MechanismState::Racked)!=0;
@@ -67,7 +67,7 @@ namespace diamond {
             return true;
         }
         void externalControl(bool value) noexcept {api_.externalControl=value;}
-        void lockOpen() noexcept {if(mechanism()==Mechanism::ManualBolt)return;locked_=true;boltPull_=1;if(mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();}
+        void lockOpen() noexcept {if(mechanism()==Mechanism::ManualBolt||mechanism()==Mechanism::ManualCell)return;locked_=true;boltPull_=1;if(mechanism()!=Mechanism::ChargingHandle)motion_.holdOpen();}
         void releaseLock() noexcept {locked_=notched_=false;slapFrames_={};}
         bool openBolt() const noexcept {return profile_&&profile_->openBolt;}
         bool firingCycle() const noexcept {return fireSeconds_>=0;}
@@ -84,7 +84,7 @@ namespace diamond {
         bool held() const noexcept {return motion_.held();}
         bool active() const noexcept {return motion_.active()||locked_||boltPull_>0||(mechanism()==Mechanism::Pistol&&drive_);}
         Mechanism mechanism() const noexcept {return profile_?profile_->mechanism:Mechanism::Pistol;}
-        void shot() noexcept {fired_=true;if(mechanism()!=Mechanism::ManualBolt&&mechanism()!=Mechanism::Pistol&&mechanism()!=Mechanism::CellLever)fireSeconds_=0;}
+        void shot() noexcept {fired_=true;if(mechanism()!=Mechanism::ManualBolt&&mechanism()!=Mechanism::Pistol&&!cellFed(mechanism()))fireSeconds_=0;}
         void cocked() noexcept {fired_=false;}
         void payload(bool loaded,bool feeding) noexcept {payloadLoaded_=loaded;payloadFeeding_=feeding;}
         bool takeEject() noexcept {return std::exchange(ejectPending_,false);}

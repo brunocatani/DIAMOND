@@ -29,7 +29,7 @@ namespace diamond {
         void recoverPendingDrops() noexcept {native_.recoverPendingDrops();}
         bool ammunitionBound() const noexcept {return native_.ammunitionBound();}
         bool captureForSave(const SlideDriver&) noexcept;
-        bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr,bool openBolt=false,bool cellLever=false);
+        bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr,bool openBolt=false,Mechanism mechanism=Mechanism::Pistol);
         SlideUpdate update(const rock::api::core::SnapshotV1&,SlideDriver&,bool pouchGrab=false,
             const rock::api::Transform* leftPalm=nullptr,const rock::api::Transform* rightPalm=nullptr,
             const rock::api::Transform* rawLeftPalm=nullptr,const rock::api::Transform* rawRightPalm=nullptr);
@@ -105,7 +105,7 @@ namespace diamond {
         bool releasingMagazine_{},targetLease_{},contactLease_{};
         bool inputLease_{},paperLease_{},handLease_{};
         bool spentCase_{},cycleArmed_{};
-        bool restoreCatch_{},openBolt_{},cellLever_{},cellAccessOpen_{};
+        bool restoreCatch_{},openBolt_{},cellFed_{},cellLever_{},cellAccessOpen_{};
         MechanismState restoreMechanism_;
         bool firingBlocked(const SlideDriver&) const noexcept;
         rock::api::Hand magazineHand_{rock::api::Hand::Left},inputHand_{rock::api::Hand::None};

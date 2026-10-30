@@ -17,6 +17,12 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
     clear();
     presentationDriveCount_=0;
     if(cleanupPending_)return Status::Busy;
+    // A manual cell has no operating group. Keep the generation/frame binding
+    // for the magazine driver without publishing a fictitious grab target.
+    if(profile.mechanism==Mechanism::ManualCell){
+        if(!binding.generation||!binding.anchorKey)return Status::InvalidArgument;
+        profile_=&profile;binding_=binding;return Status::Ok;
+    }
     const bool disabled=profile.grabPoints&&profile.grabPoints->empty();
     if(!api_.parts||!binding.generation||!binding.anchorKey||(!disabled&&targets.empty())||targets.size()>parts::kMaxTargets||
         profile.slideTrack>=binding.trackKeys.size()||
@@ -142,6 +148,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
     const auto required=static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::Valid)|static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::WeaponDrawn);
     if(api_.weapon->getEquippedWeaponStateV1(api_.owner,&equipped)!=Status::Ok||equipped.weaponGenerationKey!=binding_.generation||
         equipped.weaponFormId!=binding_.weaponForm||(equipped.flags&required)!=required)return clear();
+    if(profile_->mechanism==Mechanism::ManualCell)return {};
     Hand firing{};if(api_.weapon->getPrimaryHandV1(api_.owner,&firing)!=Status::Ok||(firing!=Hand::Left&&firing!=Hand::Right))return clear();
     if((control_||inputGate_)&&firing!=firing_) {
         if(control_)return clear();

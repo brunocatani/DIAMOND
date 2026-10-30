@@ -158,6 +158,7 @@ SourceBinding bindSlideSources(const Profile& profile,std::uint32_t weaponForm,s
     SourceBinding binding;
     binding.anchor=resolveSource(profile.framePath,weaponForm,generation,sources);
     if(!binding.anchor)return binding;
+    if(profile.mechanism==Mechanism::ManualCell){binding.status=SourceBindingStatus::Ready;return binding;}
     for(const auto index:profile.slideTracks) {
         if(index>=binding.tracks.size()||index>=profile.tracks.size())return binding;
         binding.tracks[index]=resolveSource(profile.tracks[index].runtimePath,weaponForm,generation,sources);

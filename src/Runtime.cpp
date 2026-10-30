@@ -608,7 +608,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     const auto magazine=std::find_if(magazines.begin(),magazines.end(),[&](const auto& value){return value.record==magazineRecord;});
     if(magazine!=magazines.end()) {
         const auto sound=std::find_if(sounds.begin(),sounds.end(),[&](const auto& value){return value.weapon==pack_->weapon&&value.magazine==magazineRecord;});
-        if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds.end()?nullptr:&*sound,profile_->openBolt,profile_->mechanism==Mechanism::CellLever)) {
+        if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds.end()?nullptr:&*sound,profile_->openBolt,profile_->mechanism)) {
             // One dump per binding attempt, like operating-source rejection.
             // Preserve the real ancestry when a native clone cannot be built.
             if(!recovering_)for(std::uint32_t n=0;n<copied;++n)spdlog::info("Reload source key={} parent={} body={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].bodyId,sources_[n].name);
@@ -616,7 +616,7 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
         }
         slide_.externalControl(true);
     }else spdlog::info("No authored left-hand magazine grip; retaining slide-only behavior for {:06X}",magazineRecord.localId);
-    spdlog::info("Weapon mechanism ready: colliders={} followers={} authoringFrame={}; grab the slide with the free hand",targetCount,profile_->slideTracks.size(),binding.anchorKey);
+    spdlog::info("Weapon reload ready: operatingColliders={} followers={} authoringFrame={}",targetCount,profile_->slideTracks.size(),binding.anchorKey);
     report(8,"slide grab and full follower motion ready");
     const bool fullReload=reload_.bound();
     const auto update=fullReload?reload_.update(snapshot,slide_,pouchGrab_,hudPalms_[1]?&*hudPalms_[1]:nullptr,hudPalms_[0]?&*hudPalms_[0]:nullptr,palms_[1]?&*palms_[1]:nullptr,palms_[0]?&*palms_[0]:nullptr):slide_.update(snapshot);reportSlide(update);

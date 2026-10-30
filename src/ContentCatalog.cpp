@@ -39,6 +39,7 @@ std::string read(const std::filesystem::path& file) {
 Mechanism mechanism(std::string_view id) {
     if(id=="rifle.open-bolt-handle-detachable.v1")return Mechanism::ChargingHandle;
     if(id=="energy.cell-lever.v1")return Mechanism::CellLever;
+    if(id=="energy.manual-cell.v1")return Mechanism::ManualCell;
     if(id=="pistol.slide-detachable.v1")return Mechanism::Pistol;
     if(id=="rifle.hk-slap-detachable.v1"||id=="rifle.hk-slap-catch-detachable.v1"||id=="rifle.aug-locking-handle.v1")return Mechanism::ChargingHandle;
     if(id=="rifle.ar15-detachable.v1"||id=="rifle.ar15-stroke-detachable.v1"||id=="rifle.independent-handle-rocking.v1")return Mechanism::ChargingHandle;
