@@ -38,6 +38,7 @@ std::string read(const std::filesystem::path& file) {
 }
 Mechanism mechanism(std::string_view id) {
     if(id=="rifle.open-bolt-handle-detachable.v1")return Mechanism::ChargingHandle;
+    if(id=="revolver.double-action-speedloader.v1")return Mechanism::Revolver;
     if(id=="energy.cell-lever.v1")return Mechanism::CellLever;
     if(id=="energy.manual-cell.v1")return Mechanism::ManualCell;
     if(id=="pistol.slide-detachable.v1")return Mechanism::Pistol;
@@ -51,7 +52,7 @@ Mechanism mechanism(std::string_view id) {
 }
 MagazineRelease templateMagazineRelease(std::string_view id) {
     if(id=="shotgun.self-loading-tube.v1"||id=="sniper.manual-bolt-fixed.v1"||id=="shotgun.pump-tube.v1"||id=="rifle.lever-tube.v1")return MagazineRelease::None;
-    if(id=="energy.cell-lever.v1")return MagazineRelease::Mechanism;
+    if(id=="energy.cell-lever.v1"||id=="revolver.double-action-speedloader.v1")return MagazineRelease::Mechanism;
     if(id=="energy.manual-cell.v1"||id=="rifle.reciprocating-manual-detachable.v1"||id=="rifle.reciprocating-rocking.v1"||
        id=="rifle.operating-handle-rocking.v1"||id=="rifle.independent-handle-rocking.v1"||
        id=="rifle.rotary-handle-detachable.v1"||id=="shotgun.self-loading-detachable.v1"||

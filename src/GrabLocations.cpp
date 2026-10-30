@@ -32,7 +32,7 @@ bool uuid(std::string_view id) {
 }
 std::string_view group(Mechanism m) {
     switch(m){case Mechanism::ManualCell:return {};case Mechanism::Pistol:return "slide";case Mechanism::ChargingHandle:return "charging_handle";
-    case Mechanism::CellLever:return "cell_lever";case Mechanism::OperatingHandle:return "operating_handle";case Mechanism::ManualBolt:case Mechanism::ReciprocatingBolt:return "bolt";}return {};
+    case Mechanism::Revolver:return "cylinder";case Mechanism::CellLever:return "cell_lever";case Mechanism::OperatingHandle:return "operating_handle";case Mechanism::ManualBolt:case Mechanism::ReciprocatingBolt:return "bolt";}return {};
 }
 }
 std::vector<GrabLocations> parseGrabLocations(std::string_view bytes) {
@@ -50,7 +50,7 @@ std::vector<GrabLocations> parseGrabLocations(std::string_view bytes) {
         require(parsed.ec==std::errc{}&&parsed.ptr==key.data()+key.size()&&g.weapon.localId,"Invalid grab-location form");
         g.group=text(record.at("group"),32);g.model=normalized(text(record.at("sourceModel")));
         g.path=normalized(text(record.at("sourcePath")));g.name=text(record.at("sourceName"),63);
-        require(g.group=="slide"||g.group=="charging_handle"||g.group=="operating_handle"||g.group=="bolt"||g.group=="cell_lever","Invalid operating group");
+        require(g.group=="slide"||g.group=="charging_handle"||g.group=="operating_handle"||g.group=="bolt"||g.group=="cell_lever"||g.group=="cylinder","Invalid operating group");
         if(record.contains("inputTrack"))(void)integer(record.at("inputTrack"),4095);
         require(sources.insert(key+"|"+g.group+"|"+g.model+"|"+g.path).second,"Duplicate grab-location source");
         const auto& points=record.at("points");require(points.is_array()&&points.size()<=rock::api::weaponparts::v1_3::kMaxGrabPoints,"Too many grab locations");

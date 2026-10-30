@@ -99,11 +99,12 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         const std::string type=j.at("mechanism");
         if(type=="ar15")p.mechanism=Mechanism::ChargingHandle;
         else if(type=="m1a")p.mechanism=Mechanism::OperatingHandle;
+        else if(type=="revolver")p.mechanism=Mechanism::Revolver;
         else if(type=="cell-lever")p.mechanism=Mechanism::CellLever;
         else if(type=="manual-cell")p.mechanism=Mechanism::ManualCell;
         else if(type=="reciprocating-bolt")p.mechanism=Mechanism::ReciprocatingBolt;
         else {require(type=="manual-bolt-action","Unsupported mechanism");p.mechanism=Mechanism::ManualBolt;}
-        p.springReturn=p.mechanism!=Mechanism::ManualBolt&&p.mechanism!=Mechanism::CellLever;p.framePath="Weapon";
+        p.springReturn=p.mechanism!=Mechanism::ManualBolt&&!openingFeedAccess(p.mechanism);p.framePath="Weapon";
         const auto release=v.value("magazineRelease",j.value("magazineRelease",std::string("button")));
         require(release=="button"||release=="manual"||release=="mechanism"||release=="none","Invalid magazine release mode");
         p.magazineRelease=release=="none"?MagazineRelease::None:release=="manual"?MagazineRelease::Manual:release=="mechanism"?MagazineRelease::Mechanism:MagazineRelease::Button;
@@ -129,6 +130,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             require(!track.name.empty()&&track.name.size()<64&&track.name.find('/')==std::string::npos,"Invalid operating part name");
             track.poses=poses(t.at("poses"));
             if(t.contains("grabPoses"))track.grabPoses=poses(t.at("grabPoses"));
+            if(t.contains("firePoses"))track.firePoses=poses(t.at("firePoses"));
             track.payload=t.value("payload",false);
             track.boltFollower=t.value("boltFollower",false);
             if(track.payload){track.runtimePath="Weapon/WeaponMagazine/"+track.name;track.loadedRest=pose(t.at("loadedRest"));track.emptyRest=pose(t.at("emptyRest"));}
@@ -159,7 +161,12 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             p.openingProgress=progress(v.at("openingProgress"));p.closingProgress=progress(v.at("closingProgress"));
             for(const auto& t:p.tracks)require(t.opening.size()==p.openingProgress.size()&&t.closing.size()==p.closingProgress.size(),"Incomplete manual bolt curve");
         }
-        if(p.mechanism==Mechanism::CellLever){p.ejectProgress=.95f;p.lastShotHoldOpen=false;}
+        if(openingFeedAccess(p.mechanism)){p.ejectProgress=.95f;p.lastShotHoldOpen=false;}
+        if(p.mechanism==Mechanism::Revolver) {
+            p.fireDuration=v.at("fireDuration");
+            require(std::isfinite(p.fireDuration)&&p.fireDuration>0&&p.fireDuration<=120,"Invalid double-action firing duration");
+            for(const auto& track:p.tracks)require(track.payload||!track.firePoses.empty(),"Missing double-action follower motion");
+        }
         readOperatingFingers(v,p);
         pack.variants.push_back(std::move(variant));
     }
@@ -167,7 +174,11 @@ SlidePack parseWeaponPack(std::string_view bytes) {
     return pack;
 }
 Pose sampleMechanism(const Profile& p,std::uint32_t track,float pull,bool closing,bool fired,float fireSeconds) {
-    if(p.mechanism==Mechanism::Pistol||p.mechanism==Mechanism::CellLever)return sampleSlide(p,track,pull);
+    if(p.mechanism==Mechanism::Revolver&&fireSeconds>=0&&!p.tracks.at(track).firePoses.empty()) {
+        const auto& curve=p.tracks.at(track).firePoses;
+        return sample(curve,std::clamp(fireSeconds/p.fireDuration,0.f,1.f)*float(curve.size()-1));
+    }
+    if(p.mechanism==Mechanism::Pistol||openingFeedAccess(p.mechanism))return sampleSlide(p,track,pull);
     const auto& t=p.tracks.at(track);pull=std::clamp(pull,0.f,1.f);
     if(p.singleHandle&&track==p.slideTrack)return sampleSlide(p,track,fireSeconds>=0?0.f:pull);
     if(p.mechanism==Mechanism::ManualBolt) {

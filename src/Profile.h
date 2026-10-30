@@ -13,8 +13,9 @@ namespace diamond {
         rock::api::Hand hand{rock::api::Hand::None};
         std::array<rock::api::Transform,15> joints;
     };
-    enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt,ReciprocatingBolt,CellLever,ManualCell};
-    constexpr bool cellFed(Mechanism mechanism) noexcept {return mechanism==Mechanism::CellLever||mechanism==Mechanism::ManualCell;}
+    enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt,ReciprocatingBolt,CellLever,ManualCell,Revolver};
+    constexpr bool openingFeedAccess(Mechanism mechanism) noexcept {return mechanism==Mechanism::CellLever||mechanism==Mechanism::Revolver;}
+    constexpr bool chamberlessFeed(Mechanism mechanism) noexcept {return openingFeedAccess(mechanism)||mechanism==Mechanism::ManualCell;}
     enum class MagazineRelease {Button,Manual,Mechanism,None};
     struct SavedHand {
         rock::api::Hand hand{rock::api::Hand::None};
@@ -37,6 +38,7 @@ namespace diamond {
         std::vector<Pose> poses;
         std::string runtimePath;
         std::vector<Pose> opening,closing;
+        std::vector<Pose> firePoses;
         std::vector<Pose> grabPoses; // Closed-to-open distance mapping while held.
         Pose firedRest;
         bool payload{};

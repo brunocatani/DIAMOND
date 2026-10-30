@@ -37,7 +37,7 @@ bool validTransform(const rock::api::Transform& t) noexcept {
 }
 bool SlideMotion::begin(const Profile& profile,const Point& hand) {
     handStart_=hand;held_=true;overpulled_=displaced_=false;startProgress_=progress_;
-    stays_=profile.mechanism==Mechanism::CellLever;
+    stays_=openingFeedAccess(profile.mechanism);
     if(stays_)closing_=false;
     manual_=profile.mechanism==Mechanism::ManualBolt;
     if(manual_){axis_=profile.inputAxis;travel_=profile.inputTravel;manualDuration_=profile.duration;return true;}

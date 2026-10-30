@@ -37,7 +37,7 @@ namespace diamond {
         void reset() noexcept {progress_=peak_=manualTarget_=0;held_=manual_=stays_=closing_=overpulled_=displaced_=false;}
         void holdOpen() noexcept {progress_=1;peak_=1;}
         void restore(const Profile& profile,const MechanismState& state) noexcept {
-            reset();stays_=profile.mechanism==Mechanism::CellLever;manual_=profile.mechanism==Mechanism::ManualBolt;manualDuration_=profile.duration;
+            reset();stays_=openingFeedAccess(profile.mechanism);manual_=profile.mechanism==Mechanism::ManualBolt;manualDuration_=profile.duration;
             progress_=peak_=state.operating;manualTarget_=state.manualTarget;closing_=(state.flags&MechanismState::Closing)!=0;
         }
         float manualTarget() const noexcept {return manualTarget_;}
