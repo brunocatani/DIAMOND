@@ -467,7 +467,7 @@ std::uint32_t NativeReload::liveCapacity(std::uint32_t weapon) const noexcept {
     return value;
 }
 std::uint32_t NativeReload::capacity() const noexcept {return scene_?scene_->capacity:0;}
-bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const weaponparts::ApiV1& api,
+bool NativeReload::bindMagazine(const MagazineProfile& p,Mechanism mechanism,OwnerToken owner,const weaponparts::ApiV1& api,
     std::uint32_t weapon,std::uint64_t generation,std::span<const weaponparts::SourceV1> sources) {
     clear();if(!ready_||!equipped(weapon))return false;
     scene_=std::make_unique<Scene>();
@@ -479,7 +479,9 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,OwnerToken owner,const 
     // The game's own weapon decides the capacity (owner, 2026-10-08); the
     // published value only covers an unreadable instance.
     if(const auto live=liveCapacity(weapon);live>0&&live<=65535){
-        s.capacity=p.unitLoading?std::max(1u,live-1):live;
+        // A manual bolt loads its whole fixed magazine with the chamber open.
+        // Only a tube reserves the chamber slot and allows a later top-up.
+        s.capacity=p.unitLoading&&mechanism!=Mechanism::ManualBolt?std::max(1u,live-1):live;
         if(s.capacity!=p.capacity)spdlog::info("Feed capacity from the live weapon: {} (pack {})",s.capacity,p.capacity);
     }else s.capacity=p.capacity;s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
     s.emptyForm=loadedFormID<RE::TESForm>(*handler,p.emptyForm);s.profile=&p;s.sharedBody=p.sharedBody;

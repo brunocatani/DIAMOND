@@ -41,7 +41,7 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
         if(key)parkedMagazineSources_[parkedMagazineCount_++]=key;
     }
     std::uint32_t count{};
-    if(!native_.count(binding.weaponForm,count)||!native_.bindMagazine(profile,api_.slide.owner,*api_.slide.parts,binding.weaponForm,binding.generation,sources))return false;
+    if(!native_.count(binding.weaponForm,count)||!native_.bindMagazine(profile,mechanism,api_.slide.owner,*api_.slide.parts,binding.weaponForm,binding.generation,sources))return false;
     InstalledMagazine stored;
     if(!native_.bindAmmunition(count,stored))return false;
     profile_=&profile;binding_=binding;lastCount_=stored.loaded();chambered_=(stored.flags&Chamber)!=0;
