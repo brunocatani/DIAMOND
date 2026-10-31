@@ -238,7 +238,7 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::SnapshotV1* snapshot,void
         constexpr auto magazineWrites=static_cast<std::uint32_t>(rock::api::core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(rock::api::core::LifecycleFlag::VisualWriteAllowed);
         if(runtime.magazinePersistence_.ready()&&snapshot->providerReady&&snapshot->frikSkeletonReady&&!snapshot->menuBlocking&&!snapshot->configBlocking&&
             (snapshot->lifecycleFlags&magazineWrites)==magazineWrites)runtime.reload_.recoverPendingDrops();
-        native_casing::manual(runtime.reload_.bound()&&runtime.slide_.mechanism()==Mechanism::ManualBolt&&runtime.casingReady_?runtime.slide_.weaponForm():0);
+        native_casing::manual(runtime.reload_.bound()&&(runtime.slide_.mechanism()==Mechanism::ManualBolt||runtime.slide_.mechanism()==Mechanism::BreakAction)&&runtime.casingReady_?runtime.slide_.weaponForm():0);
         const auto& pouch=runtime.pouch_.config();
         const bool feedback=runtime.pouchAvailable_&&runtime.reload_.canSupplyMagazine()&&pouch.haptics&&pouch.hapticIntensity>0;
         if(runtime.pouchFeedback_.update(feedback,snapshot->deltaSeconds,pouch.hapticInterval))pulsePouchHaptic(pouch.hapticIntensity,runtime.reload_.supplyHand()==rock::api::Hand::Right);

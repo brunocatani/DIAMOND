@@ -22,6 +22,8 @@ namespace diamond {
         bool unitLoading{}; // One loose round loads a fixed internal feed.
         bool tubeFeed{}; // Native tube capacity includes its separate chamber.
         bool loadWhileClosed{}; // Side gate access is independent of the action.
+        struct Chamber {std::string path;Point offsetInWeapon{};};
+        std::vector<Chamber> chambers; // Parallel, individually loaded chambers; offsets from the primary socket.
         std::uint32_t looseCapacity() const noexcept {return unitLoading?1u:capacity;}
         bool sharedBody{}; // Exported full/empty tracks resolve to one magazine node.
         rock::api::Transform seat,handInMagazine;
@@ -43,6 +45,7 @@ namespace diamond {
     std::vector<MagazineProfile> loadMagazines(const std::filesystem::path& path);
     std::vector<MagazineProfile> parseMagazines(std::string_view bytes);
     void validateMagazineCoverage(const SlidePack&,std::span<const MagazineProfile>);
+    MagazineProfile chamberLoadingProfile(const MagazineProfile&,unsigned chamber);
     rock::api::Transform magazineRailPose(const MagazineProfile&,float distance);
     inline const rock::api::Transform& magazineHand(const MagazineProfile& p,rock::api::Hand hand) noexcept {return hand==rock::api::Hand::Right?p.rightGrip.placement:p.handInMagazine;}
     enum class MagazinePhase {Seated,Waiting,Free,Rail,Seating};

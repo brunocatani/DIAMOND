@@ -23,6 +23,9 @@ struct NativeReload::Scene {
     RE::NiPointer<RE::NiAVObject> full,empty;
     std::array<RE::NiPointer<RE::NiAVObject>,14> parked;
     std::array<bool,14> parkedCulled{};
+    std::array<RE::NiPointer<RE::NiAVObject>,8> chamberNodes;
+    std::array<bool,8> chamberCulled{};
+    std::size_t chamberCount{};
     std::size_t parkedCount{};
     std::vector<RE::NiAVObject*> cloneNodes; // borrowed from retained clones, populated only during binding
     std::array<RE::NiAVObject*,128> payloadNodes{};
@@ -434,7 +437,7 @@ bool NativeReload::fill(std::uint32_t weapon,std::uint32_t amount) const noexcep
     reinterpret_cast<Set>(REL::Module::get().base()+0xEC4B90)(RE::PlayerCharacter::GetSingleton()->currentProcess,0,amount);
     std::uint32_t actual{};return count(weapon,actual)&&actual==amount;
 }
-bool NativeReload::ejectChamber(std::uint32_t weapon,ChamberEjection kind) const noexcept {
+bool NativeReload::ejectChamber(std::uint32_t weapon,ChamberEjection kind,const ChamberEjectionPlacement* origin) const noexcept {
     if(!ready_||!equipped(weapon))return false;
     struct Instance {
         RE::TESForm* object{};RE::TBO_InstanceData* data{};
@@ -445,7 +448,7 @@ bool NativeReload::ejectChamber(std::uint32_t weapon,ChamberEjection kind) const
     auto* player=RE::PlayerCharacter::GetSingleton();
     reinterpret_cast<Get>(REL::Module::get().base()+0xE50DA0)(player,&raw,0);
     if(!raw.object||raw.object->formID!=weapon)return false;
-    return native_casing::eject(player,&raw,kind);
+    return native_casing::eject(player,&raw,kind,origin);
 }
 // The equipped weapon instance's magazine capacity, or 0 when unreadable.
 // FO4VR 1.2.72 raw disassembly (2026-10-08, two agreeing sources): E4E3B0 at
@@ -481,7 +484,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,Mechanism mechanism,Own
     if(const auto live=liveCapacity(weapon);live>0&&live<=65535){
         // A manual bolt loads its whole fixed magazine with the chamber open.
         // Only a tube reserves the chamber slot and allows a later top-up.
-        s.capacity=p.unitLoading&&(mechanism!=Mechanism::ManualBolt||p.tubeFeed)?std::max(1u,live-1):live;
+        s.capacity=p.unitLoading&&!chamberlessFeed(mechanism)&&(mechanism!=Mechanism::ManualBolt||p.tubeFeed)?std::max(1u,live-1):live;
         if(s.capacity!=p.capacity)spdlog::info("Feed capacity from the live weapon: {} (pack {})",s.capacity,p.capacity);
     }else s.capacity=p.capacity;s.fullForm=loadedFormID<RE::TESForm>(*handler,p.fullForm);
     s.emptyForm=loadedFormID<RE::TESForm>(*handler,p.emptyForm);s.profile=&p;s.sharedBody=p.sharedBody;
@@ -521,6 +524,12 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,Mechanism mechanism,Own
     // Exact catalog ancestry, not a guessed name-based sibling search.
     s.weaponRoot.reset(root);s.worldRoot.reset(world);s.full.reset(full);s.empty.reset(empty);
     s.fullCulled=full->GetAppCulled();s.emptyCulled=empty->GetAppCulled();
+    for(const auto& chamber:p.chambers) {
+        const auto key=resolveSource(chamber.path,weapon,generation,sources);
+        auto* node=key?sourceNode(root,owner,api,generation,key,rootKey):nullptr;
+        if(!node||s.chamberCount==s.chamberNodes.size())return reject("physical chamber source is missing or ambiguous");
+        s.chamberNodes[s.chamberCount].reset(node);s.chamberCulled[s.chamberCount++]=node->GetAppCulled();
+    }
     for(bool fullBody:{true,false})for(const auto& path:fullBody?p.excludedFullPieces:p.excludedEmptyPieces) {
         bool absent{};auto* node=magazinePiece(fullBody?full:empty,path,&absent);
         if(absent)continue;
@@ -530,6 +539,7 @@ bool NativeReload::bindMagazine(const MagazineProfile& p,Mechanism mechanism,Own
         s.excludedNodes[s.excludedCount]=node;s.excludedCulled[s.excludedCount++]=node->GetAppCulled();
     }
     for(const auto& path:p.parkedMagazinePaths) {
+        if(std::any_of(p.chambers.begin(),p.chambers.end(),[&](const auto& chamber){return chamber.path==path;}))continue;
         bool absent{};const auto key=resolveSource(path,weapon,generation,sources,&absent);
         auto* parked=key?sourceNode(root,owner,api,generation,key,rootKey):nullptr;
         if(!absent) {
@@ -637,6 +647,10 @@ bool NativeReload::retainDrop(float distance,bool held) noexcept {
 }
 std::uint32_t NativeReload::extractedReference() const noexcept {return scene_?scene_->dropReference:0;}
 bool NativeReload::dropping() const noexcept {return scene_&&scene_->dropping;}
+bool NativeReload::returnChamberSurplus(std::uint32_t count) const noexcept {
+    const auto* state=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;
+    return state&&state->ammoForm&&reserve::give(state->ammoForm,count);
+}
 bool NativeReload::hasReserve() const noexcept {
     const auto* state=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;
     return state&&state->ammoForm&&reserve::count(state->ammoForm)>0;
@@ -674,6 +688,10 @@ bool NativeReload::expireEmptyMagazine(MagazineAmmo& ammo,std::uint32_t id) noex
     RE::NiPointer<RE::TESObjectREFR> retained{ref};
     ref->Disable();ref->SetWantsDelete(true);ammo.remove(id);return true;
 }
+void NativeReload::showChambers(const ChamberFeed& chambers) noexcept {
+    if(!scene_||chambers.count()!=scene_->chamberCount)return;
+    for(unsigned i=0;i<chambers.count();++i){auto* node=scene_->chamberNodes[i].get();const bool hidden=chambers.at(i)==ChamberFeed::Content::Empty;if(node->GetAppCulled()!=hidden)setCull(node,hidden);}
+}
 void NativeReload::payload(bool loaded) noexcept {
     if(!scene_)return;auto& s=*scene_;
     for(std::size_t i=0;i<s.payloadCount;++i)setCull(s.payloadNodes[i],!loaded||s.payloadCulled[i]);
@@ -687,7 +705,7 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
     };
     auto* player=RE::PlayerCharacter::GetSingleton();
     if(!s.clone||!s.full||!s.empty||!player||!player->loadedData||player->loadedData->data3D.get()!=s.worldRoot.get())return reject("player/retained scene roots changed");
-    if(absent){setCull(s.full.get(),true);if(!s.sharedBody)setCull(s.empty.get(),true);s.hidden=true;}
+    if(!s.chamberCount&&absent){setCull(s.full.get(),true);if(!s.sharedBody)setCull(s.empty.get(),true);s.hidden=true;}
     else if(s.hidden){setCull(s.full.get(),s.fullCulled);if(!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);s.hidden=false;}
     for(std::size_t i=0;i<s.parkedCount;++i)setCull(s.parked[i].get(),true);
     for(std::size_t i=0;i<s.excludedCount;++i)setCull(s.excludedNodes[i],true);
@@ -767,6 +785,7 @@ void NativeReload::clear() noexcept {
     for(std::size_t i=0;i<s.payloadCount;++i)setCull(s.payloadNodes[i],s.payloadCulled[i]);
     for(std::size_t i=0;i<s.excludedCount;++i)setCull(s.excludedNodes[i],s.excludedCulled[i]);
     for(std::size_t i=0;i<s.parkedCount;++i)setCull(s.parked[i].get(),s.parkedCulled[i]);
+    for(std::size_t i=0;i<s.chamberCount;++i)setCull(s.chamberNodes[i].get(),s.chamberCulled[i]);
     if(s.hidden){if(s.full)setCull(s.full.get(),s.fullCulled);if(s.empty&&!s.sharedBody)setCull(s.empty.get(),s.emptyCulled);}
     }
     if(s.clone&&s.worldRoot&&s.clone->parent==s.worldRoot.get()){RE::NiPointer<RE::NiAVObject> detached;s.worldRoot->DetachChild(s.clone.get(),detached);}

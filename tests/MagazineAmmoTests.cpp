@@ -40,6 +40,28 @@ int main() {
         assert(!drained);frame.unlock();ready.wait();assert(drained&&!persistence->frameLock());
         finish.count_down();saveThread.join();assert(persistence->frameLock());
     }
+    // A one-shot double barrel must retain one spent and one live chamber
+    // across save/load; a partial extraction must not eject the spent one twice.
+    {
+        ChamberFeed chambers;assert(chambers.initialize(2,2));assert(chambers.fire());
+        InstalledMagazine weapon;weapon.key={0x00092217,0x14,1};weapon.fullForm=0x01000800;weapon.emptyForm=0x01000801;
+        weapon.capacity=2;weapon.rounds=chambers.rounds();weapon.flags=Installed|chambers.storedFlags();
+        auto source=std::make_unique<MagazineAmmo>();assert(source->add(weapon));
+        auto restored=std::make_unique<MagazineAmmo>();load(*restored,save(*source),false);assert(restored->available);
+        auto* saved=restored->find(weapon.key);assert(saved);
+        ChamberFeed resumed;assert(resumed.initialize(2,saved->rounds,saved->flags));
+        assert(resumed.at(0)==ChamberFeed::Content::Spent&&resumed.at(1)==ChamberFeed::Content::Live);
+        assert(resumed.extract(0)==ChamberFeed::Content::Spent);
+        saved->flags=Installed|resumed.storedFlags();saved->rounds=resumed.rounds();
+        load(*source,save(*restored),false);assert(source->available);
+        saved=source->find(weapon.key);assert(saved&&resumed.initialize(2,saved->rounds,saved->flags));
+        assert(resumed.at(0)==ChamberFeed::Content::Empty&&resumed.at(1)==ChamberFeed::Content::Live);
+        assert(resumed.insert(0)&&resumed.rounds()==2);
+        // Stat-only native capacity changes keep their rounds without adding
+        // visible chambers. The explicit surplus transfer conserves the count.
+        assert(resumed.initialize(2,8));const auto surplus=resumed.surplus();assert(surplus==6);
+        resumed.extractSurplus();assert(resumed.rounds()+surplus==8);
+    }
     auto ammo=std::make_unique<MagazineAmmo>();
     assert(ammo->add(MagazineRounds{0xff001001,0x1000100,0x1000101,30,27}));
     assert(ammo->add(MagazineRounds{0xff001002,0x1000100,0x1000101,30,5}));

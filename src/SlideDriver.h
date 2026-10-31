@@ -84,7 +84,7 @@ namespace diamond {
         bool held() const noexcept {return motion_.held();}
         bool active() const noexcept {return motion_.active()||locked_||boltPull_>0||(mechanism()==Mechanism::Pistol&&drive_);}
         Mechanism mechanism() const noexcept {return profile_?profile_->mechanism:Mechanism::Pistol;}
-        void shot() noexcept {fired_=true;if(mechanism()!=Mechanism::ManualBolt&&mechanism()!=Mechanism::Pistol&&(!chamberlessFeed(mechanism())||mechanism()==Mechanism::Revolver))fireSeconds_=0;}
+        void shot() noexcept {fired_=true;if(mechanism()!=Mechanism::ManualBolt&&mechanism()!=Mechanism::Pistol&&(!chamberlessFeed(mechanism())||mechanism()==Mechanism::Revolver||mechanism()==Mechanism::BreakAction))fireSeconds_=0;}
         void cocked() noexcept {fired_=false;}
         void payload(bool loaded,bool feeding) noexcept {payloadLoaded_=loaded;payloadFeeding_=feeding;}
         bool takeEject() noexcept {return std::exchange(ejectPending_,false);}

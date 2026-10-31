@@ -13,8 +13,8 @@ namespace diamond {
         rock::api::Hand hand{rock::api::Hand::None};
         std::array<rock::api::Transform,15> joints;
     };
-    enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt,ReciprocatingBolt,CellLever,ManualCell,Revolver};
-    constexpr bool openingFeedAccess(Mechanism mechanism) noexcept {return mechanism==Mechanism::CellLever||mechanism==Mechanism::Revolver;}
+    enum class Mechanism {Pistol,ChargingHandle,OperatingHandle,ManualBolt,ReciprocatingBolt,CellLever,ManualCell,Revolver,BreakAction};
+    constexpr bool openingFeedAccess(Mechanism mechanism) noexcept {return mechanism==Mechanism::CellLever||mechanism==Mechanism::Revolver||mechanism==Mechanism::BreakAction;}
     constexpr bool chamberlessFeed(Mechanism mechanism) noexcept {return openingFeedAccess(mechanism)||mechanism==Mechanism::ManualCell;}
     enum class MagazineRelease {Button,Manual,Mechanism,None};
     struct SavedHand {

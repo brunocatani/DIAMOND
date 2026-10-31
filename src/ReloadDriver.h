@@ -57,7 +57,7 @@ namespace diamond {
     private:
         bool unitLoading() const noexcept {return profile_&&profile_->unitLoading;}
         bool feedPresent() const noexcept {return unitLoading()||magazine_.phase()==MagazinePhase::Seated;}
-        bool feedHasRoom() const noexcept {return !unitLoading()||lastCount_-(chambered_&&lastCount_?1u:0u)<native_.capacity();}
+        bool feedHasRoom() const noexcept {return (!chambers_.count()||chambers_.firstEmpty()<chambers_.count())&&(!unitLoading()||lastCount_-(chambered_&&lastCount_?1u:0u)<native_.capacity());}
         bool updateLoadingParts();
         bool clearLoadingParts() noexcept;
         bool clearHand() noexcept;
@@ -87,6 +87,9 @@ namespace diamond {
         NativeReload native_;
         MagazineMotion magazine_;
         const MagazineProfile* profile_{};
+        ChamberFeed chambers_;
+        std::vector<MagazineProfile> chamberProfiles_; // Prepared during binding; no per-frame profile allocation.
+        unsigned loadingChamber_{};
         const SoundProfile* sounds_{};
         SoundCueGate soundGate_;
         std::array<std::uint32_t,64> soundForms_{};

@@ -3,7 +3,7 @@
 #include <type_traits>
 
 namespace diamond::magazine_archive {
-inline constexpr std::uint32_t worldType=0x4d414753,weaponType=0x574d4147,version=3;
+inline constexpr std::uint32_t worldType=0x4d414753,weaponType=0x574d4147,version=4;
 static_assert(sizeof(MagazineRounds)==24&&sizeof(WeaponMagazineKey)==12&&sizeof(InstalledMagazine)==112);
 static_assert(std::is_trivially_copyable_v<InstalledMagazine>);
 template<class Write> bool save(const MagazineAmmo& ammo,Write&& write) {

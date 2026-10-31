@@ -1,5 +1,6 @@
 #pragma once
 #include "SlideMotion.h"
+#include "ChamberFeed.h"
 #include <algorithm>
 #include <array>
 #include <compare>
@@ -29,8 +30,8 @@ struct InstalledMagazine {
     std::uint32_t ammoForm{};
     MechanismState mechanism;
     bool valid() const noexcept {
-        return key.valid()&&mechanism.valid()&&fullForm&&emptyForm&&capacity&&capacity<=65535&&rounds<=capacity&&!(flags&~127u)&&
-            !((flags&Chamber)&&(flags&SpentCase))&&((flags&Installed)||!rounds)&&
+        return key.valid()&&mechanism.valid()&&fullForm&&emptyForm&&capacity&&capacity<=65535&&rounds<=capacity&&!(flags&~(127u|ChamberFeed::storageMask))&&ChamberFeed::validStoredFlags(flags,rounds)&&
+            !((flags&Chamber)&&((flags&SpentCase)||(flags&ChamberFeed::knownFlag)))&&((flags&Installed)||!rounds)&&
             pendingRoundsPlusOne<=capacity+1&&(!pendingRoundsPlusOne||(dropCell&&validTransform(dropWorld)));
     }
     std::uint32_t loaded() const noexcept {return rounds+((flags&Chamber)?1u:0u);}

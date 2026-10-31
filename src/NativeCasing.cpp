@@ -1,11 +1,13 @@
 #include "PCH.h"
 #include "NativeCasing.h"
 #include "LiveRoundMotion.h"
+#include "SlideMotion.h"
 #include <ROCK/Core.h>
 #include <ROCK/GrabV1_3.h>
 #include <Windows.h>
 #include <intrin.h>
 #include <atomic>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -31,6 +33,13 @@ namespace {
     // Only the explicit manual-ejection call owns this scope. Native shots,
     // NPCs, other threads and nested unrelated debris retain their originals.
     thread_local LiveEjection* live{};
+    struct ChamberOrigin {
+        RE::TESObjectREFR* actor{};
+        RE::NiPoint3 position;
+        RE::NiMatrix3 rotation;
+        bool intercepted{};
+    };
+    thread_local ChamberOrigin* chamberOrigin{}; // borrowed only during the synchronous ejection call
     template<class T>class Scope {
     public:
         Scope(T& slot,T value):slot_(slot),previous_(std::exchange(slot,value)){}
@@ -72,7 +81,20 @@ namespace {
     void* constructDebris(void* storage,RE::TESObjectCELL* cell,float lifetime,const char* model,
         RE::TESObjectREFR* actor,const RE::NiPoint3* position,const RE::NiMatrix3* rotation,
         const RE::NiPoint3* velocity,const RE::NiPoint3* spin,float scale,bool reserved,bool shell,bool firstPerson) noexcept {
-        if(!live||live->actor!=actor)return debris(storage,cell,lifetime,model,actor,position,rotation,velocity,spin,scale,reserved,shell,firstPerson);
+        RE::NiMatrix3 placedRotation;RE::NiPoint3 placedVelocity{},placedSpin{};
+        auto* placed=chamberOrigin&&chamberOrigin->actor==actor?chamberOrigin:nullptr;
+        if(placed) {
+            if(std::exchange(placed->intercepted,true)){RE::free(storage);return nullptr;}
+            position=&placed->position;
+            if(rotation){for(unsigned r=0;r<3;++r)for(unsigned c=0;c<3;++c){float sum=0;for(unsigned k=0;k<3;++k)sum+=rotation->entry[r][k]*placed->rotation.entry[k][c];placedRotation.entry[r][c]=sum;}rotation=&placedRotation;}
+            const auto rotated=[&](const RE::NiPoint3& v){return RE::NiPoint3{v.x*placed->rotation.entry[0][0]+v.y*placed->rotation.entry[1][0]+v.z*placed->rotation.entry[2][0],v.x*placed->rotation.entry[0][1]+v.y*placed->rotation.entry[1][1]+v.z*placed->rotation.entry[2][1],v.x*placed->rotation.entry[0][2]+v.y*placed->rotation.entry[1][2]+v.z*placed->rotation.entry[2][2]};};
+            if(velocity){placedVelocity=rotated(*velocity);velocity=&placedVelocity;}
+            if(spin){placedSpin=rotated(*spin);spin=&placedSpin;}
+        }
+        if(!live||live->actor!=actor) {
+            auto* result=debris(storage,cell,lifetime,model,actor,position,rotation,velocity,spin,scale,reserved,shell,firstPerson);
+            return result;
+        }
         // 331057 allocated raw storage through the game heap, but no ctor has
         // run. 331115 explicitly accepts nullptr; free this unused allocation
         // and replace the temporary effect with exactly one persistent item.
@@ -240,8 +262,15 @@ bool install() noexcept {
 void manual(std::uint32_t form) noexcept {
     lease.store(form&&original?(std::uint64_t(GetTickCount()+250)<<32)|form:0,std::memory_order_release);
 }
-bool eject(RE::TESObjectREFR* actor,const void* instance,ChamberEjection kind) noexcept {
+bool eject(RE::TESObjectREFR* actor,const void* instance,ChamberEjection kind,const ChamberEjectionPlacement* origin) noexcept {
     if(!original||!actor||!instance)return false;
+    if(origin){rock::api::Transform check{};std::copy(origin->positionGame.begin(),origin->positionGame.end(),check.translate);std::copy(origin->rotationDelta.begin(),origin->rotationDelta.end(),check.rotate);check.scale=1;if(!validTransform(check))return false;}
+    ChamberOrigin placed;placed.actor=actor;
+    if(origin) {
+        placed.position={origin->positionGame[0],origin->positionGame[1],origin->positionGame[2]};
+        for(unsigned r=0;r<3;++r)for(unsigned c=0;c<3;++c)placed.rotation.entry[r][c]=origin->rotationDelta[r*3+c];
+    }
+    Scope placement(chamberOrigin,origin?&placed:nullptr);
     if(kind==ChamberEjection::SpentCase){Scope scope(live,static_cast<LiveEjection*>(nullptr));original(actor,instance,0);return true;}
     if(kind!=ChamberEjection::LiveRound)return false;
     using Ammo=RE::TESAmmo*(*)(RE::TESObjectREFR*,std::uint32_t);

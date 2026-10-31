@@ -30,7 +30,7 @@ namespace diamond {
         static bool expireEmptyMagazine(MagazineAmmo&,std::uint32_t reference) noexcept;
         bool count(std::uint32_t weapon,std::uint32_t& output) const noexcept;
         bool fill(std::uint32_t weapon,std::uint32_t count) const noexcept;
-        bool ejectChamber(std::uint32_t weapon,ChamberEjection) const noexcept;
+        bool ejectChamber(std::uint32_t weapon,ChamberEjection,const ChamberEjectionPlacement* origin=nullptr) const noexcept;
         [[nodiscard]] std::uint32_t liveCapacity(std::uint32_t weapon) const noexcept;
         [[nodiscard]] std::uint32_t capacity() const noexcept;
         bool bindMagazine(const MagazineProfile&,Mechanism,rock::api::OwnerToken,
@@ -47,7 +47,9 @@ namespace diamond {
         bool playSound(std::uint32_t descriptor,float gain) noexcept;
         bool present(const rock::api::Transform& weaponWorld,bool magazineAbsent,float deltaSeconds) noexcept;
         void payload(bool loaded) noexcept;
+        void showChambers(const ChamberFeed&) noexcept;
         bool hasReserve() const noexcept;
+        bool returnChamberSurplus(std::uint32_t count) const noexcept;
         std::uint32_t spawnMagazine(const rock::api::Transform& world) noexcept;
         bool magazinePose(std::uint32_t reference,rock::api::Transform& world) const noexcept;
         bool consumeMagazine(std::uint32_t reference) noexcept;

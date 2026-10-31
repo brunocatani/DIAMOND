@@ -171,6 +171,17 @@ std::vector<MagazineProfile> parseMagazines(std::string_view bytes) {
                 p.loadingParts.push_back(std::move(loading));
             }
         }
+        if(j.contains("chambers")) {
+            const auto& chambers=j.at("chambers");
+            require(p.unitLoading&&chambers.is_array()&&!chambers.empty()&&chambers.size()<=8,"Invalid individual chamber array");
+            for(const auto& item:chambers) {
+                MagazineProfile::Chamber chamber;chamber.path=item.at("path");chamber.offsetInWeapon=item.at("offsetInWeapon").get<Point>();
+                require(validSourcePath(chamber.path),"Invalid chamber source path");
+                for(auto value:chamber.offsetInWeapon)require(std::isfinite(value),"Invalid chamber offset");
+                require(std::none_of(p.chambers.begin(),p.chambers.end(),[&](const auto& previous){return previous.path==chamber.path;}),"Duplicate physical chamber");
+                p.chambers.push_back(std::move(chamber));
+            }
+        }
         result.push_back(std::move(p));
     }
     return result;
@@ -182,6 +193,18 @@ void validateMagazineCoverage(const SlidePack& pack,std::span<const MagazineProf
             "Slide/magazine catalog identity mismatch; physical reload cannot bind");
     }
     for(const auto& mag:magazines)require(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine==mag.record;}),"Magazine grip is outside the slide catalog");
+}
+MagazineProfile chamberLoadingProfile(const MagazineProfile& source,unsigned chamber) {
+    auto result=source;
+    const auto offset=source.chambers.at(chamber).offsetInWeapon;
+    for(unsigned i=0;i<3;++i)result.seat.translate[i]+=offset[i];
+    // Rail deltas act in weapon space: translate both the socket and the
+    // curve's pivot, preserving its source rotations and physical travel.
+    for(auto& key:result.motion) {
+        const auto moved=transformPoint(transform(key.delta),offset);
+        for(unsigned i=0;i<3;++i)key.delta.position[i]+=offset[i]-(moved[i]-key.delta.position[i]);
+    }
+    return result;
 }
 rock::api::Transform magazineRailPose(const MagazineProfile& p,float distance) {
     if(p.motion.empty()){auto t=p.seat;for(int i=0;i<3;++i)t.translate[i]+=p.outward[i]*distance;return t;}
