@@ -1,4 +1,3 @@
-#include "ContentLimits.h"
 #include "Profile.h"
 #include "SlideMotion.h"
 #include "OperatingFingers.h"
@@ -87,7 +86,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         require(!slot.records.empty()&&slot.records.size()<=128,"Invalid mechanism selector count");pack.slots.push_back(std::move(slot));
     }
     require(pack.slots.size()==(pack.operatingAttachPoint.localId?3:2),"Missing mechanism selectors");
-    const auto& entries=j.at("profiles");require(entries.is_array()&&!entries.empty()&&entries.size()<=content_limits::variantsPerWeapon,"Invalid weapon variants");
+    const auto& entries=j.at("profiles");require(entries.is_array()&&!entries.empty(),"Invalid weapon variants");
     for(const auto& v:entries) {
         SlideVariant variant;variant.receiver=pack.standardReceiver;variant.magazine=key(v.at("magazine"));auto& p=variant.profile;
         if(v.contains("receiver"))variant.receiver=key(v.at("receiver"));

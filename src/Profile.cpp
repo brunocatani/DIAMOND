@@ -1,4 +1,3 @@
-#include "ContentLimits.h"
 #include "Profile.h"
 #include "OperatingFingers.h"
 #include <nlohmann/json.hpp>
@@ -96,7 +95,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
     require(std::count_if(pack.slots.begin(),pack.slots.end(),[](const auto& s){return s.name=="Receiver";})==1&&
         std::count_if(pack.slots.begin(),pack.slots.end(),[](const auto& s){return s.name=="Magazine";})==1,"Ambiguous receiver/magazine slots");
     const auto& variants=root.at("profiles");
-    require(variants.is_array()&&!variants.empty()&&variants.size()<=content_limits::variantsPerWeapon,"Empty or oversized receiver/magazine matrix");
+    require(variants.is_array()&&!variants.empty(),"Empty receiver/magazine matrix");
     for(const auto& data:variants) {
         require(data.at("format")=="reload-maker-slide-profile"&&data.at("version")==1&&data.at("space")=="weapon-local","Invalid slide profile format/space");
         SlideVariant variant;variant.receiver=form(data.at("receiver"));variant.magazine=form(data.at("magazine"));
