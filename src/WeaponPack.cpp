@@ -174,9 +174,12 @@ SlidePack parseWeaponPack(std::string_view bytes) {
     return pack;
 }
 Pose sampleMechanism(const Profile& p,std::uint32_t track,float pull,bool closing,bool fired,float fireSeconds) {
-    if((p.mechanism==Mechanism::Revolver||p.mechanism==Mechanism::BreakAction)&&fireSeconds>=0&&!p.tracks.at(track).firePoses.empty()) {
+    if((p.mechanism==Mechanism::Revolver||p.mechanism==Mechanism::BreakAction||
+        (p.mechanism==Mechanism::ChargingHandle&&p.tracks.at(track).boltFollower))&&fireSeconds>=0&&!p.tracks.at(track).firePoses.empty()) {
         const auto& curve=p.tracks.at(track).firePoses;
-        return sample(curve,std::clamp(fireSeconds/p.fireDuration,0.f,1.f)*float(curve.size()-1));
+        float index=std::clamp(fireSeconds/p.fireDuration,0.f,1.f)*float(curve.size()-1);
+        if(p.openBolt)index=std::fmod(index+float(p.fireOpen)*float(curve.size()-1)/float(p.fireCycle.size()-1),float(curve.size()-1));
+        return sample(curve,index);
     }
     if(p.mechanism==Mechanism::Pistol||openingFeedAccess(p.mechanism))return sampleSlide(p,track,pull);
     const auto& t=p.tracks.at(track);pull=std::clamp(pull,0.f,1.f);

@@ -70,6 +70,32 @@ diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& p
 }
 }
 int main(int argc,char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="--firing-capture") {
+        const auto pack=diamond::loadSlidePack(argv[2]);
+        bool movingFollower=false;
+        for(const auto& variant:pack.variants) {
+            const auto& p=variant.profile;
+            const auto handle=diamond::sampleSlide(p,p.slideTrack,0);
+            for(std::uint32_t track=0;track<p.tracks.size();++track) {
+                const auto& source=p.tracks[track];
+                if(!source.boltFollower||source.firePoses.empty())continue;
+                for(std::size_t i=0;i<source.firePoses.size();++i) {
+                    const float seconds=p.fireDuration*float(i)/float(source.firePoses.size()-1);
+                    const auto actual=diamond::sampleMechanism(p,track,0,false,false,seconds);
+                    const auto stationary=diamond::sampleMechanism(p,p.slideTrack,0,false,false,seconds);
+                    for(int axis=0;axis<3;++axis) {
+                        assert(std::abs(actual.position[axis]-source.firePoses[i].position[axis])<.0001f);
+                        assert(std::abs(stationary.position[axis]-handle.position[axis])<.0001f);
+                        movingFollower|=std::abs(actual.position[axis]-source.firePoses.front().position[axis])>.01f;
+                    }
+                    for(int axis=0;axis<4;++axis)
+                        assert(std::abs(actual.quaternion[axis]-source.firePoses[i].quaternion[axis])<.0001f);
+                }
+            }
+        }
+        assert(movingFollower);
+        std::cout<<"PASS captured native firing followers and stationary handle\n";return 0;
+    }
     if(argc==3&&std::string_view(argv[1])=="--controller-capture") {
         try {
         const auto pack=diamond::loadSlidePack(argv[2]);
