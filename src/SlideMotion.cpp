@@ -46,10 +46,11 @@ bool SlideMotion::begin(const Profile& profile,const Point& hand) {
     // not the player's wrist offset. Either hand gets the same gesture.
     const auto contact=profile.grabPoints&&!profile.grabPoints->empty()?profile.grabPoints->front().position:
         transformPoint(inverse(current),hand);
-    // Input uses the measured bolt translation, not the folding/rotating
-    // contact curve. The visual part and AttachOnly hand still follow every
-    // source sample. Regrab starts at current progress without snapping.
-    const auto track=profile.mechanism==Mechanism::Pistol?profile.slideTrack:profile.boltTrack;
+    // Ordinary charging handles own their input travel. Deployed handles keep
+    // their bolt-distance mapping so unfolding never lengthens the gesture.
+    // Regrab starts at current progress without snapping.
+    const bool handleInput=profile.mechanism==Mechanism::ChargingHandle&&profile.tracks[profile.slideTrack].grabPoses.empty();
+    const auto track=profile.mechanism==Mechanism::Pistol||handleInput?profile.slideTrack:profile.boltTrack;
     const auto closed=sampleSlide(profile,track,0),open=sampleSlide(profile,track,1);
     float squared=0;
     for(int i=0;i<3;++i){axis_[i]=open.position[i]-closed.position[i];squared+=axis_[i]*axis_[i];}

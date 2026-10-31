@@ -70,6 +70,26 @@ diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& p
 }
 }
 int main(int argc,char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="--controller-capture") {
+        try {
+        const auto pack=diamond::loadSlidePack(argv[2]);
+        assert(!pack.variants.empty());
+        for(const auto& variant:pack.variants) {
+            const auto& p=variant.profile;
+            assert(p.mechanism==diamond::Mechanism::ChargingHandle);
+            const auto track=p.tracks[p.slideTrack].grabPoses.empty()?p.slideTrack:p.boltTrack;
+            const auto closed=diamond::sampleSlide(p,track,0),open=diamond::sampleSlide(p,track,1);
+            diamond::Point start=closed.position,delta{};
+            for(int i=0;i<3;++i)delta[i]=open.position[i]-closed.position[i];
+            diamond::SlideMotion motion;assert(motion.begin(p,start));
+            for(float fraction:{.25f,.5f,.75f,1.f}) {
+                diamond::Point hand;for(int i=0;i<3;++i)hand[i]=start[i]+fraction*delta[i];
+                motion.pull(hand);assert(std::abs(motion.progress()-fraction)<.001f);
+            }
+        }
+        std::cout<<"PASS captured charging-handle controller travel\n";return 0;
+        } catch(const std::exception& e) {std::cerr<<e.what()<<'\n';return 1;}
+    }
     if(argc==4&&std::string_view(argv[1])=="--cell-capture") {
         auto pack=diamond::loadSlidePack(argv[2]);
         const auto points=diamond::loadGrabLocations(argv[3]);
