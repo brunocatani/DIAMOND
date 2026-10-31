@@ -11,7 +11,7 @@ int main(int argc,char** argv) {
     if(argc==2&&std::string_view(argv[1])=="--capabilities") {
         using namespace diamond::content_limits;
         std::cout<<nlohmann::json{{"format","diamond-content-validator"},{"version",1},{"catalog",true},{"sourcePluginESL",true},{"sourcePluginLightESP",true},
-            {"limits",{{"packs",packs},{"worldObjects",worldObjects},{"weaponsPerPack",weaponsPerPack}}}}.dump()<<'\n';return 0;
+            {"limits",{{"packs",packs},{"weaponsPerPack",weaponsPerPack}}}}.dump()<<'\n';return 0;
     }
     if((argc==3&&std::string_view(argv[1])=="--catalog")||(argc>=4&&std::string_view(argv[1])=="--catalog-enabled")) {
         const std::filesystem::path data(argv[2]);

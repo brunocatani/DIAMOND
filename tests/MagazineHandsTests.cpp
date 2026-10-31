@@ -56,4 +56,28 @@ int main(int argc,char** argv) {
     assert(grips.update(frame,false));frame.menuBlocking=true;assert(grips.update(frame,false)&&!driveActive&&!poseActive);
     frame.menuBlocking=false;assert(grips.update(frame,false));held=false;assert(grips.update(frame,false)&&!driveActive&&!poseActive);
     held=true;base=99999;assert(grips.update(frame,false)&&!driveActive&&!poseActive);
+    // The saved testbed roster exposed the old fixed catalog: 1,468 objects.
+    // Exercise the actual authored fits through the provider contract, including
+    // unsorted registration, caller-buffer lifetime, and catalog replacement.
+    constexpr std::size_t rosterObjects=1468;
+    {
+        std::vector<WorldMagazineGrip> roster;
+        for(std::size_t n=rosterObjects;n-->0;)roster.push_back({static_cast<std::uint32_t>(200+n),&profiles[n%profiles.size()]});
+        roster.push_back({0,&profiles.front()});roster.push_back({200,nullptr});
+        grips.profiles(roster);
+    }
+    heldHand=Hand::Left;
+    for(const auto n:{std::size_t{0},rosterObjects/2,rosterObjects-1}) {
+        base=static_cast<std::uint32_t>(200+n);
+        assert(grips.update(frame,false)&&driveActive&&poseActive);
+        near(target.rootWorld,compose(raw,inverse(magazineHand(profiles[n%profiles.size()],heldHand))));
+    }
+    const std::array duplicates{WorldMagazineGrip{200,&profiles.front()},WorldMagazineGrip{200,&profiles.back()}};
+    grips.profiles(duplicates);base=200;
+    assert(grips.update(frame,false)&&driveActive&&poseActive);
+    near(target.rootWorld,compose(raw,inverse(magazineHand(profiles.front(),heldHand))));
+    base=static_cast<std::uint32_t>(199+rosterObjects);
+    assert(grips.update(frame,false)&&!driveActive&&!poseActive);
+    grips.profiles({});base=200;
+    assert(grips.update(frame,false)&&!driveActive&&!poseActive);
 }

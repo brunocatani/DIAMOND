@@ -165,16 +165,25 @@ void Runtime::resolveForms() {
         for(const auto& v:entry.pack.variants)forms.variants.push_back({resolve(v.receiver),resolve(v.magazine),v.operatingPart.localId?resolve(v.operatingPart):0});
         spdlog::info("Resolved {} {:06X}: liveWeapon={:08X} variants={}",entry.pack.weapon.plugin,entry.pack.weapon.localId,forms.weapon,forms.variants.size());
     }
-    std::array<WorldMagazineGrip,MagazineHands::kMaxProfiles> grips{};std::size_t gripCount{};magazineTypeCount_=0;
+    // Resolve once on GameDataReady. Publish sorted, owning lookup containers;
+    // frame/HUD/stash consumers never allocate or scan the entire catalog.
+    std::vector<WorldMagazineGrip> grips;
+    std::vector<MagazineType> types;
     for(const auto& entry:catalog_)for(const auto& magazine:entry.magazines)for(const auto& form:{magazine.fullForm,magazine.emptyForm}) {
-        if(gripCount==grips.size()){magazineHands_.profiles({});spdlog::error("World magazine catalog exceeds its bounded capacity");return;}
-        const auto base=resolve(form);if(!base)continue;grips[gripCount++]={base,&magazine};
-        magazineTypes_[magazineTypeCount_++]={base,resolve(magazine.fullForm),resolve(magazine.emptyForm),magazine.looseCapacity()};
+        const auto base=resolve(form);if(!base)continue;grips.push_back({base,&magazine});
+        types.push_back({base,resolve(magazine.fullForm),resolve(magazine.emptyForm),magazine.looseCapacity()});
     }
-    magazineHands_.profiles(std::span(grips).first(gripCount));
+    std::stable_sort(types.begin(),types.end(),[](const auto& a,const auto& b){return a.base<b.base;});
+    magazineHands_.profiles(grips);
+    magazineTypes_.swap(types);
     if(const auto config=pouchSettings_.take())pouchConfig_=config;
     if(pouchConfig_&&!pouch_.prepare(*pouchConfig_))spdlog::error("Ammo pouch model preparation failed; pouch supply disabled");
 
+}
+const Runtime::MagazineType* Runtime::magazineType(std::uint32_t base) const noexcept {
+    const auto found=std::lower_bound(magazineTypes_.begin(),magazineTypes_.end(),base,
+        [](const auto& entry,std::uint32_t id){return entry.base<id;});
+    return found!=magazineTypes_.end()&&found->base==base?&*found:nullptr;
 }
 void Runtime::reset() noexcept {
     reserve::clear();returnCandidate_={};
@@ -286,9 +295,7 @@ void Runtime::updateMagazineRest(const rock::api::core::SnapshotV1& frame) {
         // being visible or the viewer/head pose being available.
         std::uint32_t base{},rounds{};Transform world;Point center{};float radius{};
         if(held[i]&&NativeReload::worldMagazine(held[i],base,world,center,radius)) {
-            const auto end=magazineTypes_.begin()+magazineTypeCount_;
-            const auto type=std::find_if(magazineTypes_.begin(),end,[&](const auto& value){return value.base==base;});
-            if(type!=end)NativeReload::worldRounds(magazinePersistence_.ammo(),held[i],type->full,type->empty,type->capacity,rounds);
+            if(const auto* type=magazineType(base))NativeReload::worldRounds(magazinePersistence_.ammo(),held[i],type->full,type->empty,type->capacity,rounds);
         }
     }
     // Do not turn missing/stale hand observations into permission to delete.
@@ -315,10 +322,9 @@ void Runtime::updateMagazineHUD(const rock::api::core::SnapshotV1& frame,const P
         for(const auto reference:{heldReference}) {
             std::uint32_t base{};
             if(!reference||!NativeReload::worldMagazine(reference,base,world,center,radius))continue;
-            const auto end=magazineTypes_.begin()+magazineTypeCount_;
-            const auto found=std::find_if(magazineTypes_.begin(),end,[&](const auto& value){return value.base==base;});
-            if(found==end||!NativeReload::worldRounds(magazinePersistence_.ammo(),reference,found->full,found->empty,found->capacity,rounds))continue;
-            type=&*found;chosen=reference;break;
+            const auto* found=magazineType(base);
+            if(!found||!NativeReload::worldRounds(magazinePersistence_.ammo(),reference,found->full,found->empty,found->capacity,rounds))continue;
+            type=found;chosen=reference;break;
         }
         bool healthy{};
         if(!chosen)magazineUI_[i].hide();
@@ -328,7 +334,7 @@ void Runtime::updateMagazineHUD(const rock::api::core::SnapshotV1& frame,const P
         // rollover; no custom panel or ammo-ledger entry is created by aiming.
         std::uint32_t aimedBase{};Transform aimedWorld;Point aimedCenter{};float aimedRadius{};
         const bool aimedMagazine=nativeTargets[i].reference&&NativeReload::worldMagazine(nativeTargets[i].reference,aimedBase,aimedWorld,aimedCenter,aimedRadius)&&
-            std::any_of(magazineTypes_.begin(),magazineTypes_.begin()+magazineTypeCount_,[&](const auto& value){return value.base==aimedBase;});
+            magazineType(aimedBase)!=nullptr;
         native_magazine_hud::replace(i,nativeTargets[i].handle,aimedMagazine&&(nativeTargets[i].reference!=heldReference||healthy));
         if(!i){first=chosen;firstHealthy=healthy;}
     }
@@ -380,17 +386,15 @@ rock::api::stash_conversion::Result ROCK_CALL Runtime::convertStash(std::uint32_
     auto& self=*static_cast<Runtime*>(context);
     // Recognize the base even when saving/locking prevents a transaction: never
     // let an owned magazine fall through into ordinary inventory activation.
-    const auto end=self.magazineTypes_.begin()+self.magazineTypeCount_;
-    if(std::none_of(self.magazineTypes_.begin(),end,[base](const auto& t){return t.base==base;}))return {Decision::Pass};
+    if(!self.magazineType(base))return {Decision::Pass};
     auto lock=self.magazinePersistence_.frameLock();if(!lock)return {Decision::Reject};
     try{return self.returnMagazine(reference,base);}catch(...){self.magazinePersistence_.ammo().available=false;return {Decision::Reject};}
 }
 rock::api::stash_conversion::Result Runtime::returnMagazine(std::uint32_t reference,std::uint32_t base) {
     using namespace rock::api::stash_conversion;
     auto& ledger=magazinePersistence_.ammo();if(!nativeReady_||!magazinePersistence_.ready())return {Decision::Reject};
-    const auto end=magazineTypes_.begin()+magazineTypeCount_;
-    const auto type=std::find_if(magazineTypes_.begin(),end,[base](const auto& t){return t.base==base;});
-    if(type==end)return {Decision::Pass};
+    const auto* type=magazineType(base);
+    if(!type)return {Decision::Pass};
     auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(reference);
     if(!ref||ref->IsDeleted()||ref->IsDisabled()||!ref->GetObjectReference()||ref->GetObjectReference()->formID!=base)return {Decision::Reject};
     std::uint32_t rounds{};

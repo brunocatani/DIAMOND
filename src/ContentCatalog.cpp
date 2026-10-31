@@ -180,7 +180,7 @@ ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const s
         std::sort(manifests.begin(),manifests.end());
     }catch(const std::exception& error){result.issues.push_back({"catalog",error.what()});return result;}
     std::map<std::string,GeneratedBindings> bindings;
-    std::size_t worldObjects=0,activePacks=0;
+    std::size_t activePacks=0;
     std::vector<std::pair<std::filesystem::path,Json>> active;
     std::set<std::pair<std::string,std::uint32_t>> groupedWeapons;
     for(const auto& manifest:manifests) {
@@ -201,9 +201,6 @@ ContentCatalog loadContentCatalog(const std::filesystem::path& directory,const s
         try {
             auto entries=load(manifest,bindings,dataRoot,metadata,groupedWeapons);
             if(!entries.empty())require(++activePacks<=content_limits::packs,"Too many active reload packs");
-            std::size_t objects=0;for(const auto& entry:entries)objects+=entry.magazines.size()*2;
-            require(worldObjects+objects<=content_limits::worldObjects,"World magazine catalog capacity exceeded; pack was not activated");
-            worldObjects+=objects;
             std::int64_t installed{};
             try{installed=std::filesystem::last_write_time(manifest).time_since_epoch().count();}catch(const std::exception&){}
             for(auto& entry:entries){entry.installed=installed;result.weapons.push_back(std::move(entry));}

@@ -4,8 +4,12 @@
 
 namespace diamond {
 using namespace rock::api;
-void MagazineHands::profiles(std::span<const WorldMagazineGrip> values) noexcept {
-    profiles_={};if(values.size()<=profiles_.size())std::copy(values.begin(),values.end(),profiles_.begin());
+void MagazineHands::profiles(std::span<const WorldMagazineGrip> values) {
+    std::vector<WorldMagazineGrip> next(values.begin(),values.end());
+    std::erase_if(next,[](const auto& entry){return !entry.baseForm||!entry.profile;});
+    // Preserve the first registered fit if a source supplies duplicate forms.
+    std::stable_sort(next.begin(),next.end(),[](const auto& a,const auto& b){return a.baseForm<b.baseForm;});
+    profiles_.swap(next);
 }
 bool MagazineHands::clear() noexcept {const bool left=clearHand(Hand::Left),right=clearHand(Hand::Right);return left&&right;}
 bool MagazineHands::clearHand(Hand side) noexcept {
@@ -36,8 +40,9 @@ bool MagazineHands::updateHand(const core::SnapshotV1& frame,Hand side,bool relo
     query.skeletonGeneration=frame.skeletonGeneration;query.providerGeneration=frame.providerGeneration;
     references::ReferenceInteractionV1 reference;
     if(refs_->queryReferenceInteractionV1(owner_,&query,&reference)!=Status::Ok)return clearHand(side);
-    const auto found=std::find_if(profiles_.begin(),profiles_.end(),[&](const auto& entry){return entry.baseForm&&entry.baseForm==reference.baseFormId&&entry.profile;});
-    if(found==profiles_.end())return clearHand(side);
+    const auto found=std::lower_bound(profiles_.begin(),profiles_.end(),reference.baseFormId,
+        [](const auto& entry,std::uint32_t base){return entry.baseForm<base;});
+    if(found==profiles_.end()||found->baseForm!=reference.baseFormId)return clearHand(side);
     hands::HandFrameV1 hand;grab::v1_3::HeldObjectPose body;
     if(hands_->getHandFrameV1(owner_,side,&hand)!=Status::Ok||!(hand.flags&1)||hand.frameIndex!=frame.frameIndex||
         hand.worldGeneration!=frame.worldGeneration||hand.skeletonGeneration!=frame.skeletonGeneration||hand.providerGeneration!=frame.providerGeneration||

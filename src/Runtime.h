@@ -108,8 +108,8 @@ namespace diamond {
         AmmoUI ammoUI_;
         std::array<AmmoUI,2> magazineUI_{AmmoUI{AmmoUI::Kind::MagazineRight},AmmoUI{AmmoUI::Kind::MagazineLeft}};
         struct MagazineType {std::uint32_t base{},full{},empty{},capacity{};};
-        std::array<MagazineType,MagazineHands::kMaxProfiles> magazineTypes_{};
-        std::size_t magazineTypeCount_{};
+        std::vector<MagazineType> magazineTypes_;
+        const MagazineType* magazineType(std::uint32_t base) const noexcept;
         WeaponHudAnchor hudAnchor_;
         const char* hudReason_{};
         std::uint64_t hudLogFrame_{};
