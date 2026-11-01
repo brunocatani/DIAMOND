@@ -4,10 +4,32 @@
 #include "GrabLocations.h"
 #include "ContentCatalog.h"
 #include "ContentLimits.h"
+#include "Admission.h"
 #include <nlohmann/json.hpp>
 #include <iostream>
 #include <set>
+#include <fstream>
+#include <cstring>
 int main(int argc,char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="--source-bindings") {
+        try {
+            const auto scene=nlohmann::json::parse(std::ifstream(argv[2]));
+            std::vector<rock::api::weaponparts::SourceV1> sources;
+            for(const auto& row:scene.at("sources")) {
+                rock::api::weaponparts::SourceV1 source{};source.sourceKey=row.at("key");source.parentKey=row.at("parent");source.weaponGenerationKey=1;
+                const auto name=row.at("name").get<std::string>();
+                if(name.size()>=sizeof(source.name))throw std::runtime_error("Scene node name exceeds provider representation");
+                std::memcpy(source.name,name.c_str(),name.size()+1);sources.push_back(source);
+            }
+            nlohmann::json rows=nlohmann::json::array();bool valid=true;
+            for(const auto& request:scene.at("requests")) {
+                const auto path=request.at("path").get<std::string>();diamond::SourceMatch diagnostic;
+                const auto key=diamond::resolveSource(path,scene.at("weaponForm"),1,sources,nullptr,&diagnostic);
+                valid&=key!=0;rows.push_back({{"path",path},{"sourceKey",key},{"reason",diamond::sourceMatchReasonName(diagnostic.reason)},{"matches",diagnostic.matches}});
+            }
+            std::cout<<nlohmann::json{{"ok",valid},{"scope","editor-source-paths-only"},{"gameVerified",false},{"rows",rows}}.dump()<<'\n';return valid?0:1;
+        } catch(const std::exception& error) {std::cout<<nlohmann::json{{"ok",false},{"error",error.what()}}.dump()<<'\n';return 1;}
+    }
     if(argc==2&&std::string_view(argv[1])=="--capabilities") {
         using namespace diamond::content_limits;
         std::cout<<nlohmann::json{{"format","diamond-content-validator"},{"version",1},{"catalog",true},{"sourcePluginESL",true},{"sourcePluginLightESP",true},

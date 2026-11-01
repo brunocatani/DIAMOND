@@ -3,22 +3,34 @@
 #include <charconv>
 
 namespace diamond {
+std::string_view admissionReasonName(AdmissionReason reason) noexcept {
+    constexpr std::string_view names[]{"ready","different-weapon","invalid-composition-generation","blocked-conversion","missing-magazine",
+        "ambiguous-magazine","incompatible-magazine","missing-operating-part","ambiguous-operating-part","incompatible-operating-part","missing-authored-variant"};
+    return names[static_cast<unsigned>(reason)];
+}
+std::string_view sourceMatchReasonName(SourceMatchReason reason) noexcept {
+    constexpr std::string_view names[]{"ready","invalid-generation","missing-node","unmatched-parent-chain","ambiguous-parent-chain"};
+    return names[static_cast<unsigned>(reason)];
+}
 bool ResolvedSlidePack::acceptsWeapon(std::uint32_t actual) const noexcept {
     return weapon&&actual&&(actual==weapon||std::find(weaponAliases.begin(),weaponAliases.end(),actual)!=weaponAliases.end());
 }
 int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::WeaponCompositionStateV1& state,
-    std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries,CompatiblePart compatible) noexcept {
-    if(!pack.acceptsWeapon(state.weaponFormId)||!state.weaponGenerationKey||state.entryCount!=entries.size()||
-        entries.size()>64)return -1;
+    std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries,CompatiblePart compatible,AdmissionDiagnostic* diagnostic) noexcept {
+    if(diagnostic)*diagnostic={};
+    const auto fail=[&](AdmissionReason reason,std::uint32_t record=0){if(diagnostic){diagnostic->reason=reason;diagnostic->record=record;}return -1;};
+    if(!pack.acceptsWeapon(state.weaponFormId))return fail(AdmissionReason::OtherWeapon);
+    if(!state.weaponGenerationKey||state.entryCount!=entries.size()||entries.size()>64)return fail(AdmissionReason::InvalidComposition);
+    if(diagnostic)diagnostic->reason=AdmissionReason::Ready;
     std::uint32_t magazine{},receiver{},operatingPart{};bool ambiguousReceiver=false;
     constexpr auto active=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Active);
     constexpr auto disabled=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Disabled);
     constexpr auto resolvedPoint=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::AttachPointResolved);
     std::uint32_t embedded{};
     for(const auto& entry:entries)if((entry.flags&active)&&!(entry.flags&disabled)&&entry.omodFormId) {
-        if(std::find(pack.blockedMods.begin(),pack.blockedMods.end(),entry.omodFormId)!=pack.blockedMods.end())return -1;
+        if(std::find(pack.blockedMods.begin(),pack.blockedMods.end(),entry.omodFormId)!=pack.blockedMods.end())return fail(AdmissionReason::BlockedConversion,entry.omodFormId);
         if(std::find(pack.embeddedMagazineReceivers.begin(),pack.embeddedMagazineReceivers.end(),entry.omodFormId)!=pack.embeddedMagazineReceivers.end()) {
-            if(embedded&&embedded!=entry.omodFormId)return -1;
+            if(embedded&&embedded!=entry.omodFormId)return fail(AdmissionReason::AmbiguousMagazine,entry.omodFormId);
             embedded=entry.omodFormId;
         }
     }
@@ -49,10 +61,10 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
             // magazine's authoring (owner, 2026-10-08); a different model
             // is a genuinely different magazine and is refused.
             if(compatible)for(const auto& v:pack.variants)if(v.magazine&&compatible(entry.omodFormId,v.magazine)){chosenMagazine=v.magazine;break;}
-            if(!chosenMagazine)return -1;
+            if(!chosenMagazine)return fail(AdmissionReason::IncompatibleMagazine,entry.omodFormId);
         }
         if(chosenMagazine&&!embedded) {
-            if(magazine&&magazine!=chosenMagazine)return -1;
+            if(magazine&&magazine!=chosenMagazine)return fail(AdmissionReason::AmbiguousMagazine,entry.omodFormId);
             magazine=chosenMagazine;
         }
         if(pack.operatingAttachPoint) {
@@ -60,17 +72,19 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
             if((entry.flags&resolvedPoint)&&entry.attachPointFormId==pack.operatingAttachPoint&&!known) {
                 std::uint32_t equivalent{};
                 if(compatible)for(const auto& v:pack.variants)if(v.operatingPart&&compatible(entry.omodFormId,v.operatingPart)){equivalent=v.operatingPart;break;}
-                if(!equivalent||(operatingPart&&operatingPart!=equivalent))return -1;
+                if(!equivalent)return fail(AdmissionReason::IncompatibleOperatingPart,entry.omodFormId);
+                if(operatingPart&&operatingPart!=equivalent)return fail(AdmissionReason::AmbiguousOperatingPart,entry.omodFormId);
                 operatingPart=equivalent;
             }
-            if(known){if(operatingPart&&operatingPart!=entry.omodFormId)return -1;operatingPart=entry.omodFormId;}
+            if(known){if(operatingPart&&operatingPart!=entry.omodFormId)return fail(AdmissionReason::AmbiguousOperatingPart,entry.omodFormId);operatingPart=entry.omodFormId;}
         }
         if(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==entry.omodFormId;})) {
             if(receiver&&receiver!=entry.omodFormId)ambiguousReceiver=true;
             receiver=entry.omodFormId;
         }
     }
-    if(!magazine||(pack.operatingAttachPoint&&!operatingPart))return -1;
+    if(!magazine)return fail(AdmissionReason::MissingMagazine);
+    if(pack.operatingAttachPoint&&!operatingPart)return fail(AdmissionReason::MissingOperatingPart);
     if(!receiver&&compatible) {
         // A receiver record is not a geometry identity. Property/material
         // variations can use the same moving assembly and authored stroke.
@@ -86,7 +100,7 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
     // curve, else any authored receiver's for this magazine and moving part
     // (owner, 2026-10-08). Source binding still refuses a receiver whose
     // moving nodes differ, so the anchor never drives foreign geometry.
-    if(!receiver||ambiguousReceiver)receiver=pack.standardReceiver;
+    if(!receiver||ambiguousReceiver){receiver=pack.standardReceiver;if(diagnostic)diagnostic->receiverFallback=true;}
     int standard=-1,any=-1;
     for(std::size_t i=0;i<pack.variants.size();++i) {
         const auto& v=pack.variants[i];
@@ -97,12 +111,14 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
         if(v.receiver==pack.standardReceiver&&standard<0)standard=static_cast<int>(i);
         if(any<0)any=static_cast<int>(i);
     }
-    return standard>=0?standard:any;
+    if(standard>=0||any>=0){if(diagnostic)diagnostic->receiverFallback=true;return standard>=0?standard:any;}
+    return fail(AdmissionReason::MissingVariant,magazine);
 }
 std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
-    std::span<const rock::api::weaponparts::SourceV1> sources,bool* absent) noexcept {
+    std::span<const rock::api::weaponparts::SourceV1> sources,bool* absent,SourceMatch* diagnostic) noexcept {
+    if(diagnostic)*diagnostic={};
     if(absent)*absent=false;
-    if(path.empty()||!generation)return 0;
+    if(path.empty()||!generation){if(diagnostic)diagnostic->reason=SourceMatchReason::InvalidGeneration;return 0;}
     const auto name=[](const auto& node){
         const auto end=std::find(std::begin(node.name),std::end(node.name),'\0');
         return std::string_view(node.name,static_cast<std::size_t>(end-std::begin(node.name)));
@@ -130,6 +146,7 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
     std::uint64_t result=0;
     for(const auto& source:sources) {
         if(source.weaponGenerationKey!=generation||!source.sourceKey||name(source)!=leaf)continue;
+        if(diagnostic)diagnostic->reason=SourceMatchReason::UnmatchedChain;
         auto remaining=path;
         const auto* node=&source;
         bool matched=false;
@@ -144,24 +161,25 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
             const auto parentKey=node->parentKey;
             node=nullptr;
             for(const auto& parent:sources)if(parent.sourceKey==parentKey&&parent.weaponGenerationKey==generation){
-                if(node)return 0;
+                if(node){if(diagnostic)diagnostic->reason=SourceMatchReason::AmbiguousChain;return 0;}
                 node=&parent;
             }
         }
-        if(matched){if(result)return 0;result=source.sourceKey;}
+        if(matched){if(diagnostic)++diagnostic->matches;if(result){if(diagnostic)diagnostic->reason=SourceMatchReason::AmbiguousChain;return 0;}result=source.sourceKey;}
     }
+    if(result&&diagnostic)diagnostic->reason=SourceMatchReason::Ready;
     return result;
 }
 SourceBinding bindSlideSources(const Profile& profile,std::uint32_t weaponForm,std::uint64_t generation,
     std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {
     using namespace rock::api::weaponparts;
     SourceBinding binding;
-    binding.anchor=resolveSource(profile.framePath,weaponForm,generation,sources);
+    binding.anchor=resolveSource(profile.framePath,weaponForm,generation,sources,nullptr,&binding.sourceMatch);
     if(!binding.anchor)return binding;
     if(profile.mechanism==Mechanism::ManualCell){binding.status=SourceBindingStatus::Ready;return binding;}
     for(const auto index:profile.slideTracks) {
         if(index>=binding.tracks.size()||index>=profile.tracks.size())return binding;
-        binding.tracks[index]=resolveSource(profile.tracks[index].runtimePath,weaponForm,generation,sources);
+        binding.tracks[index]=resolveSource(profile.tracks[index].runtimePath,weaponForm,generation,sources,nullptr,&binding.sourceMatch);
         if(!binding.tracks[index]){binding.status=SourceBindingStatus::MissingPart;binding.failedTrack=index;return binding;}
     }
     const auto find=[&](std::uint64_t key)->const SourceV1* {

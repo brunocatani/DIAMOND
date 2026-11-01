@@ -559,7 +559,8 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     if(selected<0){
         profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
         report(5,"no compatible magazine or moving-part configuration");
-        spdlog::info("Reload admission rejected weapon={:08X} generation={}; nonmoving accessories are not selectors",equipped.weaponFormId,equipped.weaponGenerationKey);
+        spdlog::info("Reload admission rejected weapon={:08X} generation={} reason={} part={:08X}; nonmoving accessories are not selectors",equipped.weaponFormId,equipped.weaponGenerationKey,
+            admissionReasonName(selection.diagnostic.reason),selection.diagnostic.record);
         for(const auto& entry:std::span(entries).first(count)) {
             const auto* mod=RE::TESForm::GetFormByID<RE::BGSMod::Attachment::Mod>(entry.omodFormId);
             spdlog::info("Equipped mod {:08X} attachPoint={:08X} flags={} model={}",entry.omodFormId,entry.attachPointFormId,entry.flags,mod&&mod->model.c_str()?mod->model.c_str():"");
@@ -581,7 +582,10 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     const auto resolved=bindSlideSources(*profile_,equipped.weaponFormId,equipped.weaponGenerationKey,std::span(sources_).first(copied));
     if(resolved.status!=SourceBindingStatus::Ready) {
         report(7,"native slide binding incomplete; control remains inactive");
-        spdlog::warn("Slide sources status={} failedTrack={} colliders={} catalog={}",static_cast<unsigned>(resolved.status),resolved.failedTrack,resolved.count,copied);
+        const auto requested=resolved.status==SourceBindingStatus::MissingFrame?profile_->framePath:
+            resolved.failedTrack<profile_->tracks.size()?profile_->tracks[resolved.failedTrack].runtimePath:std::string{};
+        spdlog::warn("Slide sources status={} reason={} requested={} matches={} failedTrack={} colliders={} catalog={}",
+            static_cast<unsigned>(resolved.status),sourceMatchReasonName(resolved.sourceMatch.reason),requested,resolved.sourceMatch.matches,resolved.failedTrack,resolved.count,copied);
         if(!recovering_)for(std::uint32_t n=0;n<copied;++n)spdlog::info("Source key={} parent={} body={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].bodyId,sources_[n].name);
         recover(snapshot,equipped);return;
     }
