@@ -2,11 +2,14 @@
 #include "SlideMotion.h"
 #include "OperatingFingers.h"
 #include "SourcePath.h"
+#include "ProfileTables.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <stdexcept>
+#include <set>
+#include <tuple>
 
 namespace diamond {
 namespace {
@@ -48,7 +51,9 @@ Pose sample(const std::vector<Pose>& p,const std::vector<float>& keys,float u) {
 }
 }
 SlidePack parseWeaponPack(std::string_view bytes) {
-    const auto j=Json::parse(bytes);require(j.at("version")==1,"Unsupported weapon pack version");
+    const auto j=Json::parse(bytes);require(j.at("version")==1||j.at("version")==2,"Unsupported weapon pack version");
+    CurveTable curves(j,poses);
+    std::set<std::tuple<std::string,std::uint32_t,std::string,std::uint32_t,std::string,std::uint32_t>> selectors;
     SlidePack pack;pack.weapon=key(j.at("weapon"));pack.standardReceiver=key(j.at("standardReceiver"));
     if(j.contains("weaponAliases")) {
         const auto& list=j.at("weaponAliases");require(list.is_array()&&list.size()<=32,"Invalid weapon aliases");
@@ -93,7 +98,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         if(pack.operatingAttachPoint.localId)variant.operatingPart=key(v.at("operatingPart"));
         for(const auto& s:pack.slots){const auto& selected=s.name=="Receiver"?variant.receiver:s.name=="Magazine"?variant.magazine:variant.operatingPart;
             require(std::find(s.records.begin(),s.records.end(),selected)!=s.records.end(),"Variant is outside its selector catalog");}
-        require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& x){return x.receiver==variant.receiver&&x.magazine==variant.magazine&&x.operatingPart==variant.operatingPart;}),"Duplicate weapon receiver/magazine/operating variant");
+        require(selectors.emplace(variant.receiver.plugin,variant.receiver.localId,variant.magazine.plugin,variant.magazine.localId,variant.operatingPart.plugin,variant.operatingPart.localId).second,"Duplicate weapon receiver/magazine/operating variant");
         p.weapon=pack.weapon;p.mods={variant.receiver,variant.magazine};p.recipeId=v.at("recipeId");p.animation=v.at("animation");
         const std::string type=j.at("mechanism");
         if(type=="ar15")p.mechanism=Mechanism::ChargingHandle;
@@ -128,9 +133,9 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             if(t.contains("sourcePath")){track.path=t.at("sourcePath");require(!track.path.empty()&&track.path.size()<=1024,"Invalid source part path");}
             if(t.contains("record"))track.record=key(t.at("record"));
             require(!track.name.empty()&&track.name.size()<64&&track.name.find('/')==std::string::npos,"Invalid operating part name");
-            track.poses=poses(t.at("poses"));
-            if(t.contains("grabPoses"))track.grabPoses=poses(t.at("grabPoses"));
-            if(t.contains("firePoses"))track.firePoses=poses(t.at("firePoses"));
+            track.poses=curves.read(t.at("poses"));
+            if(t.contains("grabPoses"))track.grabPoses=curves.read(t.at("grabPoses"));
+            if(t.contains("firePoses"))track.firePoses=curves.read(t.at("firePoses"));
             track.payload=t.value("payload",false);
             track.boltFollower=t.value("boltFollower",false);
             if(track.payload){track.runtimePath="Weapon/WeaponMagazine/"+track.name;track.loadedRest=pose(t.at("loadedRest"));track.emptyRest=pose(t.at("emptyRest"));}
@@ -138,7 +143,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             track.runtimePath=authoredRuntimePath(track.runtimePath,track.path);
             require(validSourcePath(track.runtimePath)&&sourceLeaf(track.runtimePath)==track.name,"Invalid operating native path");
             require(std::none_of(p.tracks.begin(),p.tracks.end(),[&](const auto& previous){return previous.runtimePath==track.runtimePath;}),"Duplicate operating native path");
-            if(p.mechanism==Mechanism::ManualBolt){track.opening=poses(t.at("opening"));track.closing=poses(t.at("closing"));track.firedRest=pose(t.at("firedRest"));}
+            if(p.mechanism==Mechanism::ManualBolt){track.opening=curves.read(t.at("opening"));track.closing=curves.read(t.at("closing"));track.firedRest=pose(t.at("firedRest"));}
             p.slideTracks.push_back(static_cast<unsigned>(p.tracks.size()));p.tracks.push_back(std::move(track));
         }
         require(!p.tracks.empty()&&p.tracks.size()<=16,"Invalid operating group size");
@@ -151,7 +156,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
         for(std::size_t i=0;i<p.tracks.size();++i)if(p.tracks[i].boltFollower)
             require(p.mechanism==Mechanism::ChargingHandle&&i!=p.slideTrack&&i!=p.boltTrack&&!p.tracks[i].payload,"Invalid independent bolt follower");
         if(p.springReturn) {
-            p.fireCycle=poses(v.at("fireCycle"));p.fireDuration=v.at("fireDuration");p.fireOpen=v.at("fireOpen");
+            p.fireCycle=curves.read(v.at("fireCycle"));p.fireDuration=v.at("fireDuration");p.fireOpen=v.at("fireOpen");
             require(std::isfinite(p.fireDuration)&&p.fireDuration>0&&p.fireDuration<=2&&p.fireOpen>0&&p.fireOpen<p.fireCycle.size(),"Invalid native firing cycle");
             p.ejectProgress=.95f;
         }else if(p.mechanism==Mechanism::ManualBolt) {
@@ -167,7 +172,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             require(std::isfinite(p.fireDuration)&&p.fireDuration>0&&p.fireDuration<=120,"Invalid double-action firing duration");
             for(const auto& track:p.tracks)require(track.payload||!track.firePoses.empty(),"Missing double-action follower motion");
         }
-        readOperatingFingers(v,p);
+        readProfileHands(v,j,p);
         pack.variants.push_back(std::move(variant));
     }
     for(const auto& record:pack.embeddedMagazineReceivers)require(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==record&&v.magazine==record;}),"Embedded magazine has no receiver profile");

@@ -1,5 +1,6 @@
 #include "Profile.h"
 #include "OperatingFingers.h"
+#include "ProfileTables.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <charconv>
@@ -7,6 +8,8 @@
 #include <cmath>
 #include <fstream>
 #include <stdexcept>
+#include <set>
+#include <tuple>
 
 namespace diamond {
 namespace {
@@ -41,13 +44,9 @@ namespace {
         require(value.is_array()&&value.size()==N,"Incorrect vector length");
         std::array<float,N> result{};for(std::size_t i=0;i<N;++i)result[i]=number(value[i]);return result;
     }
-    Track decodeTrack(const Json& data,const Profile& profile) {
-        const auto& anchor=data.at("anchor");
-        require(anchor.at("kind")=="animated-part","Only animated-part tracks are supported");
-        Track track{form(anchor.at("record")),text(anchor.at("model")),text(anchor.at("path")),text(anchor.at("name"))};
-        require(track.name.size()<64,"Part name exceeds ROCK source-name capacity");
-        require(track.record==profile.weapon||std::find(profile.mods.begin(),profile.mods.end(),track.record)!=profile.mods.end(),"Track mod missing from source configuration");
-        const auto& poses=data.at("poses");require(poses.is_array()&&poses.size()==profile.frames,"Track frame count mismatch");
+    SharedCurve<Pose> decodePoses(const Json& poses) {
+        require(poses.is_array()&&poses.size()>=2&&poses.size()<=8192,"Invalid slide curve");
+        std::vector<Pose> result;result.reserve(poses.size());
         for(const auto& pose:poses) {
             const auto values=vector<10>(pose);
             const float length=values[3]*values[3]+values[4]*values[4]+values[5]*values[5]+values[6]*values[6];
@@ -55,8 +54,18 @@ namespace {
             require(values[7]>0&&std::abs(values[7]-values[8])<.0001f&&std::abs(values[7]-values[9])<.0001f,"Drive requires positive uniform scale");
             Pose decoded{{values[0],values[1],values[2]},{values[3],values[4],values[5],values[6]},values[7]};
             const auto norm=std::sqrt(length);for(auto& q:decoded.quaternion)q/=norm;
-            track.poses.push_back(decoded);
+            result.push_back(decoded);
         }
+        return result;
+    }
+    Track decodeTrack(const Json& data,const Profile& profile,SharedCurve<Pose> poses) {
+        const auto& anchor=data.at("anchor");
+        require(anchor.at("kind")=="animated-part","Only animated-part tracks are supported");
+        Track track{form(anchor.at("record")),text(anchor.at("model")),text(anchor.at("path")),text(anchor.at("name"))};
+        require(track.name.size()<64,"Part name exceeds ROCK source-name capacity");
+        require(track.record==profile.weapon||std::find(profile.mods.begin(),profile.mods.end(),track.record)!=profile.mods.end(),"Track mod missing from source configuration");
+        require(poses.size()==profile.frames,"Track frame count mismatch");
+        track.poses=std::move(poses);
         return track;
     }
 }
@@ -75,7 +84,9 @@ SlidePack parseSlidePack(std::string_view bytes) {
     require(!bytes.empty(),"Slide pack is empty");
     const auto root=Json::parse(bytes);
     if(root.at("format")=="diamond-weapon-pack")return parseWeaponPack(bytes);
-    require(root.at("format")=="diamond-pistol-pack"&&root.at("version")==1,"Expected native pistol pack version 1");
+    require(root.at("format")=="diamond-pistol-pack"&&(root.at("version")==1||root.at("version")==2),"Expected native pistol pack");
+    CurveTable curves(root,decodePoses);
+    std::set<std::tuple<std::string,std::uint32_t,std::string,std::uint32_t>> selectors;
     SlidePack pack;pack.weapon=form(root.at("weapon"));
     pack.standardReceiver=form(root.at("standardReceiver"));/* "strictReceiver" in older packs is ignored (owner, 2026-10-08). */pack.magazineAttachPoint=form(root.at("magazineAttachPoint"));
     const auto& slots=root.at("slots");require(slots.is_array()&&!slots.empty()&&slots.size()<=64,"Invalid slot catalog");
@@ -101,7 +112,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
         SlideVariant variant;variant.receiver=form(data.at("receiver"));variant.magazine=form(data.at("magazine"));
         require(std::find(receiver->records.begin(),receiver->records.end(),variant.receiver)!=receiver->records.end()&&
             std::find(magazine->records.begin(),magazine->records.end(),variant.magazine)!=magazine->records.end(),"Unknown variant selector");
-        require(std::none_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==variant.receiver&&v.magazine==variant.magazine;}),"Duplicate variant selector");
+        require(selectors.emplace(variant.receiver.plugin,variant.receiver.localId,variant.magazine.plugin,variant.magazine.localId).second,"Duplicate variant selector");
         auto& p=variant.profile;p.slapClose=data.value("slapClose",false);const auto& source=data.at("source");p.weapon=form(source.at("weaponRecord"));
         require(p.weapon==pack.weapon,"Mismatched weapon in slide pack");p.recipeId=text(data.at("recipeId"));
         p.animation=text(source.at("animation"));
@@ -118,7 +129,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
         p.framePath=text(data.at("framePath"));require(p.framePath=="Weapon","Expected native Weapon coordinate frame");
         const auto& tracks=data.at("tracks");require(tracks.is_array()&&!tracks.empty()&&tracks.size()<=64,"Invalid follower group");
         for(const auto& track:tracks) {
-            auto decoded=decodeTrack(track,p);decoded.runtimePath=text(track.at("runtimePath"));
+            auto decoded=decodeTrack(track,p,curves.read(track.at("poses")));decoded.runtimePath=text(track.at("runtimePath"));
             require(decoded.runtimePath.starts_with(p.framePath+"/")&&decoded.runtimePath.ends_with("/"+decoded.name),"Invalid native rig path");
             require(decoded.record==variant.receiver||decoded.record==variant.magazine,"Unsupported motion owner");
             require(std::none_of(p.tracks.begin(),p.tracks.end(),[&](const auto& t){return t.runtimePath==decoded.runtimePath;}),"Duplicate native follower");
@@ -127,7 +138,7 @@ SlidePack parseSlidePack(std::string_view bytes) {
         p.slideTrack=integer(data.at("slideTrack"),static_cast<std::uint32_t>(p.tracks.size()-1));
         const auto& slide=p.tracks[p.slideTrack];float travel=0;
         for(int i=0;i<3;++i){const auto d=slide.poses.front().position[i]-slide.poses.back().position[i];travel+=d*d;}
-        require(travel>.0001f,"No authored slide travel");readOperatingFingers(data,p);pack.variants.push_back(std::move(variant));
+        require(travel>.0001f,"No authored slide travel");readProfileHands(data,root,p);pack.variants.push_back(std::move(variant));
     }
     return pack;
 }

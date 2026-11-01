@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 #include <optional>
+#include "PoseCurve.h"
 #include <ROCK/Abi.h>
 
 namespace diamond {
@@ -35,11 +36,11 @@ namespace diamond {
     struct Track {
         FormKey record;
         std::string model, path, name;
-        std::vector<Pose> poses;
+        SharedCurve<Pose> poses;
         std::string runtimePath;
-        std::vector<Pose> opening,closing;
-        std::vector<Pose> firePoses;
-        std::vector<Pose> grabPoses; // Closed-to-open distance mapping while held.
+        SharedCurve<Pose> opening,closing;
+        SharedCurve<Pose> firePoses;
+        SharedCurve<Pose> grabPoses; // Closed-to-open distance mapping while held.
         Pose firedRest;
         bool payload{};
         bool boltFollower{};
@@ -67,7 +68,7 @@ namespace diamond {
         bool manualBoltFromReload{};
         bool slapClose{};
         bool hkSlap{},lastShotHoldOpen{true},singleHandle{},openBolt{};
-        std::vector<Pose> fireCycle;
+        SharedCurve<Pose> fireCycle;
         float fireDuration{},ejectProgress{.98f},inputTravel{};
         std::uint32_t fireOpen{};
         std::array<float,3> inputAxis{};
