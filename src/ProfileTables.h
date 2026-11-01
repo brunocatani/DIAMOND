@@ -29,6 +29,10 @@ private:
     std::vector<std::optional<SharedCurve<Pose>>> curves_;
 };
 inline void readProfileHands(const nlohmann::json& profile,const nlohmann::json& root,Profile& target) {
+    target.templateId=profile.value("template",root.value("template",std::string{}));
+    const auto feed=profile.find("feed");
+    const auto* value=feed!=profile.end()?&*feed:root.contains("feed")?&root.at("feed"):nullptr;
+    if(value)target.feed=Profile::Feed{value->at("unitLoading").get<bool>(),value->at("tubeFeed").get<bool>(),value->at("loadWhileClosed").get<bool>()};
     if(!profile.contains("operatingFingers")||profile.at("operatingFingers").is_array()) {
         readOperatingFingers(profile,target);return;
     }

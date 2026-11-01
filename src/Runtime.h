@@ -59,6 +59,7 @@ namespace diamond {
         bool contentLoaded_{};
         const SlidePack* pack_{};
         const Profile* profile_{};
+        std::optional<MagazineProfile> boundMagazine_;
         const ResolvedSlidePack* forms_{};
         rock::api::Client rock_;
         rock::api::Client magazineRock_;

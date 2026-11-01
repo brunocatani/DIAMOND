@@ -94,6 +94,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
     const auto& entries=j.at("profiles");require(entries.is_array()&&!entries.empty(),"Invalid weapon variants");
     for(const auto& v:entries) {
         SlideVariant variant;variant.receiver=pack.standardReceiver;variant.magazine=key(v.at("magazine"));auto& p=variant.profile;
+        p.operatingAttachPoint=pack.operatingAttachPoint;
         if(v.contains("receiver"))variant.receiver=key(v.at("receiver"));
         if(pack.operatingAttachPoint.localId)variant.operatingPart=key(v.at("operatingPart"));
         for(const auto& s:pack.slots){const auto& selected=s.name=="Receiver"?variant.receiver:s.name=="Magazine"?variant.magazine:variant.operatingPart;
@@ -125,6 +126,7 @@ SlidePack parseWeaponPack(std::string_view bytes) {
             require(p.magazineRelease==MagazineRelease::Manual&&!p.openBolt&&!p.hkSlap&&!p.slapClose,"Manual cells use direct container exchange");
             require(v.at("tracks").is_array()&&v.at("tracks").empty(),"Manual cells have no operating tracks");
             p.springReturn=false;p.lastShotHoldOpen=false;
+            readProfileHands(v,j,p);
             pack.variants.push_back(std::move(variant));
             continue;
         }

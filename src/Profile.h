@@ -47,6 +47,10 @@ namespace diamond {
         Pose loadedRest,emptyRest;
     };
     struct Profile {
+        struct Feed {bool unitLoading{},tubeFeed{},loadWhileClosed{};};
+        std::string templateId;
+        std::optional<Feed> feed;
+        FormKey operatingAttachPoint;
         struct GrabPoint {
             std::string id,name;
             std::array<float,3> position{};

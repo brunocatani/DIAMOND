@@ -128,21 +128,36 @@ std::vector<ContentWeapon> load(const std::filesystem::path& manifest,std::map<s
     for(const auto& item:weapons) {
         const auto declared=formKey(item.at("record"));
         if(!metadata.contains("generatedPlugin")&&groupedWeapons.contains({declared.plugin,declared.localId}))continue;
-        ContentWeapon entry;entry.packId=id;entry.generatedPlugin=bindings.plugin;entry.templateId=item.at("template");const auto expected=mechanism(entry.templateId);
+        ContentWeapon entry;entry.packId=id;entry.generatedPlugin=bindings.plugin;entry.templateId=item.at("template");
         entry.profile=parseSlidePack(resolve(item.at("profiles")));
-        for(auto& variant:entry.profile.variants)variant.profile.magazineRelease=templateMagazineRelease(entry.templateId);
+        for(auto& variant:entry.profile.variants) {
+            auto& p=variant.profile;
+            const auto& behavior=p.templateId.empty()?entry.templateId:p.templateId;
+            require(p.mechanism==mechanism(behavior),"Profile behavior differs from its declared template");
+            if(p.templateId.empty())p.magazineRelease=templateMagazineRelease(behavior);
+            const bool slap=behavior=="rifle.hk-slap-detachable.v1"||behavior=="rifle.hk-slap-catch-detachable.v1"||behavior=="rifle.aug-locking-handle.v1";
+            require(p.hkSlap==slap&&p.singleHandle==(behavior=="rifle.aug-locking-handle.v1"),"Locking-handle behavior differs from its declared template");
+            if(!p.feed) {
+                const bool tube=behavior=="shotgun.self-loading-tube.v1"||behavior=="shotgun.pump-tube.v1"||behavior=="rifle.lever-tube.v1";
+                p.feed=Profile::Feed{tube||behavior=="sniper.manual-bolt-fixed.v1"||behavior=="shotgun.break-action.v1",tube,behavior=="rifle.lever-tube.v1"};
+            }
+            require(!p.feed->tubeFeed||p.feed->unitLoading,"Tube behavior requires individual loading");
+            require(!p.feed->loadWhileClosed||p.feed->unitLoading,"Closed-action loading requires individual loading");
+        }
         require(bindings.sourcePlugin.empty()||entry.profile.weapon.plugin==bindings.sourcePlugin,"Weapon belongs to another generated source group");
-        const bool slap=entry.templateId=="rifle.hk-slap-detachable.v1"||entry.templateId=="rifle.hk-slap-catch-detachable.v1"||entry.templateId=="rifle.aug-locking-handle.v1";
-        require(std::all_of(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& v){return v.profile.hkSlap==slap&&v.profile.singleHandle==(entry.templateId=="rifle.aug-locking-handle.v1");}),"Locking-handle behavior differs from its declared template");
-        require(std::all_of(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& variant){return variant.profile.mechanism==expected;}),"Profile behavior differs from its declared template");
         const auto locations=parseGrabLocations(resolve(item.at("grabs")));std::vector<GrabLocations> applicable;
         for(const auto& location:locations)if(matchesGrabSource(entry.profile,location))applicable.push_back(location);
         applyGrabLocations(entry.profile,applicable);
         entry.magazines=parseMagazines(resolve(item.at("magazines")));
+        // Hand fits and physical objects belong to magazines. Feed/cycle rules
+        // belong to the selected assembly and are applied only when binding it.
         for(auto& magazine:entry.magazines) {
-            magazine.tubeFeed=entry.templateId=="shotgun.self-loading-tube.v1"||entry.templateId=="shotgun.pump-tube.v1"||entry.templateId=="rifle.lever-tube.v1";
-            magazine.loadWhileClosed=entry.templateId=="rifle.lever-tube.v1";
-            magazine.unitLoading=magazine.tubeFeed||entry.templateId=="sniper.manual-bolt-fixed.v1"||entry.templateId=="shotgun.break-action.v1";
+            const auto first=std::find_if(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& v){return v.magazine==magazine.record;});
+            if(first==entry.profile.variants.end())continue;
+            const auto feed=*first->profile.feed;
+            const bool common=std::all_of(entry.profile.variants.begin(),entry.profile.variants.end(),[&](const auto& v){
+                return v.magazine!=magazine.record||(v.profile.feed->unitLoading==feed.unitLoading&&v.profile.feed->tubeFeed==feed.tubeFeed&&v.profile.feed->loadWhileClosed==feed.loadWhileClosed);});
+            if(common){magazine.unitLoading=feed.unitLoading;magazine.tubeFeed=feed.tubeFeed;magazine.loadWhileClosed=feed.loadWhileClosed;}
         }
         validateMagazineCoverage(entry.profile,entry.magazines);
         const auto& assignments=item.at("magazineObjects");require(assignments.is_array()&&assignments.size()==entry.magazines.size(),"Incomplete logical magazine assignments");

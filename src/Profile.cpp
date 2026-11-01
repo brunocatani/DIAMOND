@@ -9,6 +9,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <set>
+#include <map>
 #include <tuple>
 
 namespace diamond {
@@ -83,6 +84,40 @@ SlidePack loadSlidePack(const std::filesystem::path& path) {return parseSlidePac
 SlidePack parseSlidePack(std::string_view bytes) {
     require(!bytes.empty(),"Slide pack is empty");
     const auto root=Json::parse(bytes);
+    if(root.at("format")=="diamond-configured-pack") {
+        require(root.at("version")==1&&root.at("groups").is_array()&&!root.at("groups").empty(),"Invalid configured behavior pack");
+        SlidePack combined;std::map<std::size_t,SlideVariant> ordered;
+        bool first=true;
+        for(const auto& group:root.at("groups")) {
+            const auto& document=group.at("document");
+            require(document.at("format")!="diamond-configured-pack","Nested configured packs are not allowed");
+            auto pack=parseSlidePack(document.dump());
+            const auto& indices=group.at("indices");require(indices.size()==pack.variants.size(),"Configured selector count differs");
+            if(first){combined=pack;combined.variants.clear();first=false;}
+            else {
+                require(pack.weapon==combined.weapon,"Configured behavior belongs to another weapon");
+                if(!combined.operatingAttachPoint.localId)combined.operatingAttachPoint=pack.operatingAttachPoint;
+                for(const auto& key:pack.embeddedMagazineReceivers)
+                    if(std::find(combined.embeddedMagazineReceivers.begin(),combined.embeddedMagazineReceivers.end(),key)==combined.embeddedMagazineReceivers.end())combined.embeddedMagazineReceivers.push_back(key);
+                for(const auto& slot:pack.slots) {
+                    auto found=std::find_if(combined.slots.begin(),combined.slots.end(),[&](const auto& s){return s.name==slot.name;});
+                    if(found==combined.slots.end())combined.slots.push_back(slot);
+                    else for(const auto& key:slot.records)if(std::find(found->records.begin(),found->records.end(),key)==found->records.end())found->records.push_back(key);
+                }
+            }
+            for(std::size_t i=0;i<pack.variants.size();++i) {
+                require(indices[i].is_number_unsigned(),"Invalid configured selector index");
+                require(ordered.emplace(indices[i].get<std::size_t>(),std::move(pack.variants[i])).second,"Duplicate configured selector index");
+            }
+        }
+        std::set<std::tuple<std::string,std::uint32_t,std::string,std::uint32_t,std::string,std::uint32_t>> selectors;
+        for(auto& [index,variant]:ordered) {
+            require(index==combined.variants.size(),"Missing configured selector index");
+            require(selectors.emplace(variant.receiver.plugin,variant.receiver.localId,variant.magazine.plugin,variant.magazine.localId,variant.operatingPart.plugin,variant.operatingPart.localId).second,"Duplicate configured selector");
+            combined.variants.push_back(std::move(variant));
+        }
+        return combined;
+    }
     if(root.at("format")=="diamond-weapon-pack")return parseWeaponPack(bytes);
     require(root.at("format")=="diamond-pistol-pack"&&(root.at("version")==1||root.at("version")==2),"Expected native pistol pack");
     CurveTable curves(root,decodePoses);

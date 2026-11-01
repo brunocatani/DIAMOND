@@ -6,13 +6,19 @@ DIAMOND is the FO4VR runtime for physical weapon reloads authored in Reload Make
 
 - Build with the auto-deploying `custom-fast` preset, `Release`; DLL and PDB deploy to `F4SE\Plugins` under the mod folder set by `COPY_PLUGIN_BASE_PATH` in `CMakeUserPresets.json`.
 - Config: `Documents\My Games\Fallout4VR\Mods_Config\DIAMOND\DIAMOND.ini`, created from compiled defaults only when missing.
-- Task scratch goes under the ignored `local/`; durable reload knowledge goes in the skill. Change Reload Maker only when it is within the requested scope. Enabling DIAMOND's ESPs is the user's action.
+- Task scratch goes under the ignored `local/`; reusable reload procedures go in the skill and dated evidence follows workspace Docs routing. Change Reload Maker only when it is within the requested scope. Enabling DIAMOND's ESPs is the user's action.
 
 ## Providers
 
-- Regular ROCK and PAPER are the runtime providers. Pre-1.0 ROCK's Grab 1.3 (bound from RPS_SDK) adds held-object targeting and solved body readback. DIAMOND's ROCK 1.0 adaptation binds provider API major 2 directly from `main_projects/ROCK/include/`, with no SDK.
+- Regular ROCK and PAPER are the runtime providers. Inspect `Runtime::connect`, provider headers and the build include bindings for the current contract. The pre-1.0 binding remains until its migration is assigned; authoring or export work does not authorize a ROCK 1.0 consumer migration.
 - Native helpers keep runtime byte qualification and ROCK's existing casing hook.
 - Input follows ROCK's firing-hand reload mapping: the standard right-hand Glock uses physical right A (OpenVR button 7).
+
+## Private reload data
+
+- Shared curves are immutable owned values. Selector/binding identity remains independent of numeric sample storage; do not merge receiver records because curves match.
+- The selected profile owns its concrete mechanism and feed rules. Runtime binds a context-owned magazine copy, keeping catalog fits/objects unchanged for other assemblies. Retain that copy until reload cleanup releases its references.
+- Typed selection/source diagnostics name the actual missing or ambiguous part. Static editor replay is not proof of live provider or collision admission.
 
 ## Hands and transforms
 
@@ -29,7 +35,7 @@ Preserve all of it:
 - A full manual pull on an empty weapon latches open, and over-pulling cannot release an empty catch. The reload/slide-release button closes a manually held empty catch; after last-shot lock it still ejects the old magazine.
 - All fourteen full and empty world magazine records use their accepted exact left-hand wrist and finger pose, including manual recovery and holstered-weapon carry.
 - Glock composition admission is gated by magazine compatibility alone. Unknown sights, receivers and other non-magazine attachments never disable the weapon (no accessory whitelist). Use the exact exported receiver/magazine curve when available, otherwise the complete Standard receiver (`Glock19x.esp` 000FAF) curve for that magazine.
-- Seven saved magazine poses, including the 50-round drum, have fourteen full and empty world NIFs and `DIAMOND.esp` MISC records. The drum uses its exported shared animated body and hides feed children for empty extraction. Import current fits through a fresh editor export, never the old fixed-name bundle.
+- Seven saved magazine poses, including the 50-round drum, have fourteen full and empty world NIFs and per-source generated ESP MISC records. The drum uses its exported shared animated body and hides feed children for empty extraction. Import current fits through a fresh editor export, never the old fixed-name bundle.
 - Keep current magazine-owned rounds and supply behaviour. Adding a weapon never authorizes another ammunition or supply system, and ejection or free hands never spawn magazines automatically.
 
 ## Ammo pouch

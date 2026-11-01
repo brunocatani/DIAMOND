@@ -3,13 +3,16 @@
 #include <ROCK/Weapon.h>
 #include <ROCK/WeaponParts.h>
 #include <span>
+#include <map>
+#include <tuple>
 
 namespace diamond {
     struct ResolvedSlidePack {
         std::uint32_t weapon{};
         std::uint32_t magazineAttachPoint{},standardReceiver{};
-        struct Variant {std::uint32_t receiver{},magazine{},operatingPart{};};
+        struct Variant {std::uint32_t receiver{},magazine{},operatingPart{},operatingAttachPoint{};bool requiresOperating{};};
         std::vector<Variant> variants;
+        std::map<std::tuple<std::uint32_t,std::uint32_t,std::uint32_t>,std::size_t> selectorIndex;
         std::uint32_t operatingAttachPoint{};
         std::vector<std::uint32_t> embeddedMagazineReceivers,blockedMods;
         std::vector<std::uint32_t> magazineCollections;

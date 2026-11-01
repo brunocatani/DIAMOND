@@ -152,7 +152,7 @@ void Runtime::resolveForms() {
         }
         forms.magazineAttachPoint=resolve(entry.pack.magazineAttachPoint);
         if(entry.pack.operatingAttachPoint.localId)forms.operatingAttachPoint=resolve(entry.pack.operatingAttachPoint);
-        if(!forms.magazineAttachPoint||(entry.pack.operatingAttachPoint.localId&&!forms.operatingAttachPoint))forms.weapon=0;
+        if(!forms.magazineAttachPoint)forms.weapon=0;
         forms.standardReceiver=resolve(entry.pack.standardReceiver);
         for(const auto& key:entry.pack.embeddedMagazineReceivers)if(const auto id=resolve(key))forms.embeddedMagazineReceivers.push_back(id);
         for(const auto& key:entry.pack.blockedMods) {
@@ -162,7 +162,12 @@ void Runtime::resolveForms() {
             if(const auto id=resolve(key))forms.blockedMods.push_back(id);
         }
         for(const auto& key:entry.pack.magazineCollections)if(const auto id=resolve(key))forms.magazineCollections.push_back(id);
-        for(const auto& v:entry.pack.variants)forms.variants.push_back({resolve(v.receiver),resolve(v.magazine),v.operatingPart.localId?resolve(v.operatingPart):0});
+        for(const auto& v:entry.pack.variants) {
+            const ResolvedSlidePack::Variant variant{resolve(v.receiver),resolve(v.magazine),v.operatingPart.localId?resolve(v.operatingPart):0,
+                v.profile.operatingAttachPoint.localId?resolve(v.profile.operatingAttachPoint):0,bool(v.operatingPart.localId)};
+            forms.selectorIndex.try_emplace({variant.receiver,variant.magazine,variant.operatingPart},forms.variants.size());
+            forms.variants.push_back(variant);
+        }
         spdlog::info("Resolved {} {:06X}: liveWeapon={:08X} variants={}",entry.pack.weapon.plugin,entry.pack.weapon.localId,forms.weapon,forms.variants.size());
     }
     // Resolve once on GameDataReady. Publish sorted, owning lookup containers;
@@ -199,6 +204,7 @@ void Runtime::clearMechanisms() {
     if(reload_.bound()&&!reload_.captureForSave(slide_))spdlog::info("Reload scene leaving its recorded item; retaining the last completed ammunition state");
     native_casing::manual(0);native_ammo_hud::replace(false);ammoUI_.hide();hudAnchor_.clear();
     reportSlide(slide_.clear());cleanupPending_=!reload_.clear();slide_.externalControl(false);
+    if(!cleanupPending_)boundMagazine_.reset();
     if(cleanupPending_)report(14,"reload cleanup pending on provider owner thread");
 }
 void Runtime::recover(const rock::api::core::SnapshotV1& frame,
@@ -615,8 +621,14 @@ void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     const auto& magazines=selectedWeapon->magazines;const auto& sounds=selectedWeapon->sounds;
     const auto magazine=std::find_if(magazines.begin(),magazines.end(),[&](const auto& value){return value.record==magazineRecord;});
     if(magazine!=magazines.end()) {
+        boundMagazine_=*magazine;
+        if(profile_->feed) {
+            boundMagazine_->unitLoading=profile_->feed->unitLoading;
+            boundMagazine_->tubeFeed=profile_->feed->tubeFeed;
+            boundMagazine_->loadWhileClosed=profile_->feed->loadWhileClosed;
+        }
         const auto sound=std::find_if(sounds.begin(),sounds.end(),[&](const auto& value){return value.weapon==pack_->weapon&&value.magazine==magazineRecord;});
-        if(!nativeReady_||!reload_.bind(*magazine,binding,std::span(sources_).first(copied),sound==sounds.end()?nullptr:&*sound,profile_->openBolt,profile_->mechanism)) {
+        if(!nativeReady_||!reload_.bind(*boundMagazine_,binding,std::span(sources_).first(copied),sound==sounds.end()?nullptr:&*sound,profile_->openBolt,profile_->mechanism)) {
             // One dump per binding attempt, like operating-source rejection.
             // Preserve the real ancestry when a native clone cannot be built.
             if(!recovering_)for(std::uint32_t n=0;n<copied;++n)spdlog::info("Reload source key={} parent={} body={} name={}",sources_[n].sourceKey,sources_[n].parentKey,sources_[n].bodyId,sources_[n].name);

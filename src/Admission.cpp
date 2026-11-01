@@ -67,50 +67,63 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
             if(magazine&&magazine!=chosenMagazine)return fail(AdmissionReason::AmbiguousMagazine,entry.omodFormId);
             magazine=chosenMagazine;
         }
-        if(pack.operatingAttachPoint) {
-            const bool known=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.operatingPart&&v.operatingPart==entry.omodFormId;});
-            if((entry.flags&resolvedPoint)&&entry.attachPointFormId==pack.operatingAttachPoint&&!known) {
-                std::uint32_t equivalent{};
-                if(compatible)for(const auto& v:pack.variants)if(v.operatingPart&&compatible(entry.omodFormId,v.operatingPart)){equivalent=v.operatingPart;break;}
-                if(!equivalent)return fail(AdmissionReason::IncompatibleOperatingPart,entry.omodFormId);
-                if(operatingPart&&operatingPart!=equivalent)return fail(AdmissionReason::AmbiguousOperatingPart,entry.omodFormId);
-                operatingPart=equivalent;
-            }
-            if(known){if(operatingPart&&operatingPart!=entry.omodFormId)return fail(AdmissionReason::AmbiguousOperatingPart,entry.omodFormId);operatingPart=entry.omodFormId;}
-        }
         if(std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.receiver==entry.omodFormId;})) {
             if(receiver&&receiver!=entry.omodFormId)ambiguousReceiver=true;
             receiver=entry.omodFormId;
         }
     }
     if(!magazine)return fail(AdmissionReason::MissingMagazine);
-    if(pack.operatingAttachPoint&&!operatingPart)return fail(AdmissionReason::MissingOperatingPart);
     if(!receiver&&compatible) {
         // A receiver record is not a geometry identity. Property/material
         // variations can use the same moving assembly and authored stroke.
         for(const auto& v:pack.variants) {
-            if(v.magazine!=magazine||v.operatingPart!=operatingPart)continue;
+            if(v.magazine!=magazine)continue;
             for(const auto& entry:entries)if((entry.flags&active)&&!(entry.flags&disabled)&&entry.omodFormId&&compatible(entry.omodFormId,v.receiver)) {
                 receiver=v.receiver;break;
             }
             if(receiver)break;
         }
     }
+    const bool exactReceiver=!ambiguousReceiver&&receiver&&std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return v.magazine==magazine&&v.receiver==receiver;});
+    const auto relevant=[&](const auto& v){return v.magazine==magazine&&(!exactReceiver||v.receiver==receiver);};
+    const bool needsOperating=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return relevant(v)&&(v.operatingPart||v.requiresOperating);});
+    const bool allowsNoOperating=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return relevant(v)&&!v.operatingPart&&!v.requiresOperating;});
+    if(needsOperating)for(const auto& entry:entries) {
+        if(!(entry.flags&active)||(entry.flags&disabled)||!entry.omodFormId)continue;
+        const bool known=std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){return relevant(v)&&v.operatingPart&&v.operatingPart==entry.omodFormId;});
+        const bool operatingPoint=(entry.flags&resolvedPoint)&&entry.attachPointFormId&&std::any_of(pack.variants.begin(),pack.variants.end(),[&](const auto& v){
+            return relevant(v)&&(v.operatingPart||v.requiresOperating)&&entry.attachPointFormId==(v.operatingAttachPoint?v.operatingAttachPoint:pack.operatingAttachPoint);});
+        if(operatingPoint&&!known) {
+            std::uint32_t equivalent{};
+            if(compatible)for(const auto& v:pack.variants)if(relevant(v)&&v.operatingPart&&compatible(entry.omodFormId,v.operatingPart)){equivalent=v.operatingPart;break;}
+            if(!equivalent){if(allowsNoOperating)continue;return fail(AdmissionReason::IncompatibleOperatingPart,entry.omodFormId);}
+            if(operatingPart&&operatingPart!=equivalent)return fail(AdmissionReason::AmbiguousOperatingPart,entry.omodFormId);
+            operatingPart=equivalent;
+        }
+        if(known){if(operatingPart&&operatingPart!=entry.omodFormId)return fail(AdmissionReason::AmbiguousOperatingPart,entry.omodFormId);operatingPart=entry.omodFormId;}
+    }
+    if(needsOperating&&!allowsNoOperating&&!operatingPart)return fail(AdmissionReason::MissingOperatingPart);
     // An unknown or ambiguous receiver uses the standard (anchor) receiver's
     // curve, else any authored receiver's for this magazine and moving part
     // (owner, 2026-10-08). Source binding still refuses a receiver whose
     // moving nodes differ, so the anchor never drives foreign geometry.
     if(!receiver||ambiguousReceiver){receiver=pack.standardReceiver;if(diagnostic)diagnostic->receiverFallback=true;}
-    int standard=-1,any=-1;
+    if(const auto found=pack.selectorIndex.find({receiver,magazine,operatingPart});found!=pack.selectorIndex.end()) {
+        const auto& v=pack.variants[found->second];
+        if(v.operatingPart||!v.requiresOperating)return static_cast<int>(found->second);
+    }
+    int standard=-1,any=-1,withoutOperating=-1;
     for(std::size_t i=0;i<pack.variants.size();++i) {
         const auto& v=pack.variants[i];
         if(!v.receiver||!v.magazine)continue;
         if(v.magazine!=magazine)continue;
-        if(v.operatingPart!=operatingPart)continue;
-        if(v.receiver==receiver)return static_cast<int>(i);
+        if(v.requiresOperating&&!v.operatingPart)continue;
+        if(v.operatingPart!=operatingPart&&!(allowsNoOperating&&!v.operatingPart))continue;
+        if(v.receiver==receiver){if(v.operatingPart==operatingPart)return static_cast<int>(i);if(withoutOperating<0)withoutOperating=static_cast<int>(i);continue;}
         if(v.receiver==pack.standardReceiver&&standard<0)standard=static_cast<int>(i);
         if(any<0)any=static_cast<int>(i);
     }
+    if(withoutOperating>=0)return withoutOperating;
     if(standard>=0||any>=0){if(diagnostic)diagnostic->receiverFallback=true;return standard>=0?standard:any;}
     return fail(AdmissionReason::MissingVariant,magazine);
 }
