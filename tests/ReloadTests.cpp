@@ -56,7 +56,7 @@ bool eitherHandScenario{};
 bool rifleMechanism{};
 std::uint32_t expectedPhysicalFlags{};
 std::array<Transform,64> driven;
-paper::api::PaperResultV1 paperResult=paper::api::PaperResultV1::Ok;
+paper::api::Status paperResult=paper::api::Status::Ok;
 animation::HandVisualAuthorityRequestV1 pose;
 Status ROCK_CALL targets(OwnerToken owner,const weaponparts::WeaponPartTargetV1* values,std::uint32_t count) noexcept{if(owner==3){assert(count&&values[0].groupId==2);mountedTargets=true;}else slideTargets=true;return Status::Ok;}
 Status ROCK_CALL clearTargets(OwnerToken owner) noexcept{if(owner==3){mountedTargets=false;mountedGrip=false;}else slideTargets=false;return Status::Ok;}
@@ -187,12 +187,12 @@ Status ROCK_CALL setPose(OwnerToken,const animation::HandVisualAuthorityRequestV
     return Status::Ok;
 }
 Status ROCK_CALL clearPose(OwnerToken,Hand) noexcept{if(refuseFingerClear){--refuseFingerClear;return Status::Busy;}poseLease=false;return Status::Ok;}
-paper::api::PaperResultV1 PAPER_CALL acquire(std::uint64_t,const paper::physical_reload::v3::Request* request) noexcept{
+paper::api::Status PAPER_CALL acquire(std::uint64_t,const paper::api::physical_reload::Request* request) noexcept{
     assert(request->version==3&&request->flags==expectedPhysicalFlags);
-    if(paperResult==paper::api::PaperResultV1::Ok)paperLease=true;return paperResult;
+    if(paperResult==paper::api::Status::Ok)paperLease=true;return paperResult;
 }
-paper::api::PaperResultV1 PAPER_CALL clearPaper(std::uint64_t) noexcept{paperLease=false;return paper::api::PaperResultV1::Ok;}
-paper::api::PaperResultV1 PAPER_CALL readPaper(std::uint64_t owner,paper::physical_reload::v3::State* s) noexcept{*s={};s->active=paperLease;s->owner=owner;return paper::api::PaperResultV1::Ok;}
+paper::api::Status PAPER_CALL clearPaper(std::uint64_t) noexcept{paperLease=false;return paper::api::Status::Ok;}
+paper::api::Status PAPER_CALL readPaper(std::uint64_t owner,paper::api::physical_reload::State* s) noexcept{*s={};s->active=paperLease;s->owner=owner;return paper::api::Status::Ok;}
 }
 // Test the production orchestrator through its existing native boundary. These
 // definitions replace ONLY NativeReload.cpp in this test executable.
@@ -300,7 +300,7 @@ int main(int argc,char** argv) {
     storage::ApiV1 contacts{};contacts.suppressContacts=&suppressContacts;contacts.clearContacts=&clearContacts;
     animation::ApiV1 animation{};animation.setHandVisualAuthorityV1=&setPose;animation.clearHandVisualAuthorityV1=&clearPose;
     touch::v1_1::Api authoredApi{};authoredApi.v1.getSample=&sample;authoredApi.setAuthoredHand=&authoredHand;authoredApi.clearAuthoredHand=&clearAuthoredHand;
-    paper::physical_reload::v3::Api paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;paperApi.read=&readPaper;
+    paper::api::physical_reload::Api paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;paperApi.read=&readPaper;
     frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
     frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);frame.deltaSeconds=1.f/90;
     test::weapon.weaponFormId=100;test::weapon.weaponGenerationKey=11;test::weapon.flags=1|512;
@@ -467,12 +467,12 @@ int main(int argc,char** argv) {
                 guideResult=Status::Ok;step();assert(guideLease&&poseLease&&heldReference==reference);
             }
             const bool caught=slide.locked();
-            for(const auto status:{paper::api::PaperResultV1::NotReady,paper::api::PaperResultV1::StaleSnapshot}){
+            for(const auto status:{paper::api::Status::NotReady,paper::api::Status::StaleSnapshot}){
                 paperResult=status;repeat(40);assert(reload.bound()&&inputLease&&rightGate&&heldReference==reference&&slide.locked()==caught);
                 // A native reload must not replenish the absent magazine while
                 // PAPER is unavailable. Save/recovery keeps the recorded load.
                 rounds=mag.capacity;assert(reload.captureForSave(slide)&&savedRounds==0&&!(savedFlags&Installed));
-                paperResult=paper::api::PaperResultV1::Ok;step();assert(rounds==(loaded?1u:0u)&&reload.bound()&&guideLease);
+                paperResult=paper::api::Status::Ok;step();assert(rounds==(loaded?1u:0u)&&reload.bound()&&guideLease);
             }
             assert(spawned==beforeSpawn&&consumed==beforeConsume&&dropped==beforeDrop);
             // Rebuild the scene using the same saved item state after a hard
@@ -939,13 +939,13 @@ int main(int argc,char** argv) {
     failFill=true;reloadHeld=true;step();reloadHeld=false;++frame.frameIndex;physicsStep();
     assert(reload.update(frame,slide).event==SlideEvent::Failed);
     assert(!reload.bound()&&!carried&&!absent&&!paperLease&&!inputLease&&!leftGate&&!rightGate&&!reservation&&!poseLease);
-    failFill=false;reloadHeld=false;bind();step();paperResult=paper::api::PaperResultV1::NotReady;
+    failFill=false;reloadHeld=false;bind();step();paperResult=paper::api::Status::NotReady;
     ++frame.frameIndex;const auto denied=reload.update(frame,slide);
     assert(denied.event!=SlideEvent::Failed&&reload.bound()&&slide.bound()&&inputLease&&rightGate);
-    paperResult=paper::api::PaperResultV1::Ok;step();assert(reload.bound()&&paperLease);
+    paperResult=paper::api::Status::Ok;step();assert(reload.bound()&&paperLease);
     // A refused collision lease must leave the native object available and
     // unwind only our guide/visual authority; it must not fake a successful seat.
-    paperResult=paper::api::PaperResultV1::Ok;rounds=0;bind();step();
+    paperResult=paper::api::Status::Ok;rounds=0;bind();step();
     reloadHeld=true;step();reloadHeld=false;handAt(100);step(true);for(int i=0;i<6;++i)step();
     assert(heldReference&&carried);const auto refusedReference=heldReference;
     denyContacts=true;handAt(mag.travel);bool refused=false;

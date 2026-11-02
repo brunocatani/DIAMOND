@@ -158,11 +158,11 @@ Status ReloadDriver::updateMagazineCollision() {
 }
 bool ReloadDriver::guardRecovery(const core::SnapshotV1& frame,
     std::uint32_t weapon,std::uint64_t generation,bool manualCycle) {
-    paper::physical_reload::v3::Request control;control.weaponFormId=weapon;control.weaponGenerationKey=generation;
-    control.flags=manualCycle?static_cast<unsigned>(paper::physical_reload::v3::Flag::ManualCycle):0u;
+    paper::api::physical_reload::Request control;control.weaponFormId=weapon;control.weaponGenerationKey=generation;
+    control.flags=manualCycle?static_cast<unsigned>(paper::api::physical_reload::Flag::ManualCycle):0u;
     control.observedFrame=frame.frameIndex;control.worldGeneration=frame.worldGeneration;control.skeletonGeneration=frame.skeletonGeneration;
     control.rockProviderGeneration=frame.providerGeneration;
-    if(api_.slide.paper->acquire(api_.slide.paperOwner,&control)==paper::api::PaperResultV1::Ok)paperLease_=true;
+    if(api_.slide.paper->acquire(api_.slide.paperOwner,&control)==paper::api::Status::Ok)paperLease_=true;
     Hand firing{};
     if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&firing)!=Status::Ok||(firing!=Hand::Left&&firing!=Hand::Right))return false;
     input::v1_3::ReloadGestureRequest input;input.hand=firing;input.weaponFormId=weapon;input.weaponGenerationKey=generation;input.flags=1;
@@ -461,7 +461,7 @@ bool ReloadDriver::clear() noexcept {
     if(inputLease_&&cleared(api_.input->v1_3.clearReloadGesture(api_.slide.owner)))inputLease_=false;
     if(paperLease_) {
         const auto status=api_.slide.paper->clear(api_.slide.paperOwner);
-        if(status==paper::api::PaperResultV1::Ok||status==paper::api::PaperResultV1::UnknownOwner)paperLease_=false;
+        if(status==paper::api::Status::Ok||status==paper::api::Status::UnknownOwner)paperLease_=false;
     }
     lastTapSequence_=0;inputHand_=Hand::None;inputSeen_=emptyLatched_=chambered_=feedOnClose_=inserted_=manualLock_=spentCase_=cycleArmed_=restoreCatch_=false;
     return ok&&!inputLease_&&!paperLease_;
@@ -756,13 +756,13 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
         return fail("physical firing hand unavailable",slide);
     if(!prepareMountedAcquisition(frame))return fail("magazine contact acquisition unavailable",slide);
     if(!selectMagazineHand(frame))return fail("magazine hand transfer failed",slide);
-    paper::physical_reload::v3::Request request;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
-    if(slide.mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::physical_reload::v3::Flag::ManualCycle);
+    paper::api::physical_reload::Request request;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
+    if(slide.mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::api::physical_reload::Flag::ManualCycle);
     request.observedFrame=frame.frameIndex;request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;
     request.rockProviderGeneration=frame.providerGeneration;
     const auto paperResult=api_.slide.paper->acquire(api_.slide.paperOwner,&request);
-    if(paperResult!=paper::api::PaperResultV1::Ok) {
-        if(paperResult==paper::api::PaperResultV1::NotReady||paperResult==paper::api::PaperResultV1::StaleSnapshot){
+    if(paperResult!=paper::api::Status::Ok) {
+        if(paperResult==paper::api::Status::NotReady||paperResult==paper::api::Status::StaleSnapshot){
             if(!paperWaiting_)spdlog::info("Reload waiting for PAPER: status={} weapon={:08X}; state retained",static_cast<unsigned>(paperResult),binding_.weaponForm);
             paperWaiting_=true;
             if(!slide.suspend()||!clearHand()||!guardRecovery(frame,binding_.weaponForm,binding_.generation,slide.mechanism()==Mechanism::ManualBolt))return fail("reload recovery control unavailable",slide);
@@ -770,7 +770,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
             if(collision!=Status::Ok)return fail("magazine collision lease unavailable during recovery",slide,static_cast<unsigned>(collision));
             return {};
         }
-        paper::physical_reload::v3::State lease;
+        paper::api::physical_reload::State lease;
         const auto read=api_.slide.paper->read(api_.slide.paperOwner,&lease);
         spdlog::warn("Reload PAPER rejected: result={} stateFlags={:08X} frame={} observed={} leaseRead={} active={} owner={} expires={}",
             static_cast<unsigned>(paperResult),0u,frame.frameIndex,frame.frameIndex,static_cast<unsigned>(read),lease.active,lease.owner,lease.expiresAfterFrame);

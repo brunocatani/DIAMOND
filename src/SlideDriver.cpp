@@ -65,7 +65,7 @@ std::uint32_t SlideDriver::releaseControl() noexcept {
     }
     if(control_){
         const auto status=api_.paper->clear(api_.paperOwner);
-        if(status!=paper::api::PaperResultV1::Ok&&status!=paper::api::PaperResultV1::UnknownOwner)
+        if(status!=paper::api::Status::Ok&&status!=paper::api::Status::UnknownOwner)
             return 0x20000u|static_cast<std::uint32_t>(status);
         control_=false;
     }
@@ -227,14 +227,14 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
     // The slide-only path leases PAPER for its gesture. A full reload session
     // owns that lease externally and keeps it after the slide returns.
     if(!api_.externalControl) {
-        paper::physical_reload::v3::Request request;
-        if(mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::physical_reload::v3::Flag::ManualCycle);
+        paper::api::physical_reload::Request request;
+        if(mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::api::physical_reload::Flag::ManualCycle);
         request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
         request.observedFrame=frame.frameIndex;request.worldGeneration=frame.worldGeneration;
         request.skeletonGeneration=frame.skeletonGeneration;request.rockProviderGeneration=frame.providerGeneration;
 
         const auto paperResult=api_.paper->acquire(api_.paperOwner,&request);
-        if(paperResult!=paper::api::PaperResultV1::Ok)return fail("PAPER declined slide control",static_cast<std::uint32_t>(paperResult));
+        if(paperResult!=paper::api::Status::Ok)return fail("PAPER declined slide control",static_cast<std::uint32_t>(paperResult));
         control_=true;
     }
     if(!api_.externalControl) {

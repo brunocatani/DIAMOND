@@ -60,7 +60,7 @@ bool Runtime::connect() {
     const auto paperModule=GetModuleHandleW(L"PAPER.dll");
     if(!rockModule||!paperModule)return false;
     const auto query=reinterpret_cast<QueryInterfaceV1>(GetProcAddress(rockModule,"ROCKAPI_QueryInterfaceV1"));
-    const auto physicalQuery=reinterpret_cast<paper::physical_reload::v3::Query>(GetProcAddress(paperModule,paper::physical_reload::v3::kExport));
+    const auto paperQuery=reinterpret_cast<paper::api::QueryInterfaceV1>(GetProcAddress(paperModule,paper::api::kQueryExportName));
     const auto contactsQuery=reinterpret_cast<storage::Query>(GetProcAddress(rockModule,storage::kExport));
     const auto stashQuery=reinterpret_cast<stash_conversion::Query>(GetProcAddress(rockModule,stash_conversion::kExport));
     stashConversion_=stashQuery?stashQuery(1,sizeof(stash_conversion::ApiV1)):nullptr;
@@ -76,14 +76,10 @@ bool Runtime::connect() {
     if(!objectRest_||objectRest_->version!=1||objectRest_->size<sizeof(*objectRest_)||!objectRest_->watch||!objectRest_->cancel) {
         spdlog::error("ROCK ObjectRest 1.0 is required for physical magazine retirement; install the matching ROCK build");return false;
     }
-    if(!query||!physicalQuery||!contactsQuery||paper::api::PaperApi::initialize()!=0)return false;
+    if(!query||!paperQuery||!contactsQuery)return false;
     contacts_=contactsQuery(1,sizeof(storage::ApiV1));
     if(!contacts_||contacts_->version!=1||contacts_->size<sizeof(*contacts_)||
         !contacts_->suppressContacts||!contacts_->clearContacts)return false;
-    physical_=physicalQuery(3,sizeof(paper::physical_reload::v3::Api));
-    if(!physical_||physical_->version!=3||physical_->size<sizeof(*physical_)||
-        !physical_->acquire||!physical_->clear||!physical_->read)return false;
-    spdlog::info("PAPER physical reload V3 connected: DIAMOND takeover is independent of PAPER animation readiness");
     if(rock_.connect(query,"DIAMOND")!=Status::Ok)return false;
     const auto pointApi=rock_.acquire(3,grabLocations_);
     if(pointApi!=Status::Ok){spdlog::error("WeaponParts 1.6 is required for authored grabs; negotiation status={}",static_cast<unsigned>(pointApi));rock_.close();return false;}
@@ -100,16 +96,19 @@ bool Runtime::connect() {
     const weaponparts::v1_6::Api* magazineParts{};
     if(magazineRock_.owner())magazineRock_.close();
     if(magazineRock_.connect(query,"DIAMOND_Magazines")!=Status::Ok||magazineRock_.acquire(3,magazineParts)!=Status::Ok){magazineRock_.close();rock_.close();return false;}
-    paper_=paper::api::PaperApi::inst;
-    paper::api::PaperConsumerRegistrationV1 registration;
-    std::memcpy(registration.modName,"DIAMOND",8);
-    registration.requestedCapabilities=static_cast<std::uint32_t>(paper::api::PaperConsumerCapabilityV1::RuntimeState)|
-        static_cast<std::uint32_t>(paper::api::PaperConsumerCapabilityV1::AnimationAuthority);
-    paper::api::PaperConsumerHandleV1 owner;
-    if(paper_->registerConsumerV1(&registration,&owner)!=paper::api::PaperResultV1::Ok){magazineRock_.close();rock_.close();return false;}
-    paperOwner_=owner.ownerToken;
+    constexpr auto paperCapabilities=static_cast<std::uint32_t>(paper::api::ConsumerCapability::RuntimeState)|
+        static_cast<std::uint32_t>(paper::api::ConsumerCapability::AnimationAuthority);
+    if(const auto status=paper_.connect(paperQuery,"DIAMOND",paperCapabilities);status!=paper::api::Status::Ok){
+        spdlog::error("PAPER 2.0 provider unavailable: status={}",static_cast<unsigned>(status));magazineRock_.close();rock_.close();return false;
+    }
+    if(const auto status=paper_.acquire(physical_);status!=paper::api::Status::Ok){
+        spdlog::error("PAPER PhysicalReload 2.0 unavailable: status={}",static_cast<unsigned>(status));
+        (void)paper_.close();magazineRock_.close();rock_.close();return false;
+    }
+    spdlog::info("PAPER PhysicalReload 2.0 connected: DIAMOND takeover is independent of PAPER animation readiness");
+    paperOwner_=paper_.owner();
     if(core->registerFrameCallbackForOwnerV1(rock_.owner(),&onFrame,this,&callback_)!=Status::Ok){
-        paper_->unregisterConsumerV1(paperOwner_);paperOwner_=0;magazineRock_.close();rock_.close();return false;
+        (void)paper_.close();paperOwner_=0;physical_=nullptr;magazineRock_.close();rock_.close();return false;
     }
     slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,grabLocations_,animation_});
     casingReady_=native_casing::install();
@@ -498,16 +497,16 @@ void Runtime::claimPhysicalReload(const rock::api::core::SnapshotV1& frame) {
     if(!nativeReady_||!magazinePersistence_.ready()||!frame.providerReady||frame.menuBlocking||frame.configBlocking||!weapon||pack==catalog_.end()||fallback) {
         (void)physical_->clear(paperOwner_);return;
     }
-    paper::physical_reload::v3::Request request;
+    paper::api::physical_reload::Request request;
     request.weaponFormId=weapon;request.observedFrame=frame.frameIndex;
     request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;
     request.rockProviderGeneration=frame.providerGeneration;
     const bool manual=profile_&&pack_==&pack->pack?profile_->mechanism==Mechanism::ManualBolt:
         !pack->pack.variants.empty()&&std::all_of(pack->pack.variants.begin(),pack->pack.variants.end(),
             [](const auto& variant){return variant.profile.mechanism==Mechanism::ManualBolt;});
-    if(manual)request.flags=static_cast<std::uint32_t>(paper::physical_reload::v3::Flag::ManualCycle);
+    if(manual)request.flags=static_cast<std::uint32_t>(paper::api::physical_reload::Flag::ManualCycle);
     const auto result=physical_->acquire(paperOwner_,&request);
-    if(result!=paper::api::PaperResultV1::Ok)report(18,"early physical reload ownership unavailable");
+    if(result!=paper::api::Status::Ok)report(18,"early physical reload ownership unavailable");
 }
 void Runtime::frame(const rock::api::core::SnapshotV1& snapshot) {
     using namespace rock::api;

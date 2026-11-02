@@ -13,7 +13,8 @@
 #include <ROCK/Client.h>
 #include <ROCK/StashConversion.h>
 #include <ROCK/InputV1_4.h>
-#include <PAPERPhysicalReloadV3.h>
+#include <PAPER/Client.h>
+#include <PAPER/PhysicalReload.h>
 #include <optional>
 
 namespace diamond {
@@ -79,8 +80,8 @@ namespace diamond {
         const rock::api::storage::ApiV1* contacts_{};
         const rock::api::object_rest::ApiV1* objectRest_{};
         const rock::api::ejection_contacts::v2::Api* ejectionContacts_{};
-        const paper::physical_reload::v3::Api* physical_{};
-        const paper::api::PaperProviderApiV1* paper_{};
+        const paper::api::physical_reload::Api* physical_{};
+        paper::api::Client paper_;
         std::uint64_t callback_{},paperOwner_{};
         std::array<rock::api::weaponparts::SourceV1,rock::api::weaponparts::kMaxSources> sources_{};
         std::uint64_t checkedWeapon_{},checkedComposition_{};
