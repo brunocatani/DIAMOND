@@ -12,6 +12,10 @@ namespace {
     constexpr std::uint32_t group=1,priority=100;
     constexpr auto targetMatch=static_cast<std::uint32_t>(parts::TargetFlag::MatchSourceKey);
     Point position(const Transform& t){return {t.translate[0],t.translate[1],t.translate[2]};}
+    // Palm distance beyond a grab point's radius, in game units: the handle
+    // starts to deploy at the first and is fully out at the second, which is
+    // farther than a fingertip reaches from the palm.
+    constexpr float deployStart=14,deployFull=8;
 }
 Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
     std::span<const parts::Target> targets) noexcept {
@@ -136,7 +140,7 @@ bool SlideDriver::slapContact(const core::Snapshot& frame,Hand hand,const Transf
     }
     return false;
 }
-SlideUpdate SlideDriver::update(const core::Snapshot& frame) {
+SlideUpdate SlideDriver::update(const core::Snapshot& frame,const Transform* leftPalm,const Transform* rightPalm) {
     if(cleanupPending_){
         if(clearTargetsPending_){const auto cleared=clear();if(cleared.event==SlideEvent::Failed)return {};}
         else {if(releaseControl()!=0)return {};cleanupPending_=false;firing_=Hand::None;}
@@ -275,16 +279,48 @@ SlideUpdate SlideDriver::update(const core::Snapshot& frame) {
         }else if(frame.sample.frameIndex>firstDriveFrame_+2)return fail("part drives have no complete application result");
     }
     if(motion_.progress()>0||boltPull_>0||locked_)closedReported_=false;
+    const auto pullOf=[&](std::uint32_t track){
+        return mechanism()==Mechanism::ChargingHandle&&!(profile_->singleHandle&&track==profile_->slideTrack)&&(track==profile_->boltTrack||profile_->tracks[track].boltFollower)?boltPull_:motion_.progress();
+    };
+    // A folding handle is presented deployed to a hand that is about to take
+    // it, so the grab lands on the extended tab instead of unfolding it under
+    // the fingers. The palm is measured against the grab point both stowed and
+    // deployed and the nearer one counts, so deploying never moves the point
+    // out of the hand's range; the distance alone sets the weight.
+    float deploy=motion_.held()?1.f:0.f;
+    if(const auto handle=profile_->slideTrack;!motion_.held()&&profile_->grabPoints&&!profile_->tracks[handle].grabPoses.empty()) {
+        const std::array reach{transform(sampleMechanism(*profile_,handle,pullOf(handle),motion_.closingPath(),fired_)),transform(sampleGrabPose(*profile_,handle,pullOf(handle)))};
+        const auto weaponFromWorld=inverse(anchor.world);
+        for(const auto hand:{Hand::Left,Hand::Right}) {
+            const auto* palm=hand==Hand::Left?leftPalm:rightPalm;
+            if(hand==firing_||!palm||!validTransform(*palm))continue;
+            const auto at=transformPoint(weaponFromWorld,position(*palm));
+            for(const auto& point:*profile_->grabPoints)if(point.hands&(hand==Hand::Left?1u:2u))for(const auto& pose:reach) {
+                const auto target=transformPoint(pose,point.position);
+                const float beyond=std::sqrt((at[0]-target[0])*(at[0]-target[0])+(at[1]-target[1])*(at[1]-target[1])+(at[2]-target[2])*(at[2]-target[2]))-point.radius;
+                deploy=std::max(deploy,std::clamp((deployStart-beyond)/(deployStart-deployFull),0.f,1.f));
+            }
+        }
+    }
     std::array<parts::DriveTarget,parts::kMaxDrives> drives;
     std::uint32_t count=0;
     for(auto track:profile_->slideTracks) {
         auto& drive=drives[count++];drive.flags=targetMatch;drive.driveSpace=parts::DriveSpace::WeaponRootLocal;
         drive.weaponGenerationKey=binding_.generation;drive.sourceKey=binding_.trackKeys[track];drive.groupId=group;drive.priority=priority;drive.leaseFrames=2;
-        const float pull=mechanism()==Mechanism::ChargingHandle&&!(profile_->singleHandle&&track==profile_->slideTrack)&&(track==profile_->boltTrack||profile_->tracks[track].boltFollower)?boltPull_:motion_.progress();
+        const float pull=pullOf(track);
         const auto& source=profile_->tracks[track];
-        const auto pose=motion_.held()&&!source.grabPoses.empty()?sampleGrabPose(*profile_,track,pull):source.payload&&!payloadFeeding_?(payloadLoaded_?source.loadedRest:source.emptyRest):
-            sampleMechanism(*profile_,track,pull,motion_.closingPath(),fired_,source.payload?-1.f:fireSeconds_);
-        drive.targetTransform=compose(anchor.weaponRootLocal,transform(pose));
+        const bool rests=source.payload&&!payloadFeeding_;
+        Transform local;
+        if(motion_.held()&&!source.grabPoses.empty())local=transform(sampleGrabPose(*profile_,track,pull));
+        else if(rests)local=transform(payloadLoaded_?source.loadedRest:source.emptyRest);
+        else if(deploy>0&&!source.grabPoses.empty()) {
+            const auto stowed=sampleMechanism(*profile_,track,pull,motion_.closingPath(),fired_);
+            local=transform(interpolate(stowed,sampleGrabPose(*profile_,track,pull),deploy));
+            // A shot still moves a deployed handle that rides the bolt: its
+            // firing motion, taken relative to the stowed pose, carries over.
+            if(fireSeconds_>=0&&!source.payload)local=compose(compose(transform(sampleMechanism(*profile_,track,pull,motion_.closingPath(),fired_,fireSeconds_)),inverse(transform(stowed))),local);
+        }else local=transform(sampleMechanism(*profile_,track,pull,motion_.closingPath(),fired_,source.payload?-1.f:fireSeconds_));
+        drive.targetTransform=compose(anchor.weaponRootLocal,local);
         std::memcpy(drive.sourceName,profile_->tracks[track].name.c_str(),profile_->tracks[track].name.size()+1);
     }
     const auto submitted=api_.parts->setDriveTargets(api_.owner,kReloadWeaponSlot,drives.data(),count);

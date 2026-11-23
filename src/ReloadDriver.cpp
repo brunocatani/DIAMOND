@@ -743,7 +743,7 @@ bool ReloadDriver::selectMagazineHand(const core::Snapshot& frame) {
 SlideUpdate ReloadDriver::update(const core::Snapshot& frame,SlideDriver& slide,bool pouchGrab,const Transform* leftPalm,const Transform* rightPalm,const Transform* rawLeftPalm,const Transform* rawRightPalm) {
     native_.ejectionFrame(frame);
     traceFrame_=frame;
-    if(!profile_)return slide.update(frame);
+    if(!profile_)return slide.update(frame,rawLeftPalm,rawRightPalm);
     if(restoreMechanism_.flags&MechanismState::Stored){
         if(slide.restoreMechanism(restoreMechanism_))emptyLatched_=slide.locked();
         restoreMechanism_={};
@@ -875,7 +875,7 @@ SlideUpdate ReloadDriver::update(const core::Snapshot& frame,SlideDriver& slide,
     slide.allowManualUnlock(unitLoading()||(feedPresent()&&lastCount_>0));
     const auto roundsInMagazine=feedPresent()?lastCount_-(chambered_&&lastCount_?1u:0u):0u;
     slide.payload(roundsInMagazine>0,feedOnClose_&&roundsInMagazine>0);
-    auto update=slide.update(frame);
+    auto update=slide.update(frame,rawLeftPalm,rawRightPalm);
     if(slide.notched()){manualLock_=true;emptyLatched_=true;}
     if(update.event==SlideEvent::Failed){if(wasLocked)slide.lockOpen();auto failure=fail(update.reason,slide);failure.status=update.status;return failure;}
     if(!slide.bound())return fail("slide control interrupted physical reload",slide);

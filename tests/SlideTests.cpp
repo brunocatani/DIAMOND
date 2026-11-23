@@ -57,7 +57,8 @@ Status ROCK_CALL results(OwnerToken owner,std::uint32_t,parts::DriveResult* out,
         out[i].frameIndex=frame.sample.frameIndex;out[i].result=rejectDrive?parts::DriveApplication::LostPriority:parts::DriveApplication::Applied;}
     return Status::Ok;
 }
-diamond::SlideUpdate step(diamond::SlideDriver& driver){++frame.sample.frameIndex;return driver.update(frame);}
+const Transform* leftPalm{};
+diamond::SlideUpdate step(diamond::SlideDriver& driver){++frame.sample.frameIndex;return driver.update(frame,leftPalm,nullptr);}
 float difference(const Transform& a,const Transform& b){float max=0;for(int i=0;i<9;++i)max=std::max(max,std::abs(a.rotate[i]-b.rotate[i]));for(int i=0;i<3;++i)max=std::max(max,std::abs(a.translate[i]-b.translate[i]));return std::max(max,std::abs(a.scale-b.scale));}
 diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& point){
     // Independent q*v*q^-1 reference for the authoring convention. This checks
@@ -327,5 +328,22 @@ int main(int argc,char** argv) {
     };
     checkDeployed(0);pullTo(.5f);step(driver);checkDeployed(.5f);
     held=false;for(int i=0;i<40;++i)step(driver);assert(!driver.held());driver.clear();
+    // A free palm at the handle's grab point deploys it before it is taken;
+    // away from the point the handle stays stowed.
+    auto reaching=folding;reaching.mechanism=diamond::Mechanism::ReciprocatingBolt;
+    reaching.grabPoints=std::vector<diamond::Profile::GrabPoint>{{"tab","tab",{point[0],point[1],point[2]},1,3}};
+    partsApi.setGrabPoints=[](OwnerToken,std::uint32_t,const parts::GrabPoint*,std::uint32_t) noexcept {return Status::Ok;};
+    driver.externalControl(true);paperLease=true;assert(driver.bind(reaching,binding,std::span(&target,1))==Status::Ok);
+    const auto handleDrive=[&]{
+        auto it=std::find_if(submitted.begin(),submitted.begin()+submittedCount,[&](const auto& d){return d.sourceKey==binding.trackKeys[reaching.slideTrack];});
+        assert(it!=submitted.begin()+submittedCount);return it->targetTransform;
+    };
+    const auto deployedHandle=diamond::transform(diamond::sampleGrabPose(reaching,reaching.slideTrack,0));
+    const auto tab=diamond::transformPoint(authorWorld,diamond::transformPoint(deployedHandle,point));
+    auto palm=diamond::identityTransform();std::copy(tab.begin(),tab.end(),palm.translate);leftPalm=&palm;
+    step(driver);assert(difference(handleDrive(),diamond::compose(authorInRoot,deployedHandle))<.003f);
+    palm.translate[0]+=100;step(driver);
+    assert(difference(handleDrive(),diamond::compose(authorInRoot,diamond::transform(diamond::sampleSlide(reaching,reaching.slideTrack,0))))<.003f);
+    leftPalm=nullptr;driver.clear();paperLease=false;
     std::cout<<"PASS: full Glock stroke and independent barrel rotation/translation, moving weapon coordinates, spring return, provider/priority/tracking failures and cleanup\n";
 }

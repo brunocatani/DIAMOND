@@ -40,7 +40,9 @@ namespace diamond {
         void connect(SlideServices services) noexcept {api_=services;}
         rock::api::Status bind(const Profile& profile,const SlideBinding& binding,
             std::span<const rock::api::weaponparts::Target> targets) noexcept;
-        SlideUpdate update(const rock::api::core::Snapshot& frame);
+        // The palms are this frame's palm anchors, null when unknown. A free
+        // palm near a folding handle's grab point presents the handle deployed.
+        SlideUpdate update(const rock::api::core::Snapshot& frame,const rock::api::Transform* leftPalm,const rock::api::Transform* rightPalm);
         SlideUpdate clear() noexcept;
         bool suspend() noexcept {return releaseControl()==0;}
         bool bound() const noexcept {return profile_!=nullptr;}

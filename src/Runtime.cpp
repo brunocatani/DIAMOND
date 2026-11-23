@@ -558,7 +558,7 @@ void Runtime::frame(const rock::api::core::Snapshot& snapshot) {
         if(recoveryDelay_>0)return;
     }
     if(checkedWeapon_==composition.weaponGenerationKey&&checkedComposition_==composition.compositionSignature&&checkedCollision_==partsSample.collisionGeneration){
-        const bool fullReload=reload_.bound(),wasBound=slide_.bound();const auto update=fullReload?reload_.update(snapshot,slide_,pouchGrab_,hudPalms_[1]?&*hudPalms_[1]:nullptr,hudPalms_[0]?&*hudPalms_[0]:nullptr,palms_[1]?&*palms_[1]:nullptr,palms_[0]?&*palms_[0]:nullptr):slide_.update(snapshot);reportSlide(update);
+        const bool fullReload=reload_.bound(),wasBound=slide_.bound();const auto update=fullReload?reload_.update(snapshot,slide_,pouchGrab_,hudPalms_[1]?&*hudPalms_[1]:nullptr,hudPalms_[0]?&*hudPalms_[0]:nullptr,palms_[1]?&*palms_[1]:nullptr,palms_[0]?&*palms_[0]:nullptr):slide_.update(snapshot,palms_[1]?&*palms_[1]:nullptr,palms_[0]?&*palms_[0]:nullptr);reportSlide(update);
         if(fullReload&&update.event==SlideEvent::Failed){recover(snapshot,equipped);return;}
         if((wasBound||update.event==SlideEvent::Cancelled)&&!slide_.bound())checkedWeapon_=0;
         if(fullReload&&recovering_){recovering_=false;recoveryInterval_=0;spdlog::info("Reload recovered automatically weapon={:08X}",equipped.weaponFormId);}
@@ -654,7 +654,7 @@ void Runtime::frame(const rock::api::core::Snapshot& snapshot) {
     spdlog::info("Weapon reload ready: operatingColliders={} followers={} authoringFrame={}",targetCount,profile_->slideTracks.size(),binding.anchorKey);
     report(8,"slide grab and full follower motion ready");
     const bool fullReload=reload_.bound();
-    const auto update=fullReload?reload_.update(snapshot,slide_,pouchGrab_,hudPalms_[1]?&*hudPalms_[1]:nullptr,hudPalms_[0]?&*hudPalms_[0]:nullptr,palms_[1]?&*palms_[1]:nullptr,palms_[0]?&*palms_[0]:nullptr):slide_.update(snapshot);reportSlide(update);
+    const auto update=fullReload?reload_.update(snapshot,slide_,pouchGrab_,hudPalms_[1]?&*hudPalms_[1]:nullptr,hudPalms_[0]?&*hudPalms_[0]:nullptr,palms_[1]?&*palms_[1]:nullptr,palms_[0]?&*palms_[0]:nullptr):slide_.update(snapshot,palms_[1]?&*palms_[1]:nullptr,palms_[0]?&*palms_[0]:nullptr);reportSlide(update);
     if(fullReload&&update.event==SlideEvent::Failed){recover(snapshot,equipped);return;}
     if(fullReload&&recovering_){recovering_=false;recoveryInterval_=0;spdlog::info("Reload recovered automatically weapon={:08X}",equipped.weaponFormId);}
 }

@@ -729,7 +729,7 @@ int main(int argc,char** argv) {
                     for(int a=0;a<3;++a)hand.translate[a]=start.position[a]+u*stroke[a];
                 }
             };
-            const auto advance=[&]{++frame.sample.frameIndex;const auto e=probe.update(frame);assert(e.event!=SlideEvent::Failed);
+            const auto advance=[&]{++frame.sample.frameIndex;const auto e=probe.update(frame,nullptr,nullptr);assert(e.event!=SlideEvent::Failed);
                 if(probe.held()) {
                     assert(poseLease&&pose.hand==side&&pose.flags==2&&pose.fingerLocalTransformMask==0x7fff);
                     const auto& expected=profile.operatingFingers[side==Hand::Left?0:1];assert(expected.hand==side);
@@ -747,16 +747,16 @@ int main(int argc,char** argv) {
                 // A failed clear is retried before another grab can acquire.
                 ++gripSequence;grip=true;assert(probe.bind(profile,binding,std::span(&target,1))==Status::Ok);place(0);advance();
                 grip=false;refuseFingerClear=2;++frame.sample.frameIndex;
-                assert(probe.update(frame).event==SlideEvent::Failed&&poseLease);
+                assert(probe.update(frame,nullptr,nullptr).event==SlideEvent::Failed&&poseLease);
                 ++frame.sample.frameIndex;
-                assert(probe.update(frame).event==SlideEvent::Cancelled&&!poseLease);
+                assert(probe.update(frame,nullptr,nullptr).event==SlideEvent::Cancelled&&!poseLease);
                 assert(probe.clear().event!=SlideEvent::Failed);
                 // Magazine handoff replaces the same owner's slot. Releasing
                 // the old operating grab must not erase that new full pose.
                 ++gripSequence;grip=true;assert(probe.bind(profile,binding,std::span(&target,1))==Status::Ok);place(0);advance();
                 animation::HandVisualAuthorityRequest magazinePose;magazinePose.hand=side;magazinePose.flags=3;setPose(1,&magazinePose);
                 probe.yieldFingerPose(side);grip=false;++frame.sample.frameIndex;
-                assert(probe.update(frame).event!=SlideEvent::Failed&&poseLease&&pose.flags==3);
+                assert(probe.update(frame,nullptr,nullptr).event!=SlideEvent::Failed&&poseLease&&pose.flags==3);
                 probe.clear();assert(poseLease);clearPose(1,side);
             }
         }
