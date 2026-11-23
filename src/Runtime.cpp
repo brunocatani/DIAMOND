@@ -102,7 +102,7 @@ void Runtime::resolveForms() {
     if(!magazinePersistence_.installIdentityEvents()) {
         spdlog::error("Magazine inventory identity events unavailable; ammunition persistence disabled");
     }
-    forms_=nullptr;pack_=nullptr;reset();
+    forms_=nullptr;pack_=nullptr;forgetClaim();reset();
     auto* handler=RE::TESDataHandler::GetSingleton();if(!handler)return;
     if(!contentLoaded_) {
         const auto enabled=[&](std::string_view name){const auto* file=handler->LookupModByName(name);return file&&file->compileIndex!=0xff;};
@@ -261,7 +261,7 @@ void Runtime::prepareSave() {
     auto lock=magazinePersistence_.pauseFrames();
     if(magazinePersistence_.ready()&&!reload_.captureForSave(slide_))spdlog::warn("Pre-save ammunition sample no longer matches bound weapon; retaining its completed instance state");
 }
-void Runtime::prepareLoad() {auto lock=magazinePersistence_.pauseFrames();native_casing::resetMotion();reset();}
+void Runtime::prepareLoad() {auto lock=magazinePersistence_.pauseFrames();native_casing::resetMotion();forgetClaim();reset();}
 void Runtime::hideMagazineHUD() noexcept {
     for(unsigned i=0;i<2;++i){magazineCounter_.hide(i);native_magazine_hud::replace(i,0,false);}
 }
@@ -483,30 +483,43 @@ bool Runtime::pouchInput(const rock::api::core::Snapshot& frame) {
     pouchInside_=inside;pouchFree_=free;
     return pouchPress_.update(available,grab.held!=0,inside,pouchAvailable_);
 }
+// DIAMOND owns the whole state of a gun it keeps a record for: rounds, chamber,
+// magazine and action. The PAPER lease tells PAPER so, and PAPER then keeps
+// nothing of that gun. It is renewed for as long as that exact item is
+// equipped, through menus and provider interruptions, because one frame
+// without it hands the gun back to PAPER, which runs first in every frame. A
+// gun DIAMOND has never bound stays PAPER's until its first binding records
+// it, and one whose composition no variant fits goes back to PAPER.
 void Runtime::claimPhysicalReload(const rock::api::core::Snapshot& frame) {
     auto* player=RE::PlayerCharacter::GetSingleton();
     auto* data=player&&player->currentProcess?player->currentProcess->middleHigh:nullptr;
-    auto* item=data&&!data->equippedItems.empty()?data->equippedItems[0].item.object:nullptr;
-    const auto weapon=item?item->formID:0;
-    const auto pack=std::find_if(catalog_.begin(),catalog_.end(),[&](const auto& entry){return entry.forms.acceptsWeapon(weapon);});
-    rock::api::weapon::WeaponState published;
-    const bool fallback=checkedWeapon_&&!profile_&&
-        weapon_->getWeaponState(rock_.owner(),kReloadWeaponSlot,&published)==rock::api::Status::Ok&&
-        published.weaponFormId==weapon&&published.weaponGenerationKey==checkedWeapon_;
-    if(!nativeReady_||!magazinePersistence_.ready()||!frame.providerReady||frame.menuBlocking||frame.configBlocking||!weapon||pack==catalog_.end()||fallback) {
-        (void)physical_->clear(paperOwner_);return;
+    const auto* equipped=data&&!data->equippedItems.empty()?&data->equippedItems[0]:nullptr;
+    const ClaimItem item{equipped&&equipped->item.object?equipped->item.object->formID:0u,
+        equipped?reinterpret_cast<std::uintptr_t>(equipped->data.get()):0u,
+        equipped?reinterpret_cast<std::uintptr_t>(equipped->item.instanceData.get()):0u};
+    if(item!=claimItem_) {
+        claimItem_=item;claimKey_={};claimKeyRead_=claimDeclined_=false;
+        const auto pack=std::find_if(catalog_.begin(),catalog_.end(),[&](const auto& entry){return entry.forms.acceptsWeapon(item.form);});
+        claimPack_=item.form&&pack!=catalog_.end()?&*pack:nullptr;
     }
+    if(!nativeReady_||!magazinePersistence_.ready()||!claimPack_||claimDeclined_){(void)physical_->clear(paperOwner_);return;}
+    // A first binding gives the item its inventory ID, so read it again then.
+    if(!claimKey_.valid()&&(!claimKeyRead_||reload_.bound())){claimKey_=NativeReload::equippedKey(item.form);claimKeyRead_=true;}
+    if(!claimKey_.valid()||!magazinePersistence_.ammo().find(claimKey_)){(void)physical_->clear(paperOwner_);return;}
     paper::api::physical_reload::Request request;
-    request.weaponFormId=weapon;request.observedFrame=frame.sample.frameIndex;
+    request.weaponFormId=item.form;request.observedFrame=frame.sample.frameIndex;
     request.worldGeneration=frame.sample.worldGeneration;request.skeletonGeneration=frame.sample.skeletonGeneration;
     request.rockProviderGeneration=frame.sample.providerGeneration;
-    const bool manual=profile_&&pack_==&pack->pack?profile_->mechanism==Mechanism::ManualBolt:
-        !pack->pack.variants.empty()&&std::all_of(pack->pack.variants.begin(),pack->pack.variants.end(),
+    const auto& pack=claimPack_->pack;
+    const bool manual=profile_&&pack_==&pack?profile_->mechanism==Mechanism::ManualBolt:
+        !pack.variants.empty()&&std::all_of(pack.variants.begin(),pack.variants.end(),
             [](const auto& variant){return variant.profile.mechanism==Mechanism::ManualBolt;});
     if(manual)request.flags=static_cast<std::uint32_t>(paper::api::physical_reload::Flag::ManualCycle);
     const auto result=physical_->acquire(paperOwner_,&request);
-    if(result!=paper::api::Status::Ok)report(18,"early physical reload ownership unavailable");
+    if(result!=claimStatus_)spdlog::info("PAPER ownership weapon={:08X} unique={} status={}",item.form,claimKey_.unique,static_cast<unsigned>(result));
+    claimStatus_=result;
 }
+void Runtime::forgetClaim() noexcept {claimItem_={};claimPack_=nullptr;claimKey_={};claimKeyRead_=claimDeclined_=false;}
 void Runtime::frame(const rock::api::core::Snapshot& snapshot) {
     using namespace rock::api;
     if(resetPending_||cleanupPending_){clearMechanisms();resetPending_=false;if(cleanupPending_)return;}
@@ -561,6 +574,8 @@ void Runtime::frame(const rock::api::core::Snapshot& snapshot) {
         catalog_[selection.index].packId,catalog_[selection.ignored].packId,equipped.weaponFormId,catalog_[selection.index].packId);
     const int selected=selection.variant;
     if(selected<0){
+        // The gun goes back to PAPER until this item is equipped again.
+        claimDeclined_=claimItem_.form==equipped.weaponFormId;
         profile_=nullptr;checkedWeapon_=composition.weaponGenerationKey;checkedComposition_=composition.compositionSignature;checkedCollision_=partsSample.collisionGeneration;
         report(5,"no compatible magazine or moving-part configuration");
         spdlog::info("Reload admission rejected weapon={:08X} generation={} reason={} part={:08X}; nonmoving accessories are not selectors",equipped.weaponFormId,equipped.weaponGenerationKey,
@@ -571,6 +586,7 @@ void Runtime::frame(const rock::api::core::Snapshot& snapshot) {
         }
         recovering_=false;return;
     }
+    claimDeclined_=false;
     const auto* selectedWeapon=&catalog_[selection.index];pack_=&selectedWeapon->pack;forms_=&selectedWeapon->forms;
     profile_=&pack_->variants[static_cast<std::size_t>(selected)].profile;
     if(std::none_of(entries.begin(),entries.begin()+count,[&](const auto& e){return (e.flags&1)&&!(e.flags&2)&&e.omodFormId==forms_->variants[selected].receiver;})) {

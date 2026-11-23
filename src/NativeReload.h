@@ -34,6 +34,9 @@ namespace diamond {
         bool reserveRounds(std::uint32_t& rounds,std::uint32_t& perMagazine) const noexcept;
         static bool worldMagazine(std::uint32_t reference,std::uint32_t& base,rock::api::Transform& world,Point& center,float& radius) noexcept;
         static bool expireEmptyMagazine(MagazineAmmo&,std::uint32_t reference) noexcept;
+        // The equipped slot-0 item's identity, without giving it an inventory ID.
+        // Scans the inventory: call once per equipped item, not every frame.
+        static WeaponMagazineKey equippedKey(std::uint32_t weapon) noexcept;
         bool count(std::uint32_t weapon,std::uint32_t& output) const noexcept;
         bool fill(std::uint32_t weapon,std::uint32_t count) const noexcept;
         bool ejectChamber(std::uint32_t weapon,ChamberEjection,const ChamberEjectionPlacement* origin=nullptr) const noexcept;

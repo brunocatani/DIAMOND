@@ -290,6 +290,7 @@ bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags,const
     auto next=*state;next.mechanism=mechanism;next.rounds=rounds;next.flags=flags|(state->flags&ReserveSeparated);if(!next.valid())return false;*state=next;reserve::renew(scene_->weaponForm);return true;
 }
 bool NativeReload::ammunitionBound() const noexcept {return scene_&&ammo_&&ammo_->find(scene_->ammoKey);}
+WeaponMagazineKey NativeReload::equippedKey(std::uint32_t weapon) noexcept {return equippedMagazineKey(weapon,false);}
 void NativeReload::capturePresentation(const Profile& profile,std::span<const std::uint64_t> trackKeys,std::span<const parts::DriveTarget> drives) noexcept {
     if(!scene_||!ammunitionBound())return;
     auto& s=*scene_;auto* root=s.weaponRoot.get();if(!root)return;

@@ -34,6 +34,7 @@ namespace diamond {
         static void ROCK_CALL onFrame(const rock::api::core::Snapshot*,void*) noexcept;
         void frame(const rock::api::core::Snapshot&);
         void claimPhysicalReload(const rock::api::core::Snapshot&);
+        void forgetClaim() noexcept;
         void report(int state,const char* message);
         void reportSlide(const SlideUpdate& update);
         void clearMechanisms();
@@ -57,6 +58,17 @@ namespace diamond {
         void updateMagazineRest(const rock::api::core::Snapshot&);
         struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;std::string generatedPlugin;std::string packId;std::int64_t installed{};};
         std::vector<WeaponEntry> catalog_;
+        // The equipped slot-0 item the PAPER claim describes, by the native identity
+        // PAPER's lease binds. The pointers are compared, never dereferenced.
+        struct ClaimItem {
+            std::uint32_t form{};std::uintptr_t data{},instance{};
+            bool operator==(const ClaimItem&) const=default;
+        };
+        ClaimItem claimItem_{};
+        const WeaponEntry* claimPack_{};
+        WeaponMagazineKey claimKey_{};
+        bool claimKeyRead_{},claimDeclined_{};
+        paper::api::Status claimStatus_{paper::api::Status::Ok};
         std::filesystem::path contentPath_;
         bool contentLoaded_{};
         const SlidePack* pack_{};
