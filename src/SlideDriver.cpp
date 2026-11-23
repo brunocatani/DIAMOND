@@ -293,7 +293,8 @@ SlideUpdate SlideDriver::update(const core::Snapshot& frame,const Transform* lef
         const auto weaponFromWorld=inverse(anchor.world);
         for(const auto hand:{Hand::Left,Hand::Right}) {
             const auto* palm=hand==Hand::Left?leftPalm:rightPalm;
-            if(hand==firing_||!palm||!validTransform(*palm))continue;
+            grab::HandInteractionState state;
+            if(hand==firing_||!palm||!validTransform(*palm)||!api_.grab||api_.grab->getHandInteractionState(api_.owner,hand,&state)!=Status::Ok||!handoffAvailable(state,frame,hand))continue;
             const auto at=transformPoint(weaponFromWorld,position(*palm));
             for(const auto& point:*profile_->grabPoints)if(point.hands&(hand==Hand::Left?1u:2u))for(const auto& pose:reach) {
                 const auto target=transformPoint(pose,point.position);
@@ -315,7 +316,7 @@ SlideUpdate SlideDriver::update(const core::Snapshot& frame,const Transform* lef
         else if(rests)local=transform(payloadLoaded_?source.loadedRest:source.emptyRest);
         else if(deploy>0&&!source.grabPoses.empty()) {
             const auto stowed=sampleMechanism(*profile_,track,pull,motion_.closingPath(),fired_);
-            local=transform(interpolate(stowed,sampleGrabPose(*profile_,track,pull),deploy));
+            local=transform(swing(stowed,sampleGrabPose(*profile_,track,pull),deploy));
             // A shot still moves a deployed handle that rides the bolt: its
             // firing motion, taken relative to the stowed pose, carries over.
             if(fireSeconds_>=0&&!source.payload)local=compose(compose(transform(sampleMechanism(*profile_,track,pull,motion_.closingPath(),fired_,fireSeconds_)),inverse(transform(stowed))),local);

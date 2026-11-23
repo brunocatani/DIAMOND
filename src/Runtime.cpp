@@ -89,7 +89,7 @@ bool Runtime::connect() {
     if(core->registerFrameCallback(rock_.owner(),&onFrame,this,&callback_)!=Status::Ok){
         (void)paper_.close();paperOwner_=0;physical_=nullptr;magazineRock_.close();rock_.close();return false;
     }
-    slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,animation_});
+    slide_.connect({rock_.owner(),paperOwner_,parts_,hands_,weapon_,input_,physical_,false,animation_,grab_});
     casingReady_=native_casing::install();
     nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,magazineParts,hands_,weapon_,input_,physical_,false,animation_},input_,animation_,grab_,storage_,&magazinePersistence_.ammo(),magazineRock_.owner(),authoredHands_,collision_});
     magazineHands_.connect(rock_.owner(),grab_,hands_,animation_);

@@ -3,6 +3,7 @@
 #include <ROCK/Core.h>
 #include <ROCK/Hands.h>
 #include <ROCK/Animation.h>
+#include <ROCK/Grab.h>
 #include <ROCK/Input.h>
 #include <ROCK/Weapon.h>
 #include <ROCK/WeaponParts.h>
@@ -20,6 +21,7 @@ namespace diamond {
         const paper::api::physical_reload::Api* paper{};
         bool externalControl{};
         const rock::api::animation::Api* animation{};
+        const rock::api::grab::Api* grab{};
     };
     struct SlideBinding {
         std::uint64_t generation{},anchorKey{};
@@ -40,8 +42,9 @@ namespace diamond {
         void connect(SlideServices services) noexcept {api_=services;}
         rock::api::Status bind(const Profile& profile,const SlideBinding& binding,
             std::span<const rock::api::weaponparts::Target> targets) noexcept;
-        // The palms are this frame's palm anchors, null when unknown. A free
-        // palm near a folding handle's grab point presents the handle deployed.
+        // The palms are this frame's palm anchors, null when unknown. The palm
+        // of a free hand near a folding handle's grab point presents the
+        // handle deployed; a hand that grips or holds anything does not.
         SlideUpdate update(const rock::api::core::Snapshot& frame,const rock::api::Transform* leftPalm,const rock::api::Transform* rightPalm);
         SlideUpdate clear() noexcept;
         bool suspend() noexcept {return releaseControl()==0;}

@@ -205,4 +205,36 @@ Pose interpolate(const Pose& a,const Pose& b,float weight) {
     norm=std::sqrt(norm);for(auto& q:result.quaternion)q/=norm;
     return result;
 }
+Pose swing(const Pose& a,const Pose& b,float weight) {
+    using Quaternion=std::array<float,4>;using Vector=std::array<float,3>;
+    const auto multiply=[](const Quaternion& p,const Quaternion& q){
+        return Quaternion{p[3]*q[0]+p[0]*q[3]+p[1]*q[2]-p[2]*q[1],p[3]*q[1]-p[0]*q[2]+p[1]*q[3]+p[2]*q[0],
+            p[3]*q[2]+p[0]*q[1]-p[1]*q[0]+p[2]*q[3],p[3]*q[3]-p[0]*q[0]-p[1]*q[1]-p[2]*q[2]};
+    };
+    const auto cross=[](const Vector& p,const Vector& q){return Vector{p[1]*q[2]-p[2]*q[1],p[2]*q[0]-p[0]*q[2],p[0]*q[1]-p[1]*q[0]};};
+    const auto rotate=[&](const Quaternion& q,const Vector& v){
+        const Vector axis{q[0],q[1],q[2]};auto t=cross(axis,v);for(auto& value:t)value*=2;const auto u=cross(axis,t);
+        return Vector{v[0]+q[3]*t[0]+u[0],v[1]+q[3]*t[1]+u[1],v[2]+q[3]*t[2]+u[2]};
+    };
+    auto turn=multiply(b.quaternion,{-a.quaternion[0],-a.quaternion[1],-a.quaternion[2],a.quaternion[3]});
+    if(turn[3]<0)for(auto& value:turn)value=-value;
+    const float sine=std::sqrt(turn[0]*turn[0]+turn[1]*turn[1]+turn[2]*turn[2]);
+    if(sine<1e-4f)return interpolate(a,b,weight);
+    const Vector axis{turn[0]/sine,turn[1]/sine,turn[2]/sine};
+    const float angle=2*std::atan2(sine,turn[3]);
+    // b.position = turn(a.position) + shift. The part of shift along the axis
+    // is the slide; the rest fixes the axis in space at centre.
+    const auto turned=rotate(turn,a.position);
+    Vector across;float along=0;
+    for(int i=0;i<3;++i){across[i]=b.position[i]-turned[i];along+=across[i]*axis[i];}
+    for(int i=0;i<3;++i)across[i]-=along*axis[i];
+    const auto side=cross(axis,across);const float cotangent=1/std::tan(angle/2);
+    Vector arm;for(int i=0;i<3;++i)arm[i]=a.position[i]-.5f*(across[i]+cotangent*side[i]);
+    const float half=weight*angle/2,part=std::sin(half);
+    const Quaternion partial{part*axis[0],part*axis[1],part*axis[2],std::cos(half)};
+    const auto swung=rotate(partial,arm);
+    Pose result;result.scale=a.scale+weight*(b.scale-a.scale);result.quaternion=multiply(partial,a.quaternion);
+    for(int i=0;i<3;++i)result.position[i]=a.position[i]-arm[i]+swung[i]+weight*along*axis[i];
+    return result;
+}
 }

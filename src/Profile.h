@@ -108,6 +108,10 @@ namespace diamond {
     // Samples the authoring curve directly; pull=0 closed, pull=1 fully open.
     Pose sampleSlide(const Profile& profile,std::uint32_t track,float pull);
     Pose interpolate(const Pose&,const Pose&,float);
+    // One rigid motion from the first pose to the second: a turn about a fixed
+    // axis plus a slide along it. A part whose node origin is away from its
+    // hinge stays on the hinge's arc, where interpolate would carry it off.
+    Pose swing(const Pose&,const Pose&,float);
     Pose sampleMechanism(const Profile&,std::uint32_t track,float pull,bool closing,bool fired,float fireSeconds=-1);
     SlidePack parseWeaponPack(std::string_view json);
 }

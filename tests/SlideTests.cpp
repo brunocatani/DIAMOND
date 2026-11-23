@@ -58,6 +58,11 @@ Status ROCK_CALL results(OwnerToken owner,std::uint32_t,parts::DriveResult* out,
     return Status::Ok;
 }
 const Transform* leftPalm{};
+bool gripping{};
+Status ROCK_CALL handState(OwnerToken,Hand hand,grab::HandInteractionState* out) noexcept {
+    *out={};out->hand=hand;out->flags=1|(gripping?1u<<23:0u);out->frameIndex=frame.sample.frameIndex;
+    out->worldGeneration=frame.sample.worldGeneration;out->skeletonGeneration=frame.sample.skeletonGeneration;out->providerGeneration=frame.sample.providerGeneration;return Status::Ok;
+}
 diamond::SlideUpdate step(diamond::SlideDriver& driver){++frame.sample.frameIndex;return driver.update(frame,leftPalm,nullptr);}
 float difference(const Transform& a,const Transform& b){float max=0;for(int i=0;i<9;++i)max=std::max(max,std::abs(a.rotate[i]-b.rotate[i]));for(int i=0;i<3;++i)max=std::max(max,std::abs(a.translate[i]-b.translate[i]));return std::max(max,std::abs(a.scale-b.scale));}
 diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& point){
@@ -190,7 +195,8 @@ int main(int argc,char** argv) {
     input::Api inputApi{};inputApi.setReloadGesture=&suppress;inputApi.clearReloadGesture=&clearInput;
     inputApi.getSample=[](OwnerToken,Sample* out) noexcept { *out={};out->frameIndex=frame.sample.frameIndex;out->worldGeneration=frame.sample.worldGeneration;out->skeletonGeneration=frame.sample.skeletonGeneration;out->providerGeneration=frame.sample.providerGeneration;return Status::Ok;};
     paper::api::physical_reload::Api paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;
-    diamond::SlideDriver driver;driver.connect({1,2,&partsApi,&handsApi,&weaponApi,&inputApi,&paperApi});
+    grab::Api grabApi{};grabApi.getHandInteractionState=&handState;
+    diamond::SlideDriver driver;driver.connect({1,2,&partsApi,&handsApi,&weaponApi,&inputApi,&paperApi,false,nullptr,&grabApi});
     frame.providerReady=frame.frikSkeletonReady=1;frame.sample.worldGeneration=1;frame.sample.skeletonGeneration=2;frame.sample.providerGeneration=3;
     frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     frame.deltaSeconds=1.f/90;
@@ -328,8 +334,22 @@ int main(int argc,char** argv) {
     };
     checkDeployed(0);pullTo(.5f);step(driver);checkDeployed(.5f);
     held=false;for(int i=0;i<40;++i)step(driver);assert(!driver.held());driver.clear();
+    // A handle whose node origin is away from its hinge turns about the hinge:
+    // the hinge point stays put through the whole blend.
+    {
+        const diamond::Point hinge{4,-2,1};const diamond::Pose shut{{20,5,3},{0,0,0,1},1};
+        diamond::Pose open{{},{0,0,.70710678f,.70710678f},1};
+        const auto arm=quaternionPoint({{},open.quaternion,1},{shut.position[0]-hinge[0],shut.position[1]-hinge[1],shut.position[2]-hinge[2]});
+        for(int i=0;i<3;++i)open.position[i]=hinge[i]+arm[i];
+        const diamond::Point hingeInHandle{hinge[0]-shut.position[0],hinge[1]-shut.position[1],hinge[2]-shut.position[2]};
+        for(const float weight:{0.f,.25f,.5f,.75f,1.f}){
+            const auto at=quaternionPoint(diamond::swing(shut,open,weight),hingeInHandle);
+            for(int i=0;i<3;++i)assert(std::abs(at[i]-hinge[i])<.001f);
+        }
+        assert(std::abs(diamond::swing(shut,open,1).position[0]-open.position[0])<.001f);
+    }
     // A free palm at the handle's grab point deploys it before it is taken;
-    // away from the point the handle stays stowed.
+    // away from the point, or on a hand that grips something, it stays stowed.
     auto reaching=folding;reaching.mechanism=diamond::Mechanism::ReciprocatingBolt;
     reaching.grabPoints=std::vector<diamond::Profile::GrabPoint>{{"tab","tab",{point[0],point[1],point[2]},1,3}};
     partsApi.setGrabPoints=[](OwnerToken,std::uint32_t,const parts::GrabPoint*,std::uint32_t) noexcept {return Status::Ok;};
@@ -341,9 +361,10 @@ int main(int argc,char** argv) {
     const auto deployedHandle=diamond::transform(diamond::sampleGrabPose(reaching,reaching.slideTrack,0));
     const auto tab=diamond::transformPoint(authorWorld,diamond::transformPoint(deployedHandle,point));
     auto palm=diamond::identityTransform();std::copy(tab.begin(),tab.end(),palm.translate);leftPalm=&palm;
+    const auto stowedHandle=diamond::compose(authorInRoot,diamond::transform(diamond::sampleSlide(reaching,reaching.slideTrack,0)));
     step(driver);assert(difference(handleDrive(),diamond::compose(authorInRoot,deployedHandle))<.003f);
-    palm.translate[0]+=100;step(driver);
-    assert(difference(handleDrive(),diamond::compose(authorInRoot,diamond::transform(diamond::sampleSlide(reaching,reaching.slideTrack,0))))<.003f);
+    gripping=true;step(driver);assert(difference(handleDrive(),stowedHandle)<.003f);gripping=false;
+    palm.translate[0]+=100;step(driver);assert(difference(handleDrive(),stowedHandle)<.003f);
     leftPalm=nullptr;driver.clear();paperLease=false;
     std::cout<<"PASS: full Glock stroke and independent barrel rotation/translation, moving weapon coordinates, spring return, provider/priority/tracking failures and cleanup\n";
 }

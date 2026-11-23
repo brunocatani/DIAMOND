@@ -16,16 +16,6 @@ bool retryMagazine(Status s){return s==Status::TargetUnavailable||s==Status::Gen
 bool handMatches(const hands::HandFrame& h,const core::Snapshot& f) {
     return (h.flags&1)&&h.sample.frameIndex==f.sample.frameIndex&&h.sample.worldGeneration==f.sample.worldGeneration&&h.sample.skeletonGeneration==f.sample.skeletonGeneration&&h.sample.providerGeneration==f.sample.providerGeneration&&validTransform(h.transform);
 }
-bool handoffAvailable(const grab::HandInteractionState& h,const core::Snapshot& f,Hand side) {
-    constexpr auto occupied=(1u<<5)|(1u<<6)|(1u<<7)|(1u<<8)|(1u<<10)|(1u<<12)|(1u<<13)|(1u<<14)|(1u<<22)|(1u<<23);
-    // ROCK permits ForceGrab from SelectedClose/SelectedFar. Those snapshots
-    // have LooseObject set even though no object is held; a pouch's stricter
-    // idle-only supply test would strand the handoff next to its own magazine.
-    return h.hand==side&&(h.flags&1)&&!(h.flags&occupied)&&!h.heldBodyCount&&
-        (h.phase==grab::HandInteractionPhase::Idle||h.phase==grab::HandInteractionPhase::Touching||h.phase==grab::HandInteractionPhase::Selecting)&&
-        h.worldGeneration==f.sample.worldGeneration&&h.skeletonGeneration==f.sample.skeletonGeneration&&h.providerGeneration==f.sample.providerGeneration&&
-        h.frameIndex<=f.sample.frameIndex&&f.sample.frameIndex-h.frameIndex<=1;
-}
 }
 bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& binding,std::span<const weaponparts::Source> sources,const SoundProfile* sounds,bool openBolt,Mechanism mechanism) {
     if(!clear())return false;
