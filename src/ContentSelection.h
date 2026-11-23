@@ -10,8 +10,8 @@ struct ContentSelection {std::size_t index{};int variant{-1};bool ambiguous{};st
 // Range entries expose their resolved forms. Reuse the existing concrete
 // composition admission, without allocating.
 template<class Range>
-ContentSelection selectContentVariant(const Range& catalog,const rock::api::weapon::WeaponCompositionStateV1& state,
-    std::span<const rock::api::weapon::WeaponCompositionEntryV1> parts,CompatiblePart compatible=nullptr) noexcept {
+ContentSelection selectContentVariant(const Range& catalog,const rock::api::weapon::CompositionState& state,
+    std::span<const rock::api::weapon::CompositionEntry> parts,CompatiblePart compatible=nullptr) noexcept {
     ContentSelection result;
     for(std::size_t i=0;i<catalog.size();++i) {
         AdmissionDiagnostic diagnostic;

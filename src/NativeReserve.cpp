@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "NativeReserve.h"
+#include <RPS/Runtime/HookChain.h>
 #include <Windows.h>
 #include <atomic>
 #include <cstring>
@@ -90,14 +91,17 @@ bool install() {
         std::memcmp(reinterpret_cast<void*>(base+0x3E3750),counter,sizeof(counter))||
         std::memcmp(reinterpret_cast<void*>(base+0xE05BA0),getter,sizeof(getter)))return false;
     // Native RemoveItem's HUD aggregation call, not the global message queue.
+    // PAPER hooks the same call for its live rounds; chain through it.
     const auto messageSite=base+0x3E1D74;
-    constexpr std::uint8_t messageSignature[]{0x44,0x8b,0x44,0x24,0x64,0x49,0x8b,0x14,0x24,0x48,0x8d,0x4d,0xf0,0xe8,0xa7,0x95,0x71,0};
-    if(std::memcmp(reinterpret_cast<void*>(messageSite-13),messageSignature,sizeof(messageSignature))){spdlog::error("Magazine debit notification hook qualification failed");return false;}
+    constexpr std::uint8_t messageSetup[]{0x44,0x8b,0x44,0x24,0x64,0x49,0x8b,0x14,0x24,0x48,0x8d,0x4d,0xf0};
+    const auto messageTarget=RPS::Runtime::HookChain::resolveCall(messageSite,base+0xAFB320);
+    if(!messageTarget||std::memcmp(reinterpret_cast<void*>(messageSite-13),messageSetup,sizeof(messageSetup))){spdlog::error("Magazine debit notification hook qualification failed");return false;}
+    std::array<std::uint8_t,5> messageBytes{};std::memcpy(messageBytes.data(),reinterpret_cast<void*>(messageSite),5);
     original=reinterpret_cast<Consume>(base+0xE4EF20);
-    originalRemovedMessage=reinterpret_cast<RemovedMessage>(base+0xAFB320);
-    auto& trampoline=F4SE::GetTrampoline();if(trampoline.free_size()<28){original=nullptr;originalRemovedMessage=nullptr;return false;}
-    try {trampoline.write_call<5>(site,&consumeInventory);trampoline.write_call<5>(messageSite,&removedMessage);}
-    catch(...) {REL::safe_write(site,signature+6,5);REL::safe_write(messageSite,messageSignature+13,5);original=nullptr;originalRemovedMessage=nullptr;spdlog::error("Magazine reserve hook installation failed");return false;}
+    auto& trampoline=F4SE::GetTrampoline();if(trampoline.free_size()<28){original=nullptr;return false;}
+    try {trampoline.write_call<5>(site,&consumeInventory);originalRemovedMessage=reinterpret_cast<RemovedMessage>(trampoline.write_call<5>(messageSite,&removedMessage));}
+    catch(...) {REL::safe_write(site,signature+6,5);REL::safe_write(messageSite,messageBytes.data(),5);original=nullptr;originalRemovedMessage=nullptr;spdlog::error("Magazine reserve hook installation failed");return false;}
+    spdlog::info("Magazine debit notification call {} {}",RPS::Runtime::HookChain::originName(messageTarget.origin),messageTarget.owner);
     spdlog::info("Magazine debit notifications suppressed for scoped inventory withdrawals; stash notifications retained");
     spdlog::info("Magazine reserve accounting installed: native loaded-count retained, prepaid inventory consumption excluded");return true;
 }

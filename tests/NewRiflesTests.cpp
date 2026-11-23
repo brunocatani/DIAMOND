@@ -20,14 +20,14 @@ void verifyThanatosComposition(const SlidePack& pack,const std::filesystem::path
         runtime.magazineAttachPoint=resolve(pack.magazineAttachPoint);
         for(const auto& key:pack.magazineCollections)runtime.magazineCollections.push_back(resolve(key));
         for(const auto& variant:pack.variants)runtime.variants.push_back({resolve(variant.receiver),resolve(variant.magazine)});
-        std::vector<rock::api::weapon::WeaponCompositionEntryV1> entries;
+        std::vector<rock::api::weapon::CompositionEntry> entries;
         for(const auto& saved:capture.at("entries")) {
-            rock::api::weapon::WeaponCompositionEntryV1 entry;
+            rock::api::weapon::CompositionEntry entry;
             entry.omodFormId=remap(saved.at("omod"));entry.attachPointFormId=remap(saved.at("attachPoint"));entry.flags=saved.at("flags");entries.push_back(entry);
         }
         assert(entries.size()==18&&remap(capture.at("weapon"))==runtime.weapon);
         const auto select=[&](const auto& resolved,const auto& values) {
-            rock::api::weapon::WeaponCompositionStateV1 state;
+            rock::api::weapon::CompositionState state;
             state.weaponFormId=runtime.weapon;state.weaponGenerationKey=73;state.entryCount=static_cast<std::uint32_t>(values.size());
             return selectSlideVariant(resolved,state,values);
         };

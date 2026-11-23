@@ -14,12 +14,12 @@ int main(int argc,char** argv) {
     if(argc==2&&std::string_view(argv[1])=="--authored-helpers") {
         const auto path=diamond::authoredRuntimePath("Weapon/WeaponMagazine/WeaponMagazineChild1","Mag/WeaponMagazine/WeaponMagazineHelper/WeaponMagazineChild1");
         assert(path=="Weapon/WeaponMagazine/WeaponMagazineHelper/WeaponMagazineChild1");
-        std::array<weaponparts::SourceV1,5> nodes{};const char* names[]={"Weapon","P-Mag","WeaponMagazine","WeaponMagazineHelper","WeaponMagazineChild1"};
+        std::array<weaponparts::Source,5> nodes{};const char* names[]={"Weapon","P-Mag","WeaponMagazine","WeaponMagazineHelper","WeaponMagazineChild1"};
         for(std::size_t i=0;i<nodes.size();++i){nodes[i].sourceKey=i+1;nodes[i].parentKey=i;nodes[i].weaponGenerationKey=77;std::strcpy(nodes[i].name,names[i]);}
         assert(!diamond::resolveSource("Weapon/WeaponMagazine/WeaponMagazineChild1",123,77,nodes));
         assert(diamond::resolveSource(path,123,77,nodes)==5);
         nodes[4].parentKey=2;assert(!diamond::resolveSource(path,123,77,nodes));nodes[4].parentKey=4;
-        auto duplicate=std::vector<weaponparts::SourceV1>(nodes.begin(),nodes.end());duplicate.push_back(nodes.back());duplicate.back().sourceKey=6;
+        auto duplicate=std::vector<weaponparts::Source>(nodes.begin(),nodes.end());duplicate.push_back(nodes.back());duplicate.back().sourceKey=6;
         assert(!diamond::resolveSource(path,123,77,duplicate));
         assert(diamond::authoredRuntimePath("Weapon/WeaponBolt","Scene Root/WeaponBolt")=="Weapon/WeaponBolt");
         assert(diamond::authoredRuntimePath("Weapon/OtherBone/WeaponMagazineChild1","Mag/WeaponMagazine/WeaponMagazineHelper/WeaponMagazineChild1")=="Weapon/OtherBone/WeaponMagazineChild1");
@@ -28,7 +28,7 @@ int main(int argc,char** argv) {
     if(argc==2&&std::string_view(argv[1])=="--magazine-spare-mount") {
         // Hierarchy observed for all four G3 records in the 2026-10-09 run.
         for(const auto form:{0x28000800u,0x2800109fu,0x28002092u,0x280037a8u}) {
-            std::array<weaponparts::SourceV1,6> sources{};
+            std::array<weaponparts::Source,6> sources{};
             const char* names[]={"Weapon","","P-Receiver","P-Mag","WeaponOptics2","Optics2Helper"};
             for(std::size_t i=0;i<sources.size();++i) {
                 sources[i].sourceKey=i+1;sources[i].parentKey=i;sources[i].weaponGenerationKey=77;
@@ -54,7 +54,7 @@ int main(int argc,char** argv) {
             assert(!diamond::resolveSource(path,form,77,sources));
             std::strcpy(sources[3].name,"P-Mag");
             assert(!diamond::resolveSource("Weapon/Optics2Helper",form,77,sources));
-            auto ambiguous=std::vector<weaponparts::SourceV1>(sources.begin(),sources.end());
+            auto ambiguous=std::vector<weaponparts::Source>(sources.begin(),sources.end());
             auto duplicate=sources.back();duplicate.sourceKey=7;ambiguous.push_back(duplicate);
             assert(!diamond::resolveSource(path,form,77,ambiguous,&absent)&&!absent);
         }
@@ -69,8 +69,8 @@ int main(int argc,char** argv) {
         resolved.standardReceiver=0x24000000|pack.standardReceiver.localId;
         for(const auto& v:pack.variants)resolved.variants.push_back({0x24000000|v.receiver.localId,0x24000000|v.magazine.localId,0});
         for(const auto& key:pack.embeddedMagazineReceivers)resolved.embeddedMagazineReceivers.push_back(0x24000000|key.localId);
-        weapon::WeaponCompositionStateV1 state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=6597056011711789231ull;state.entryCount=3;
-        std::array<weapon::WeaponCompositionEntryV1,3> entries{};
+        weapon::CompositionState state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=6597056011711789231ull;state.entryCount=3;
+        std::array<weapon::CompositionEntry,3> entries{};
         entries[0].omodFormId=0x2400c7b7;entries[0].attachPointFormId=0x24004;entries[0].flags=13;
         entries[1].omodFormId=0x2400c7d7;entries[1].attachPointFormId=0x5d4d7;entries[1].flags=13;
         entries[2].omodFormId=0x2400c82d;entries[2].attachPointFormId=0x24017217;entries[2].flags=5;
@@ -88,11 +88,11 @@ int main(int argc,char** argv) {
     for(const auto& v:pack.variants)resolved.variants.push_back({0x1c000000|v.receiver.localId,0x1c000000|v.magazine.localId});
     // Actual failed 13:58 composition: Hair Trigger receiver + 22-round magazine
     // and the verified Glock Pack ACRO sight. This previously rejected 081E.
-    std::vector<weapon::WeaponCompositionEntryV1> observed;
+    std::vector<weapon::CompositionEntry> observed;
     for(const auto form:{0x1c0026e8u,0x1c000fa8u,0x1c000f9eu,0x1c000f9fu,0x1c000fa5u,0xfe00d81eu,0x1c00bed0u,0x1c001f41u,0x1c003db2u,0x1c006b31u}) {
-        weapon::WeaponCompositionEntryV1 entry;entry.omodFormId=form;entry.flags=1;observed.push_back(entry);
+        weapon::CompositionEntry entry;entry.omodFormId=form;entry.flags=1;observed.push_back(entry);
     }
-    weapon::WeaponCompositionStateV1 observedState;observedState.weaponFormId=resolved.weapon;observedState.weaponGenerationKey=123;observedState.entryCount=static_cast<std::uint32_t>(observed.size());
+    weapon::CompositionState observedState;observedState.weaponFormId=resolved.weapon;observedState.weaponGenerationKey=123;observedState.entryCount=static_cast<std::uint32_t>(observed.size());
     const auto observedVariant=diamond::selectSlideVariant(resolved,observedState,observed);assert(observedVariant>=0);
     assert(resolved.variants[observedVariant].receiver==0x1c000fa8&&resolved.variants[observedVariant].magazine==0x1c000fa5);
     auto sparse=resolved;sparse.variants={resolved.variants[observedVariant]};
@@ -115,25 +115,25 @@ int main(int argc,char** argv) {
     for(const auto& snapshot:captured["snapshots"]) {
         // Exact source keys, parents, names and body IDs from the failed 20:45
         // session. Both initial equip and re-equip have the native wrappers.
-        std::vector<weaponparts::SourceV1> sources;
+        std::vector<weaponparts::Source> sources;
         for(const auto& entry:snapshot) {
-            weaponparts::SourceV1 source;source.sourceKey=entry["key"];source.parentKey=entry["parent"];source.bodyId=entry["body"];source.weaponGenerationKey=123;
+            weaponparts::Source source;source.sourceKey=entry["key"];source.parentKey=entry["parent"];source.bodyId=entry["body"];source.weaponGenerationKey=123;
             const auto name=entry["name"].get<std::string>();assert(name.size()<sizeof(source.name));std::strcpy(source.name,name.c_str());sources.push_back(source);
         }
         const auto indexOf=[&](const char* name){const auto found=std::find_if(sources.begin(),sources.end(),[&](const auto& s){return std::strcmp(s.name,name)==0;});assert(found!=sources.end());return static_cast<std::size_t>(found-sources.begin());};
         const auto bolt=indexOf("WeaponBolt"),barrel=indexOf("WeaponExtra1"),mount=indexOf("P-Receiver"),instance=indexOf("Weapon  (1C000F9B)"),frame=indexOf("Weapon");
         for(std::size_t n=0;n<pack.variants.size();++n) {
             const auto& v=pack.variants[n];const auto& p=v.profile;
-            std::vector<weapon::WeaponCompositionEntryV1> entries;
-            for(const auto& mod:p.mods){weapon::WeaponCompositionEntryV1 e;e.omodFormId=0x1c000000|mod.localId;e.flags=1;entries.push_back(e);}
-            weapon::WeaponCompositionStateV1 state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=123;state.entryCount=static_cast<std::uint32_t>(entries.size());
+            std::vector<weapon::CompositionEntry> entries;
+            for(const auto& mod:p.mods){weapon::CompositionEntry e;e.omodFormId=0x1c000000|mod.localId;e.flags=1;entries.push_back(e);}
+            weapon::CompositionState state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=123;state.entryCount=static_cast<std::uint32_t>(entries.size());
             assert(diamond::selectSlideVariant(resolved,state,entries)==static_cast<int>(n));
             const auto bind=[&](const auto& catalog,std::uint64_t generation=123){return diamond::bindSlideSources(p,resolved.weapon,generation,catalog);};
             const auto binding=bind(sources);
             assert(binding.status==diamond::SourceBindingStatus::Ready&&binding.anchor==sources[frame].sourceKey&&binding.count==4);
             std::set<std::string> targetNames;
             for(const auto& target:std::span(binding.targets).first(binding.count)) {
-                assert(target.grabMode==weaponparts::WeaponPartGrabModeV1::AttachOnly&&target.groupId==1&&target.flags==258);
+                assert(target.grabMode==weaponparts::GrabMode::AttachOnly&&target.groupId==1&&target.flags==258);
                 const auto node=std::find_if(sources.begin(),sources.end(),[&](const auto& s){return s.sourceKey==target.sourceKey;});
                 assert(node!=sources.end()&&node->bodyId==target.bodyId);targetNames.insert(node->name);
             }
@@ -150,7 +150,7 @@ int main(int argc,char** argv) {
             assert(bind(rejected).status==diamond::SourceBindingStatus::MissingPart);
             rejected=sources;std::strcpy(rejected[mount].name,"UnexpectedMount");
             assert(bind(rejected).status==diamond::SourceBindingStatus::MissingPart);
-            weapon::WeaponCompositionEntryV1 extra;extra.omodFormId=0x1cffffff;extra.flags=1;entries.push_back(extra);++state.entryCount;
+            weapon::CompositionEntry extra;extra.omodFormId=0x1cffffff;extra.flags=1;entries.push_back(extra);++state.entryCount;
             assert(diamond::selectSlideVariant(resolved,state,entries)==static_cast<int>(n));
             entries.back().attachPointFormId=resolved.magazineAttachPoint;entries.back().flags|=4;assert(diamond::selectSlideVariant(resolved,state,entries)==-1);
             entries.back().flags|=2;assert(diamond::selectSlideVariant(resolved,state,entries)==static_cast<int>(n));

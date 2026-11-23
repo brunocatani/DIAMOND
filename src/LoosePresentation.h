@@ -1,9 +1,9 @@
 #pragma once
 #include "MagazineAmmo.h"
-#include <ROCK/WeaponPartsV1_7.h>
+#include <ROCK/WeaponParts.h>
 namespace F4SE {class SerializationInterface;}
 namespace diamond::loose_presentation {
-    namespace contract=rock::api::weaponparts::v1_7;
+    namespace contract=rock::api::weaponparts;
     void connect(const contract::Api*,rock::api::OwnerToken);
     void publish(WeaponMagazineKey,const contract::ItemState&);
     void move(WeaponMagazineKey,WeaponMagazineKey);

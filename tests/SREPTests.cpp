@@ -42,16 +42,16 @@ int main(int argc,char** argv) {
             }
             const auto fire=transform(sampleMechanism(p,p.slideTrack,0,false,false,p.fireDuration*.25f));
             if(p.mechanism==Mechanism::ChargingHandle)for(int a=0;a<3;++a)assert(std::abs(fire.translate[a]-closed.translate[a])<.0001f);
-            std::vector<weapon::WeaponCompositionEntryV1> entries(2);
+            std::vector<weapon::CompositionEntry> entries(2);
             entries[0].omodFormId=form(v.receiver);entries[1].omodFormId=form(v.magazine);for(auto& e:entries)e.flags=5;
             entries[1].attachPointFormId=resolved.magazineAttachPoint;
-            weapon::WeaponCompositionStateV1 state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=7;state.entryCount=2;
+            weapon::CompositionState state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=7;state.entryCount=2;
             assert(selectSlideVariant(resolved,state,entries)==int(i));
             entries[0].omodFormId=0x18abcdef;
             // An unknown receiver uses the anchor curve (owner, 2026-10-08).
             if(v.receiver!=v.magazine)assert(selectSlideVariant(resolved,state,entries)>=0);
             entries[0].omodFormId=form(v.receiver);
-            weapon::WeaponCompositionEntryV1 blocked;blocked.omodFormId=resolved.blockedMods.front();blocked.flags=5;
+            weapon::CompositionEntry blocked;blocked.omodFormId=resolved.blockedMods.front();blocked.flags=5;
             entries.push_back(blocked);state.entryCount=3;assert(selectSlideVariant(resolved,state,entries)<0);
         }
         for(const auto& m:mags) {
@@ -63,10 +63,10 @@ int main(int argc,char** argv) {
         // An embedded SMG body takes authority over an unequipped legacy mag
         // choice retained in composition; it must never select rifle geometry.
         for(const auto receiver:resolved.embeddedMagazineReceivers) {
-            std::array<weapon::WeaponCompositionEntryV1,2> entries{};
+            std::array<weapon::CompositionEntry,2> entries{};
             entries[0].omodFormId=receiver;entries[1].omodFormId=0x1800c7aa;for(auto& e:entries)e.flags=5;
             entries[1].attachPointFormId=resolved.magazineAttachPoint;
-            weapon::WeaponCompositionStateV1 state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=7;state.entryCount=2;
+            weapon::CompositionState state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=7;state.entryCount=2;
             const auto found=selectSlideVariant(resolved,state,entries);assert(found>=0&&resolved.variants[found].magazine==receiver);
         }
     }

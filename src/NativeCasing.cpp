@@ -1,9 +1,10 @@
 #include "PCH.h"
 #include "NativeCasing.h"
+#include <RPS/Runtime/HookChain.h>
 #include "LiveRoundMotion.h"
 #include "SlideMotion.h"
 #include <ROCK/Core.h>
-#include <ROCK/GrabV1_3.h>
+#include <ROCK/Grab.h>
 #include <Windows.h>
 #include <intrin.h>
 #include <atomic>
@@ -17,7 +18,10 @@
 namespace diamond::native_casing {
 namespace {
     using Eject=void(*)(RE::TESObjectREFR*,const void*,std::uint32_t);
-    Eject original{};
+    // original: the eject function's entry, so ROCK's casing hook still runs.
+    // eventCall: what the handler's call reached before ours (the entry, or
+    // another plugin's detour of that call).
+    Eject original{},eventCall{};
     using Debris=void*(*)(void*,RE::TESObjectCELL*,float,const char*,RE::TESObjectREFR*,
         const RE::NiPoint3*,const RE::NiMatrix3*,const RE::NiPoint3*,const RE::NiPoint3*,float,bool,bool,bool);
     Debris debris{};
@@ -199,18 +203,20 @@ namespace {
         const auto remaining=static_cast<std::int32_t>(deadline-GetTickCount());
         const auto* weapon=instance?*static_cast<RE::TESForm* const*>(instance):nullptr;
         if(form&&remaining>0&&remaining<=250&&actor==RE::PlayerCharacter::GetSingleton()&&index==0&&weapon&&weapon->formID==form)return;
-        original(actor,instance,index);
+        eventCall(actor,instance,index);
     }
 }
 bool install() noexcept {
     if(original)return true;
     // FO4VR EjectShellCasingHandler::executeHandler, verified in the VR
     // disassembly. Patch its one call, not ROCK's hooked eject-function entry.
+    // Both patched calls chain through another plugin's detour of them.
+    namespace chain=RPS::Runtime::HookChain;
     const auto base=REL::Module::get().base(),site=base+0xFF41D9;
     const auto* bytes=reinterpret_cast<const std::uint8_t*>(site);
-    std::int32_t displacement{};std::memcpy(&displacement,bytes+1,4);
     constexpr std::uint8_t setup[]{0x48,0x8d,0x54,0x24,0x28,0x44,0x8b,0xc3,0x48,0x8b,0xcd};
-    if(bytes[0]!=0xe8||site+5+displacement!=base+0x330C80||std::memcmp(bytes-sizeof(setup),setup,sizeof(setup))) {
+    const auto eventTarget=chain::resolveCall(site,base+0x330C80),debrisTarget=chain::resolveCall(base+0x331110,base+0x71D520);
+    if(!eventTarget||std::memcmp(bytes-sizeof(setup),setup,sizeof(setup))) {
         spdlog::error("Manual bolt casing hook rejected: native event call does not match FO4VR");return false;
     }
     const auto callMatches=[base](std::uintptr_t call,std::uintptr_t target) {
@@ -223,7 +229,7 @@ bool install() noexcept {
         if(!valid)spdlog::error("Chamber ejection native signature mismatch RVA={:X}",rva);
         return valid;
     };
-    if(!callMatches(0x331110,0x71D520)||!callMatches(0x331057,0x30D0)||
+    if(!debrisTarget||!callMatches(0x331057,0x30D0)||
        std::memcmp(reinterpret_cast<const void*>(base+0xE05BA0),ammoGetter,sizeof(ammoGetter))||
        !matches(0x331115,std::to_array<std::uint8_t>({0x48,0x85,0xc0,0x74,0x13}))||
        !matches(0x48E0,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xec,0x20,0x83,0x3d,0x93,0x9f,0x92,0x03,0x02}))||
@@ -245,19 +251,19 @@ bool install() noexcept {
     }
     std::array<std::uint8_t,5> eventBytes{},debrisBytes{};
     std::memcpy(eventBytes.data(),bytes,5);std::memcpy(debrisBytes.data(),reinterpret_cast<void*>(base+0x331110),5);
-    debris=reinterpret_cast<Debris>(base+0x71D520);
     try {
         F4SE::AllocTrampoline(96);
         auto& trampoline=F4SE::GetTrampoline();
-        trampoline.write_call<5>(base+0x331110,&constructDebris);
+        debris=reinterpret_cast<Debris>(trampoline.write_call<5>(base+0x331110,&constructDebris));
         original=reinterpret_cast<Eject>(base+0x330C80);
-        trampoline.write_call<5>(site,&event);
+        eventCall=reinterpret_cast<Eject>(trampoline.write_call<5>(site,&event));
     }catch(...) {
         REL::safe_write(site,eventBytes.data(),5);REL::safe_write(base+0x331110,debrisBytes.data(),5);
-        original=nullptr;
+        original=eventCall=nullptr;debris=nullptr;
         spdlog::error("Chamber ejection hook installation failed; native behavior preserved");return false;
     }
-    spdlog::info("Chamber ejection qualified: persistent recoverable AMMO rounds; native spent casings and ROCK casing hook retained");return true;
+    spdlog::info("Chamber ejection qualified: persistent recoverable AMMO rounds; native spent casings and ROCK casing hook retained; casing call {} ({}), debris call {} ({})",
+        chain::originName(eventTarget.origin),eventTarget.owner,chain::originName(debrisTarget.origin),debrisTarget.owner);return true;
 }
 void manual(std::uint32_t form) noexcept {
     lease.store(form&&original?(std::uint64_t(GetTickCount()+250)<<32)|form:0,std::memory_order_release);
@@ -291,17 +297,17 @@ bool launchReference(std::uint32_t id,const std::array<float,3>& velocity,const 
     return motion.add({id,base->formID,cell->formID,velocity,spin});
 }
 void resetMotion() noexcept {motion.clear();}
-void update(const rock::api::core::SnapshotV1& frame,const rock::api::grab::v1_3::Api* grab,std::uint64_t owner) noexcept {
+void update(const rock::api::core::Snapshot& frame,const rock::api::grab::Api* grab,std::uint64_t owner) noexcept {
     using namespace rock::api;
-    motion.world(frame.worldGeneration);
+    motion.world(frame.sample.worldGeneration);
     constexpr auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     if(motion.empty()||!grab||!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||(frame.lifecycleFlags&writes)!=writes)return;
     std::array<std::uint32_t,2> targeted{};bool handsReady=true;
     for(unsigned i=0;i<2;++i) {
-        grab::HandInteractionStateV1 state;
-        if(grab->v1_2.v1_1.v1.getHandInteractionStateV1(owner,i?Hand::Left:Hand::Right,&state)!=Status::Ok||
-           state.worldGeneration!=frame.worldGeneration||state.skeletonGeneration!=frame.skeletonGeneration||state.providerGeneration!=frame.providerGeneration||
-           state.frameIndex>frame.frameIndex||frame.frameIndex-state.frameIndex>1){handsReady=false;break;}
+        grab::HandInteractionState state;
+        if(grab->getHandInteractionState(owner,i?Hand::Left:Hand::Right,&state)!=Status::Ok||
+           state.worldGeneration!=frame.sample.worldGeneration||state.skeletonGeneration!=frame.sample.skeletonGeneration||state.providerGeneration!=frame.sample.providerGeneration||
+           state.frameIndex>frame.sample.frameIndex||frame.sample.frameIndex-state.frameIndex>1){handsReady=false;break;}
         // Even an approaching grab wins over delayed ejection motion.
         targeted[i]=state.targetFormId;
     }

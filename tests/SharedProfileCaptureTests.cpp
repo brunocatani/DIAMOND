@@ -50,14 +50,14 @@ int main(int argc,char** argv) {
         }
         for(std::size_t i=0;i<forms.variants.size();++i) {
             const auto& v=forms.variants[i];
-            std::vector<rock::api::weapon::WeaponCompositionEntryV1> entries;
+            std::vector<rock::api::weapon::CompositionEntry> entries;
             for(const auto [id,point]:{std::pair(v.receiver,std::uint32_t{}),std::pair(v.magazine,forms.magazineAttachPoint),std::pair(v.operatingPart,v.operatingAttachPoint)}) {
                 if(!id)continue;
-                rock::api::weapon::WeaponCompositionEntryV1 entry{};entry.omodFormId=id;entry.attachPointFormId=point;
-                entry.flags=std::uint32_t(rock::api::weapon::WeaponCompositionFlagV1::Active)|(point?std::uint32_t(rock::api::weapon::WeaponCompositionFlagV1::AttachPointResolved):0);
+                rock::api::weapon::CompositionEntry entry{};entry.omodFormId=id;entry.attachPointFormId=point;
+                entry.flags=std::uint32_t(rock::api::weapon::CompositionFlag::Active)|(point?std::uint32_t(rock::api::weapon::CompositionFlag::AttachPointResolved):0);
                 entries.push_back(entry);
             }
-            rock::api::weapon::WeaponCompositionStateV1 state{};state.weaponFormId=forms.weapon;state.weaponGenerationKey=1;state.entryCount=std::uint32_t(entries.size());
+            rock::api::weapon::CompositionState state{};state.weaponFormId=forms.weapon;state.weaponGenerationKey=1;state.entryCount=std::uint32_t(entries.size());
             assert(diamond::selectSlideVariant(forms,state,entries)==static_cast<int>(i));
         }
         std::cout<<"Configured capture groups retain independent mechanisms, selectors, bindings and samples: "<<index<<" variants\n";

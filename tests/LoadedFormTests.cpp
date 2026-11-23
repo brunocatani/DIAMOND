@@ -55,8 +55,8 @@ int main(int argc,char** argv) {
     for(const auto& v:pack.variants)resolved.variants.push_back({resolve(v.receiver),resolve(v.magazine)});
     assert(resolved.standardReceiver==0xfe00b592&&resolved.magazineAttachPoint==0x5d4d7);
     for(std::size_t i=0;i<resolved.variants.size();++i) {
-        rock::api::weapon::WeaponCompositionStateV1 state;state.weaponFormId=0xfe00b59e;state.weaponGenerationKey=1;state.entryCount=2;
-        std::array<rock::api::weapon::WeaponCompositionEntryV1,2> entries;
+        rock::api::weapon::CompositionState state;state.weaponFormId=0xfe00b59e;state.weaponGenerationKey=1;state.entryCount=2;
+        std::array<rock::api::weapon::CompositionEntry,2> entries;
         entries[0].omodFormId=resolved.variants[i].receiver;entries[0].flags=1;
         entries[1].omodFormId=resolved.variants[i].magazine;entries[1].flags=1;
         assert(selectSlideVariant(resolved,state,entries)==static_cast<int>(i));

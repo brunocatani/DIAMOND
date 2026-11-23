@@ -8,57 +8,56 @@
 namespace {
 using namespace rock::api;
 namespace parts=rock::api::weaponparts;
-core::SnapshotV1 frame;
+core::Snapshot frame;
 
-weapon::EquippedWeaponStateV1 equipped;
+weapon::WeaponState equipped;
 Transform authorInRoot,authorWorld;
 diamond::Point handPoint;
-std::array<parts::WeaponPartDriveTargetV1,64> submitted;
+std::array<parts::DriveTarget,64> submitted;
 std::uint32_t submittedCount{};
 std::uint64_t gripSequence=1;
 bool held{},targets{},paperLease{},inputGate{},handValid=true,refusePaper{},rejectDrive{},noResults{},failClearOnce{};
 Hand firingHand=Hand::Right,operatingHand=Hand::Left;
 unsigned targetClears{},driveClears{};
 
-Status ROCK_CALL setTargets(OwnerToken,const parts::WeaponPartTargetV1*,std::uint32_t count) noexcept {targets=count>0;return Status::Ok;}
-Status ROCK_CALL clearTargets(OwnerToken) noexcept {targets=false;++targetClears;return Status::Ok;}
-Status ROCK_CALL drive(OwnerToken,const parts::WeaponPartDriveTargetV1* values,std::uint32_t count) noexcept {
+Status ROCK_CALL setTargets(OwnerToken,std::uint32_t,const parts::Target*,std::uint32_t count) noexcept {targets=count>0;return Status::Ok;}
+Status ROCK_CALL clearTargets(OwnerToken,std::uint32_t) noexcept {targets=false;++targetClears;return Status::Ok;}
+Status ROCK_CALL drive(OwnerToken,std::uint32_t,const parts::DriveTarget* values,std::uint32_t count) noexcept {
     assert(paperLease&&count<=submitted.size());submittedCount=count;std::copy_n(values,count,submitted.begin());return Status::Ok;
 }
-Status ROCK_CALL clearDrive(OwnerToken) noexcept {if(failClearOnce){failClearOnce=false;return Status::Busy;}submittedCount=0;++driveClears;return Status::Ok;}
-Status ROCK_CALL getGrip(OwnerToken owner,Hand hand,parts::WeaponPartGripStateV1* out) noexcept {
+Status ROCK_CALL clearDrive(OwnerToken,std::uint32_t) noexcept {if(failClearOnce){failClearOnce=false;return Status::Busy;}submittedCount=0;++driveClears;return Status::Ok;}
+Status ROCK_CALL getGrip(OwnerToken owner,Hand hand,parts::GripState* out) noexcept {
     *out={};if(held&&hand==operatingHand){out->active=out->attachOnly=1;out->hand=hand;out->gripSequence=gripSequence;
-        out->weaponGenerationKey=equipped.weaponGenerationKey;out->providerOwnerToken=owner;out->providerGroupId=1;}
+        out->weaponGenerationKey=equipped.weaponGenerationKey;out->targetOwner=owner;out->targetGroupId=1;}
     return Status::Ok;
 }
-Status ROCK_CALL getHand(OwnerToken,Hand hand,hands::HandFrameV1* out) noexcept {
+Status ROCK_CALL getHand(OwnerToken,Hand hand,hands::HandFrame* out) noexcept {
     *out={};if(!handValid)return Status::NotReady;
-    out->hand=hand;out->flags=1;out->frameIndex=frame.frameIndex;out->worldGeneration=frame.worldGeneration;
-    out->skeletonGeneration=frame.skeletonGeneration;out->providerGeneration=frame.providerGeneration;
+    out->hand=hand;out->flags=1;out->sample=frame.sample;
     out->transform=authorWorld;const auto world=diamond::transformPoint(authorWorld,handPoint);std::copy(world.begin(),world.end(),out->transform.translate);return Status::Ok;
 }
-Status ROCK_CALL getSource(OwnerToken,std::uint64_t generation,std::uint64_t key,parts::SourcePoseV1* out) noexcept {
+Status ROCK_CALL getSource(OwnerToken,std::uint32_t,std::uint64_t generation,std::uint64_t key,parts::SourcePose* out) noexcept {
     if(key!=9||generation!=equipped.weaponGenerationKey)return Status::GenerationMismatch;
     *out={};out->sourceKey=key;out->weaponGenerationKey=generation;out->weaponRootLocal=authorInRoot;out->world=authorWorld;return Status::Ok;
 }
-Status ROCK_CALL readWeapon(OwnerToken,weapon::EquippedWeaponStateV1* out) noexcept {*out=equipped;return Status::Ok;}
-Status ROCK_CALL readFiring(OwnerToken,Hand* out) noexcept {*out=firingHand;return Status::Ok;}
-Status ROCK_CALL suppress(OwnerToken,const input::v1_3::ReloadGestureRequest* value) noexcept {
-    assert(value->hand==firingHand&&value->leaseFrames==2&&value->flags==1);inputGate=true;return Status::Ok;
+Status ROCK_CALL readWeapon(OwnerToken,std::uint32_t slot,weapon::WeaponState* out) noexcept {assert(slot==0);*out=equipped;out->firingHand=firingHand;return Status::Ok;}
+Status ROCK_CALL suppress(OwnerToken,const input::ReloadGestureRequest* value) noexcept {
+    using Flag=input::ReloadGestureFlag;
+    assert(value->hand==firingHand&&value->leaseFrames==2&&value->flags==(static_cast<std::uint32_t>(Flag::BlockFire)|static_cast<std::uint32_t>(Flag::GameplayPriority)));inputGate=true;return Status::Ok;
 }
 Status ROCK_CALL clearInput(OwnerToken) noexcept {inputGate=false;return Status::Ok;}
 paper::api::Status PAPER_CALL acquire(std::uint64_t,const paper::api::physical_reload::Request* value) noexcept {
-    assert(value->weaponGenerationKey==equipped.weaponGenerationKey&&value->observedFrame==frame.frameIndex);
+    assert(value->weaponGenerationKey==equipped.weaponGenerationKey&&value->observedFrame==frame.sample.frameIndex);
     if(refusePaper)return paper::api::Status::OwnerConflict;paperLease=true;return paper::api::Status::Ok;
 }
 paper::api::Status PAPER_CALL clearPaper(std::uint64_t) noexcept {paperLease=false;return paper::api::Status::Ok;}
-Status ROCK_CALL results(OwnerToken owner,parts::WeaponPartDriveApplicationResultV1* out,std::uint32_t capacity,std::uint32_t* count) noexcept {
+Status ROCK_CALL results(OwnerToken owner,std::uint32_t,parts::DriveResult* out,std::uint32_t capacity,std::uint32_t* count) noexcept {
     assert(capacity>=submittedCount);*count=noResults?0:submittedCount;
-    for(std::uint32_t i=0;i<*count;++i){out[i]={};out[i].ownerToken=owner;out[i].groupId=1;out[i].weaponGenerationKey=equipped.weaponGenerationKey;
-        out[i].frameIndex=frame.frameIndex;out[i].result=rejectDrive?parts::WeaponPartDriveApplicationV1::LostPriority:parts::WeaponPartDriveApplicationV1::Applied;}
+    for(std::uint32_t i=0;i<*count;++i){out[i]={};out[i].owner=owner;out[i].groupId=1;out[i].weaponGenerationKey=equipped.weaponGenerationKey;
+        out[i].frameIndex=frame.sample.frameIndex;out[i].result=rejectDrive?parts::DriveApplication::LostPriority:parts::DriveApplication::Applied;}
     return Status::Ok;
 }
-diamond::SlideUpdate step(diamond::SlideDriver& driver){++frame.frameIndex;return driver.update(frame);}
+diamond::SlideUpdate step(diamond::SlideDriver& driver){++frame.sample.frameIndex;return driver.update(frame);}
 float difference(const Transform& a,const Transform& b){float max=0;for(int i=0;i<9;++i)max=std::max(max,std::abs(a.rotate[i]-b.rotate[i]));for(int i=0;i<3;++i)max=std::max(max,std::abs(a.translate[i]-b.translate[i]));return std::max(max,std::abs(a.scale-b.scale));}
 diamond::Point quaternionPoint(const diamond::Pose& pose,const diamond::Point& point){
     // Independent q*v*q^-1 reference for the authoring convention. This checks
@@ -182,23 +181,23 @@ int main(int argc,char** argv) {
     const auto direct=diamond::transformPoint(combined,point),nested=diamond::transformPoint(authorWorld,diamond::transformPoint(authorInRoot,point));
     for(int i=0;i<3;++i)assert(std::abs(direct[i]-nested[i])<.001f);
 
-    parts::ApiV1 partsApi;partsApi.setWeaponPartTargetsV1=&setTargets;partsApi.clearWeaponPartTargetsV1=&clearTargets;
-    partsApi.setWeaponPartDriveTargetsV1=&drive;partsApi.clearWeaponPartDriveTargetsV1=&clearDrive;
-    partsApi.getWeaponPartGripStateV1=&getGrip;partsApi.querySourcePose=&getSource;partsApi.copyWeaponPartDriveApplicationResultsV1=&results;
-    hands::ApiV1 handsApi;handsApi.getHandFrameV1=&getHand;
-    weapon::ApiV1 weaponApi;weaponApi.getEquippedWeaponStateV1=&readWeapon;weaponApi.getPrimaryHandV1=&readFiring;
-    input::v1_4::Api inputApi;inputApi.setGameplayReloadGesture=&suppress;inputApi.v1_3.clearReloadGesture=&clearInput;
-    inputApi.v1_3.v1_2.v1_1.v1.getSample=[](OwnerToken,SampleV1* out) noexcept { *out={};out->frameIndex=frame.frameIndex;out->worldGeneration=frame.worldGeneration;out->skeletonGeneration=frame.skeletonGeneration;out->providerGeneration=frame.providerGeneration;return Status::Ok;};
+    parts::Api partsApi{};partsApi.setPartTargets=&setTargets;partsApi.clearPartTargets=&clearTargets;
+    partsApi.setDriveTargets=&drive;partsApi.clearDriveTargets=&clearDrive;
+    partsApi.getGripState=&getGrip;partsApi.querySourcePose=&getSource;partsApi.copyDriveResults=&results;
+    hands::Api handsApi{};handsApi.getHandFrame=&getHand;
+    weapon::Api weaponApi{};weaponApi.getWeaponState=&readWeapon;
+    input::Api inputApi{};inputApi.setReloadGesture=&suppress;inputApi.clearReloadGesture=&clearInput;
+    inputApi.getSample=[](OwnerToken,Sample* out) noexcept { *out={};out->frameIndex=frame.sample.frameIndex;out->worldGeneration=frame.sample.worldGeneration;out->skeletonGeneration=frame.sample.skeletonGeneration;out->providerGeneration=frame.sample.providerGeneration;return Status::Ok;};
     paper::api::physical_reload::Api paperApi{};paperApi.acquire=&acquire;paperApi.clear=&clearPaper;
     diamond::SlideDriver driver;driver.connect({1,2,&partsApi,&handsApi,&weaponApi,&inputApi,&paperApi});
-    frame.providerReady=frame.frikSkeletonReady=1;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
+    frame.providerReady=frame.frikSkeletonReady=1;frame.sample.worldGeneration=1;frame.sample.skeletonGeneration=2;frame.sample.providerGeneration=3;
     frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     frame.deltaSeconds=1.f/90;
     equipped.weaponFormId=100;equipped.weaponGenerationKey=11;equipped.flags=1|512;
     diamond::SlideBinding binding;binding.weaponForm=100;binding.generation=11;binding.anchorKey=9;
     for(auto track:profile.slideTracks)binding.trackKeys[track]=100+track;
-    parts::WeaponPartTargetV1 target;target.flags=2|256;target.sourceKey=binding.trackKeys[profile.slideTrack];
-    target.weaponGenerationKey=11;target.grabMode=parts::WeaponPartGrabModeV1::AttachOnly;target.groupId=1;target.priority=100;
+    parts::Target target;target.flags=2|256;target.sourceKey=binding.trackKeys[profile.slideTrack];
+    target.weaponGenerationKey=11;target.grabMode=parts::GrabMode::AttachOnly;target.groupId=1;target.priority=100;
     const auto bind=[&]{assert(driver.bind(profile,binding,std::span(&target,1))==Status::Ok);assert(driver.presentationDrives().empty());};
     bind();
     const diamond::MechanismState caught{1,1,1,diamond::MechanismState::Stored|diamond::MechanismState::Locked|diamond::MechanismState::Racked|diamond::MechanismState::Ejected};

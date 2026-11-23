@@ -31,7 +31,7 @@ PouchConfig loadPouchConfig(const std::filesystem::path& path,bool createIfMissi
     if(createIfMissing&&!std::filesystem::exists(path)) {
         std::filesystem::create_directories(path.parent_path());std::ofstream output(path);
         if(!output)throw std::runtime_error("Cannot create DIAMOND.ini");
-        output<<"; DIAMOND settings. PALM applies edits immediately.\n; Pouch position uses Chest-local game units. AmmoHUD offsets use the weapon-fixed panel axes.\n";
+        output<<"; DIAMOND settings. The ROCK Family Configurator applies edits immediately.\n; Pouch position uses Chest-local game units.\n";
         std::string_view section;
         for(const auto& setting:kSettings){if(section!=setting.section){section=setting.section;output<<"\n["<<section<<"]\n";}output<<"; "<<setting.label<<"\n"<<setting.key<<" = "<<setting.defaultValue<<"\n";}
         output.close();if(!output)throw std::runtime_error("Cannot finish writing DIAMOND.ini");
@@ -60,14 +60,14 @@ PouchConfig loadPouchConfig(const std::filesystem::path& path,bool createIfMissi
     result.chestLocal.scale=static_cast<float>(values[7]);result.enabled=values[0]!=0;result.haptics=values[14]!=0;
     result.hapticIntensity=static_cast<float>(values[15]);result.hapticInterval=static_cast<float>(values[16]);
     result.showGrabZone=values[17]!=0;
-    for(int axis=0;axis<3;++axis)result.ammoHudOffset[axis]=static_cast<float>(values[18+axis]);
     for(int axis=0;axis<3;++axis){
-        result.indicatorOffset[axis]=static_cast<float>(values[21+axis]);
-        const auto angle=static_cast<float>(values[24+axis])*std::numbers::pi_v<float>/360.f;
+        result.indicatorOffset[axis]=static_cast<float>(values[18+axis]);
+        const auto angle=static_cast<float>(values[21+axis])*std::numbers::pi_v<float>/360.f;
         Pose rotation;rotation.quaternion={0,0,0,std::cos(angle)};rotation.quaternion[axis]=std::sin(angle);
         result.indicatorRotation=compose(transform(rotation),result.indicatorRotation);
     }
-    result.indicatorFacePlayer=values[27]!=0;
+    result.indicatorFacePlayer=values[24]!=0;
+    result.counterChamberCartridge=values[25]!=0;
     if(!validTransform(result.chestLocal))throw std::runtime_error("Invalid DIAMOND pouch rotation");return result;
 }
 bool insidePouch(const PouchConfig& config,const rock::api::Transform& world,const Point& hand) noexcept {

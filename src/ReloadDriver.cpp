@@ -1,4 +1,5 @@
 #include "AuthoredGripPriority.h"
+#include "RockAccess.h"
 #include "ReloadDriver.h"
 #include "Admission.h"
 #include "AmmoPouch.h"
@@ -12,21 +13,21 @@ using namespace rock::api;
 namespace {
 bool cleared(Status s){return s==Status::Ok||s==Status::OwnerNotRegistered||s==Status::OwnerRevoked;}
 bool retryMagazine(Status s){return s==Status::TargetUnavailable||s==Status::GenerationMismatch||s==Status::NotReady||s==Status::Busy;}
-bool handMatches(const hands::HandFrameV1& h,const core::SnapshotV1& f) {
-    return (h.flags&1)&&h.frameIndex==f.frameIndex&&h.worldGeneration==f.worldGeneration&&h.skeletonGeneration==f.skeletonGeneration&&h.providerGeneration==f.providerGeneration&&validTransform(h.transform);
+bool handMatches(const hands::HandFrame& h,const core::Snapshot& f) {
+    return (h.flags&1)&&h.sample.frameIndex==f.sample.frameIndex&&h.sample.worldGeneration==f.sample.worldGeneration&&h.sample.skeletonGeneration==f.sample.skeletonGeneration&&h.sample.providerGeneration==f.sample.providerGeneration&&validTransform(h.transform);
 }
-bool handoffAvailable(const grab::HandInteractionStateV1& h,const core::SnapshotV1& f,Hand side) {
+bool handoffAvailable(const grab::HandInteractionState& h,const core::Snapshot& f,Hand side) {
     constexpr auto occupied=(1u<<5)|(1u<<6)|(1u<<7)|(1u<<8)|(1u<<10)|(1u<<12)|(1u<<13)|(1u<<14)|(1u<<22)|(1u<<23);
     // ROCK permits ForceGrab from SelectedClose/SelectedFar. Those snapshots
     // have LooseObject set even though no object is held; a pouch's stricter
     // idle-only supply test would strand the handoff next to its own magazine.
     return h.hand==side&&(h.flags&1)&&!(h.flags&occupied)&&!h.heldBodyCount&&
-        (h.phase==grab::HandInteractionPhaseV1::Idle||h.phase==grab::HandInteractionPhaseV1::Touching||h.phase==grab::HandInteractionPhaseV1::Selecting)&&
-        h.worldGeneration==f.worldGeneration&&h.skeletonGeneration==f.skeletonGeneration&&h.providerGeneration==f.providerGeneration&&
-        h.frameIndex<=f.frameIndex&&f.frameIndex-h.frameIndex<=1;
+        (h.phase==grab::HandInteractionPhase::Idle||h.phase==grab::HandInteractionPhase::Touching||h.phase==grab::HandInteractionPhase::Selecting)&&
+        h.worldGeneration==f.sample.worldGeneration&&h.skeletonGeneration==f.sample.skeletonGeneration&&h.providerGeneration==f.sample.providerGeneration&&
+        h.frameIndex<=f.sample.frameIndex&&f.sample.frameIndex-h.frameIndex<=1;
 }
 }
-bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& binding,std::span<const weaponparts::SourceV1> sources,const SoundProfile* sounds,bool openBolt,Mechanism mechanism) {
+bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& binding,std::span<const weaponparts::Source> sources,const SoundProfile* sounds,bool openBolt,Mechanism mechanism) {
     if(!clear())return false;
     magazineSources_[0]=resolveSource(profile.fullPath,binding.weaponForm,binding.generation,sources);
     magazineSources_[1]=profile.sharedBody?magazineSources_[0]:resolveSource(profile.emptyPath,binding.weaponForm,binding.generation,sources);
@@ -83,29 +84,29 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
     return true;
 }
 bool ReloadDriver::clearLoadingParts() noexcept {
-    if(loadingDriveActive_&&cleared(api_.slide.parts->clearWeaponPartDriveTargetsV1(api_.magazineOwner)))loadingDriveActive_=false;
+    if(loadingDriveActive_&&cleared(api_.slide.parts->clearDriveTargets(api_.magazineOwner,kReloadWeaponSlot)))loadingDriveActive_=false;
     return !loadingDriveActive_;
 }
 bool ReloadDriver::updateLoadingParts(){
     if(!unitLoading()||loadingProgress_<0)return clearLoadingParts();
-    std::array<weaponparts::WeaponPartDriveTargetV1,16> targets{};unsigned count=0;
+    std::array<weaponparts::DriveTarget,16> targets{};unsigned count=0;
     for(std::size_t i=0;i<profile_->loadingParts.size();++i){
         if(!loadingSources_[i])continue;
         const auto& keys=profile_->loadingParts[i].motion;const auto u=std::clamp(loadingProgress_,0.f,1.f);
         auto last=std::lower_bound(keys.begin(),keys.end(),u,[](const auto& key,float p){return key.progress<p;});
         if(last==keys.end())last=keys.end()-1;const auto first=last==keys.begin()?last:last-1;
         const auto span=last->progress-first->progress;
-        auto& target=targets[count++];target.flags=static_cast<unsigned>(weaponparts::WeaponPartTargetFlagV1::MatchSourceKey);
+        auto& target=targets[count++];target.flags=static_cast<unsigned>(weaponparts::TargetFlag::MatchSourceKey);
         target.weaponGenerationKey=binding_.generation;target.sourceKey=loadingSources_[i];target.groupId=2;target.priority=100;target.leaseFrames=2;
         target.targetTransform=transform(interpolate(first->delta,last->delta,span>0?(u-first->progress)/span:0));
     }
     if(!count)return clearLoadingParts();
-    if(api_.slide.parts->setWeaponPartDriveTargetsV1(api_.magazineOwner,targets.data(),count)!=Status::Ok)return false;
+    if(api_.slide.parts->setDriveTargets(api_.magazineOwner,kReloadWeaponSlot,targets.data(),count)!=Status::Ok)return false;
     loadingDriveActive_=true;return true;
 }
 bool ReloadDriver::clearHand() noexcept {
     const auto owner=api_.slide.owner;
-    if(handLease_&&cleared(api_.animation->clearHandVisualAuthorityV1(owner,magazineHand_)))handLease_=false;
+    if(handLease_&&cleared(api_.animation->clearHandVisualAuthority(owner,magazineHand_)))handLease_=false;
     const bool drive=clearMagazineDrive(),authored=clearAuthoredHand();
     const bool ok=!handLease_&&drive&&authored;
     if(!ok&&traceActive_)spdlog::warn("Magazine hand cleanup pending: visual={} target={} contacts={} hand={}",handLease_,targetLease_,contactLease_,static_cast<unsigned>(magazineHand_));
@@ -114,26 +115,26 @@ bool ReloadDriver::clearHand() noexcept {
 bool ReloadDriver::clearMagazineDrive() noexcept {
     const auto owner=api_.slide.owner;
     if(targetLease_&&cleared(api_.grab->clearHeldObjectTarget(owner,magazineHand_)))targetLease_=false;
-    if(contactLease_&&cleared(api_.contacts->clearContacts(owner)))contactLease_=false;
+    if(contactLease_&&cleared(api_.contacts->clearHeldContacts(owner)))contactLease_=false;
     return !targetLease_&&!contactLease_;
 }
 bool ReloadDriver::clearAuthoredHand() noexcept {
     if(authoredHandLease_&&cleared(api_.authoredHands->clearAuthoredHand(api_.slide.owner,magazineHand_)))authoredHandLease_=false;
     return !authoredHandLease_;
 }
-bool ReloadDriver::leaseAuthoredHand(const core::SnapshotV1& frame,const Transform& magazineWorld) {
+bool ReloadDriver::leaseAuthoredHand(const core::Snapshot& frame,const Transform& magazineWorld) {
     if(!api_.authoredHands||!reserveMagazineHand(frame))return false;
-    touch::v1_1::AuthoredHand request;request.hand=magazineHand_;
-    request.flags=static_cast<unsigned>(touch::v1_1::AuthoredFlag::ReserveGrab)|static_cast<unsigned>(touch::v1_1::AuthoredFlag::Attached);
+    touch::AuthoredHand request;request.hand=magazineHand_;
+    request.flags=static_cast<unsigned>(touch::AuthoredFlag::ReserveGrab)|static_cast<unsigned>(touch::AuthoredFlag::Attached);
     request.referenceFormId=binding_.weaponForm;request.contactWorldGame={magazineWorld.translate[0],magazineWorld.translate[1],magazineWorld.translate[2]};
-    if(api_.authoredHands->v1.getSample(api_.slide.owner,&request.sample)!=Status::Ok)return false;
+    if(api_.authoredHands->getSample(api_.slide.owner,&request.sample)!=Status::Ok)return false;
     const auto status=api_.authoredHands->setAuthoredHand(api_.slide.owner,&request);
     if(status!=Status::Ok){spdlog::warn("Inserted magazine hand lease rejected: status={} hand={}",static_cast<unsigned>(status),static_cast<unsigned>(magazineHand_));return false;}
     authoredHandLease_=true;return true;
 }
 bool ReloadDriver::grabHeld(bool validHand) const noexcept {
-    input::RawWandButtonStateV1 button;
-    return validHand&&api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,magazineHand_,2,&button)==Status::Ok&&button.available&&button.held;
+    input::RawWandButtonState button;
+    return validHand&&api_.input->getRawWandButtonState(api_.slide.owner,magazineHand_,2,&button)==Status::Ok&&button.available&&button.held;
 }
 bool ReloadDriver::waitForMagazine(Status status) {
     if(status!=magazineWait_)spdlog::info("Magazine guide paused: status={} ref={:08X}; physical grab and weapon state retained",static_cast<unsigned>(status),magazineReference_);
@@ -143,33 +144,34 @@ Status ReloadDriver::updateMagazineCollision() {
     if(unitLoading())return Status::Ok;
     const bool absent=magazine_.phase()!=MagazinePhase::Seated;
     if(absent||parkedMagazineCount_){
-        weaponparts::v1_2::CollisionSuppression request;request.weaponGenerationKey=binding_.generation;
+        weaponparts::CollisionSuppression request;request.weaponGenerationKey=binding_.generation;
         if(absent){request.sourceCount=magazineSources_[0]==magazineSources_[1]?1u:2u;std::copy_n(magazineSources_.begin(),request.sourceCount,request.sourceKeys);}
         for(std::size_t i=0;i<parkedMagazineCount_;++i)request.sourceKeys[request.sourceCount++]=parkedMagazineSources_[i];
         const auto sample=api_.slide.parts->getSample(api_.slide.owner,&request.sample);if(sample!=Status::Ok)return sample;
-        const auto status=api_.partCollision->setCollisionSuppression(api_.slide.owner,&request);if(status!=Status::Ok)return status;
+        const auto status=api_.slide.parts->setCollisionSuppression(api_.slide.owner,kReloadWeaponSlot,&request);if(status!=Status::Ok)return status;
         if(!magazineCollisionLease_)spdlog::info("Reload: installed magazine collision disabled sources={},{}; loose magazine collision retained",magazineSources_[0],magazineSources_[1]);
         magazineCollisionLease_=true;
     }else if(magazineCollisionLease_){
-        const auto status=api_.partCollision->clearCollisionSuppression(api_.slide.owner);if(!cleared(status))return status;
+        const auto status=api_.slide.parts->clearCollisionSuppression(api_.slide.owner,kReloadWeaponSlot);if(!cleared(status))return status;
         magazineCollisionLease_=false;spdlog::info("Reload: seated magazine collision restored");
     }
     return Status::Ok;
 }
-bool ReloadDriver::guardRecovery(const core::SnapshotV1& frame,
+bool ReloadDriver::guardRecovery(const core::Snapshot& frame,
     std::uint32_t weapon,std::uint64_t generation,bool manualCycle) {
     paper::api::physical_reload::Request control;control.weaponFormId=weapon;control.weaponGenerationKey=generation;
     control.flags=manualCycle?static_cast<unsigned>(paper::api::physical_reload::Flag::ManualCycle):0u;
-    control.observedFrame=frame.frameIndex;control.worldGeneration=frame.worldGeneration;control.skeletonGeneration=frame.skeletonGeneration;
-    control.rockProviderGeneration=frame.providerGeneration;
+    control.observedFrame=frame.sample.frameIndex;control.worldGeneration=frame.sample.worldGeneration;control.skeletonGeneration=frame.sample.skeletonGeneration;
+    control.rockProviderGeneration=frame.sample.providerGeneration;
     if(api_.slide.paper->acquire(api_.slide.paperOwner,&control)==paper::api::Status::Ok)paperLease_=true;
-    Hand firing{};
-    if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&firing)!=Status::Ok||(firing!=Hand::Left&&firing!=Hand::Right))return false;
-    input::v1_3::ReloadGestureRequest input;input.hand=firing;input.weaponFormId=weapon;input.weaponGenerationKey=generation;input.flags=1;
-    if(api_.input->v1_3.v1_2.v1_1.v1.getSample(api_.slide.owner,&input.sample)!=Status::Ok||api_.input->setGameplayReloadGesture(api_.slide.owner,&input)!=Status::Ok)return false;
+    const Hand firing=firingHand(*api_.slide.weapon,api_.slide.owner);
+    if(firing!=Hand::Left&&firing!=Hand::Right)return false;
+    input::ReloadGestureRequest input;input.weaponSlot=kReloadWeaponSlot;input.hand=firing;input.weaponFormId=weapon;input.weaponGenerationKey=generation;
+    input.flags=reloadGestureFlags(true);
+    if(api_.input->getSample(api_.slide.owner,&input.sample)!=Status::Ok||api_.input->setReloadGesture(api_.slide.owner,&input)!=Status::Ok)return false;
     inputLease_=true;return true;
 }
-bool ReloadDriver::configureMountedTargets(std::span<const weaponparts::SourceV1> sources) {
+bool ReloadDriver::configureMountedTargets(std::span<const weaponparts::Source> sources) {
     mountedTargetCount_=0;
     for(const auto& source:sources) {
         if(source.weaponGenerationKey!=binding_.generation||source.bodyId==0x7fffffff)continue;
@@ -182,23 +184,23 @@ bool ReloadDriver::configureMountedTargets(std::span<const weaponparts::SourceV1
         if(!matches)continue;
         if(mountedTargetCount_==mountedTargets_.size())return false;
         auto& target=mountedTargets_[mountedTargetCount_++];target={};
-        target.flags=static_cast<unsigned>(weaponparts::WeaponPartTargetFlagV1::MatchSourceKey)|static_cast<unsigned>(weaponparts::WeaponPartTargetFlagV1::NonExclusive);
-        target.grabMode=weaponparts::WeaponPartGrabModeV1::AttachOnly;target.weaponGenerationKey=binding_.generation;
+        target.flags=static_cast<unsigned>(weaponparts::TargetFlag::MatchSourceKey)|static_cast<unsigned>(weaponparts::TargetFlag::NonExclusive);
+        target.grabMode=weaponparts::GrabMode::AttachOnly;target.weaponGenerationKey=binding_.generation;
         target.sourceKey=source.sourceKey;target.bodyId=source.bodyId;target.groupId=2;target.priority=100;
     }
     return mountedTargetCount_>0;
 }
-bool ReloadDriver::prepareMountedAcquisition(const core::SnapshotV1& frame) {
+bool ReloadDriver::prepareMountedAcquisition(const core::Snapshot& frame) {
     if(!api_.magazineOwner||unitLoading())return true;
     Hand pressed=Hand::None;
     for(unsigned i=0;i<2;++i){
         const auto side=i==0?Hand::Left:Hand::Right;
-        input::RawWandButtonStateV1 button;
-        const bool available=api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,side,2,&button)==Status::Ok&&button.available&&button.sampleAgeMilliseconds<=100;
-        grab::HandInteractionStateV1 state;
-        const bool free=api_.grab->v1_2.v1_1.v1.getHandInteractionStateV1(api_.slide.owner,side,&state)==Status::Ok&&
-            state.worldGeneration==frame.worldGeneration&&state.skeletonGeneration==frame.skeletonGeneration&&state.providerGeneration==frame.providerGeneration&&
-            state.frameIndex<=frame.frameIndex&&frame.frameIndex-state.frameIndex<=1&&pouchHandFree(state);
+        input::RawWandButtonState button;
+        const bool available=api_.input->getRawWandButtonState(api_.slide.owner,side,2,&button)==Status::Ok&&button.available&&button.sampleAgeMilliseconds<=100;
+        grab::HandInteractionState state;
+        const bool free=api_.grab->getHandInteractionState(api_.slide.owner,side,&state)==Status::Ok&&
+            state.worldGeneration==frame.sample.worldGeneration&&state.skeletonGeneration==frame.sample.skeletonGeneration&&state.providerGeneration==frame.sample.providerGeneration&&
+            state.frameIndex<=frame.sample.frameIndex&&frame.sample.frameIndex-state.frameIndex<=1&&pouchHandFree(state);
         // ROCK may already have captured an ordinary body grip during this
         // frame. The preceding free sample admits that same fresh press, but
         // never converts a previously occupied hand or an already-held grab.
@@ -208,65 +210,65 @@ bool ReloadDriver::prepareMountedAcquisition(const core::SnapshotV1& frame) {
     }
     if(insertedHold_||withdrawing_||retainedHandoff_||magazine_.phase()!=MagazinePhase::Seated)return true;
     if(mountedTargetsActive_){
-        weaponparts::WeaponPartGripStateV1 grip;
-        const bool attached=api_.slide.parts->getWeaponPartGripStateV1(api_.magazineOwner,mountedAdmissionHand_,&grip)==Status::Ok&&
-            grip.active&&grip.attachOnly&&grip.providerOwnerToken==api_.magazineOwner&&grip.providerGroupId==2&&grip.weaponGenerationKey==binding_.generation;
+        weaponparts::GripState grip;
+        const bool attached=api_.slide.parts->getGripState(api_.magazineOwner,mountedAdmissionHand_,&grip)==Status::Ok&&
+            grip.active&&grip.attachOnly&&grip.targetOwner==api_.magazineOwner&&grip.targetGroupId==2&&grip.weaponGenerationKey==binding_.generation;
         if(attached)return true;
-        if(frame.frameIndex<=mountedAdmissionFrame_+1)return true;
+        if(frame.sample.frameIndex<=mountedAdmissionFrame_+1)return true;
         if(!clearMountedTargets())return false;
         mountedAdmissionHand_=Hand::None;
     }
     if(pressed==Hand::None)return true;
-    const auto status=api_.slide.parts->setWeaponPartTargetsV1(api_.magazineOwner,mountedTargets_.data(),mountedTargetCount_);
+    const auto status=api_.slide.parts->setPartTargets(api_.magazineOwner,kReloadWeaponSlot,mountedTargets_.data(),mountedTargetCount_);
     if(status!=Status::Ok)return false;
-    mountedTargetsActive_=true;mountedAdmissionHand_=pressed;mountedAdmissionFrame_=frame.frameIndex;
+    mountedTargetsActive_=true;mountedAdmissionHand_=pressed;mountedAdmissionFrame_=frame.sample.frameIndex;
     return true;
 }
 bool ReloadDriver::clearMountedTargets() noexcept {
     if(mountedTargetsActive_){
-        const auto status=api_.slide.parts->clearWeaponPartTargetsV1(api_.magazineOwner);
+        const auto status=api_.slide.parts->clearPartTargets(api_.magazineOwner,kReloadWeaponSlot);
         if(cleared(status))mountedTargetsActive_=false;
         else if(traceActive_)spdlog::warn("Installed magazine target release rejected: status={} owner={}",static_cast<unsigned>(status),api_.magazineOwner);
     }
     return !mountedTargetsActive_;
 }
-bool ReloadDriver::reserveMagazineHand(const core::SnapshotV1& frame) {
+bool ReloadDriver::reserveMagazineHand(const core::Snapshot& frame) {
     // This legacy reservation always targets the configured off-hand. When
     // the primary hand reloads, reserving it would steal the weapon's support
     // hand; the physical-hand authored lease already owns magazine posing.
-    Hand primary{};
-    if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&primary)!=Status::Ok)return false;
+    const Hand primary=firingHand(*api_.slide.weapon,api_.slide.owner);
+    if(primary==Hand::None)return false;
     if(magazineHand_==primary)return releaseMagazineReservation();
-    grab::OffhandReservationRequestV1 request;request.reservation=grab::OffhandReservation::ReloadReserved;request.leaseFrames=2;
-    request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;request.providerGeneration=frame.providerGeneration;
-    auto& api=api_.grab->v1_2.v1_1.v1;
-    const auto status=reservationLease_?api.renewOffhandReservationV1(api_.slide.owner,&request):api.acquireOffhandReservationV1(api_.slide.owner,&request);
+    grab::HandReservationRequest request;request.weaponSlot=kReloadWeaponSlot;request.hand=magazineHand_;request.reservation=grab::HandReservationKind::ReloadReserved;request.leaseFrames=2;
+    request.worldGeneration=frame.sample.worldGeneration;request.skeletonGeneration=frame.sample.skeletonGeneration;request.providerGeneration=frame.sample.providerGeneration;
+    const auto& api=*api_.grab;
+    const auto status=reservationLease_?api.renewHandReservation(api_.slide.owner,&request):api.acquireHandReservation(api_.slide.owner,&request);
     if(status!=Status::Ok){spdlog::warn("Retained magazine reservation rejected: status={} hand={}",static_cast<unsigned>(status),static_cast<unsigned>(magazineHand_));return false;}
     reservationLease_=true;return true;
 }
 bool ReloadDriver::releaseMagazineReservation() noexcept {
-    if(reservationLease_&&cleared(api_.grab->v1_2.v1_1.v1.releaseOffhandReservationV1(api_.slide.owner)))reservationLease_=false;
+    if(reservationLease_&&cleared(api_.grab->releaseHandReservation(api_.slide.owner)))reservationLease_=false;
     return !reservationLease_;
 }
-ReloadDriver::RetainedGrab ReloadDriver::adoptRetainedMagazine(const core::SnapshotV1& frame,
-    const Transform& weaponWorld,const hands::HandFrameV1& hand,std::uint32_t reference) {
+ReloadDriver::RetainedGrab ReloadDriver::adoptRetainedMagazine(const core::Snapshot& frame,
+    const Transform& weaponWorld,const hands::HandFrame& hand,std::uint32_t reference) {
     // A held grab button can acquire the new reference before ForceGrab is
     // queued (or while it is pending). Actual ownership is success, not a
     // reason to wait for an empty hand and eventually disable the reload.
-    auto& grabApi=api_.grab->v1_2.v1_1.v1;
-    grab::HandInteractionStateV1 held;
-    if(grabApi.getHandInteractionStateV1(api_.slide.owner,magazineHand_,&held)!=Status::Ok||
-        held.hand!=magazineHand_||(held.flags&9)!=9||held.phase!=grab::HandInteractionPhaseV1::Holding||
+    const auto& grabApi=*api_.grab;
+    grab::HandInteractionState held;
+    if(grabApi.getHandInteractionState(api_.slide.owner,magazineHand_,&held)!=Status::Ok||
+        held.hand!=magazineHand_||(held.flags&9)!=9||held.phase!=grab::HandInteractionPhase::Holding||
         held.targetFormId!=reference||!held.heldBodyCount||!held.gripSequence||
-        held.worldGeneration!=frame.worldGeneration||held.skeletonGeneration!=frame.skeletonGeneration||held.providerGeneration!=frame.providerGeneration||
-        held.frameIndex>frame.frameIndex||frame.frameIndex-held.frameIndex>1)return RetainedGrab::Waiting;
-    grab::v1_3::HeldObjectPose body;
+        held.worldGeneration!=frame.sample.worldGeneration||held.skeletonGeneration!=frame.sample.skeletonGeneration||held.providerGeneration!=frame.sample.providerGeneration||
+        held.frameIndex>frame.sample.frameIndex||frame.sample.frameIndex-held.frameIndex>1)return RetainedGrab::Waiting;
+    grab::HeldObjectPose body;
     if(api_.grab->getHeldObjectPose(api_.slide.owner,magazineHand_,&body)!=Status::Ok||body.hand!=magazineHand_||
         body.referenceFormId!=reference||body.gripSequence!=held.gripSequence||!validTransform(body.rootWorld)||
-        body.sample.worldGeneration!=frame.worldGeneration||body.sample.skeletonGeneration!=frame.skeletonGeneration||body.sample.providerGeneration!=frame.providerGeneration||
-        body.sample.frameIndex>frame.frameIndex||frame.frameIndex-body.sample.frameIndex>1)return RetainedGrab::Waiting;
+        body.sample.worldGeneration!=frame.sample.worldGeneration||body.sample.skeletonGeneration!=frame.sample.skeletonGeneration||body.sample.providerGeneration!=frame.sample.providerGeneration||
+        body.sample.frameIndex>frame.sample.frameIndex||frame.sample.frameIndex-body.sample.frameIndex>1)return RetainedGrab::Waiting;
     if(magazineCommand_){
-        const auto status=grabApi.cancelInteractionCommandV1(api_.slide.owner,magazineCommand_);
+        const auto status=grabApi.cancelInteractionCommand(api_.slide.owner,magazineCommand_);
         if(status==Status::AlreadyCommitted)return RetainedGrab::Waiting;
         if(status!=Status::Ok&&status!=Status::RequestNotFound){spdlog::warn("Retained magazine redundant grab cancellation rejected: status={} command={}",static_cast<unsigned>(status),magazineCommand_);return RetainedGrab::Failed;}
         magazineCommand_=0;
@@ -283,25 +285,25 @@ ReloadDriver::RetainedGrab ReloadDriver::adoptRetainedMagazine(const core::Snaps
 void ReloadDriver::traceMagazine(const char* event,bool force) {
     if((!traceActive_&&!force)||!profile_||!api_.magazineOwner)return;
     const auto owner=api_.slide.owner;
-    weaponparts::WeaponPartGripStateV1 part;
-    const auto partStatus=api_.slide.parts->getWeaponPartGripStateV1(api_.magazineOwner,magazineHand_,&part);
-    grab::HandInteractionStateV1 held;
-    const auto heldStatus=api_.grab->v1_2.v1_1.v1.getHandInteractionStateV1(owner,magazineHand_,&held);
-    input::RawWandButtonStateV1 button;
-    const auto buttonStatus=api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(owner,magazineHand_,2,&button);
+    weaponparts::GripState part;
+    const auto partStatus=api_.slide.parts->getGripState(api_.magazineOwner,magazineHand_,&part);
+    grab::HandInteractionState held;
+    const auto heldStatus=api_.grab->getHandInteractionState(owner,magazineHand_,&held);
+    input::RawWandButtonState button;
+    const auto buttonStatus=api_.input->getRawWandButtonState(owner,magazineHand_,2,&button);
     const auto reference=native_.extractedReference();Transform loose;
     const bool looseReady=reference&&native_.magazinePose(reference,loose);
     spdlog::info("Magazine trace event={} frame={} generations={}/{}/{} weapon={:08X} magazine={:06X} hand={} phase={} mounted={} withdrawing={} handoff={} abandon={}/{} targets={} reservation={} poseLease={} distance={:.3f} clearance={:.3f} wait={:.3f} dropping={} ref={:08X} loose3D={} command={}",
-        event,traceFrame_.frameIndex,traceFrame_.worldGeneration,traceFrame_.skeletonGeneration,traceFrame_.providerGeneration,binding_.weaponForm,profile_->record.localId,static_cast<unsigned>(magazineHand_),static_cast<unsigned>(magazine_.phase()),
+        event,traceFrame_.sample.frameIndex,traceFrame_.sample.worldGeneration,traceFrame_.sample.skeletonGeneration,traceFrame_.sample.providerGeneration,binding_.weaponForm,profile_->record.localId,static_cast<unsigned>(magazineHand_),static_cast<unsigned>(magazine_.phase()),
         mountedHeld_,withdrawing_,retainedHandoff_,abandonHandoff_,abandonRelease_,mountedTargetsActive_,reservationLease_,handLease_,withdrawalDistance_,profile_->travel*.1f,handoffSeconds_,native_.dropping(),reference,looseReady,magazineCommand_);
     spdlog::info("Magazine trace ownership frame={} partStatus={} active={} attachOnly={} owner={} group={} grip={} weaponGeneration={} expectedOwner={} expectedGeneration={} heldStatus={} heldFrame={} heldGenerations={}/{}/{} phase={} flags={:08X} target={:08X} bodies={} heldGrip={} handoffAvailable={} buttonStatus={} available={} held={} reason={} ageMs={:.2f}",
-        traceFrame_.frameIndex,static_cast<unsigned>(partStatus),part.active,part.attachOnly,part.providerOwnerToken,part.providerGroupId,part.gripSequence,part.weaponGenerationKey,api_.magazineOwner,binding_.generation,
+        traceFrame_.sample.frameIndex,static_cast<unsigned>(partStatus),part.active,part.attachOnly,part.targetOwner,part.targetGroupId,part.gripSequence,part.weaponGenerationKey,api_.magazineOwner,binding_.generation,
         static_cast<unsigned>(heldStatus),held.frameIndex,held.worldGeneration,held.skeletonGeneration,held.providerGeneration,static_cast<unsigned>(held.phase),held.flags,held.targetFormId,held.heldBodyCount,held.gripSequence,
         heldStatus==Status::Ok&&handoffAvailable(held,traceFrame_,magazineHand_),static_cast<unsigned>(buttonStatus),button.available,button.held,static_cast<unsigned>(button.availabilityReason),static_cast<float>(button.sampleAgeMilliseconds));
-    hands::HandFrameV1 raw,presented;
-    const auto rawStatus=api_.slide.hands->getHandFrameV1(owner,magazineHand_,&raw);
-    const auto visualStatus=api_.slide.hands->getPresentedHandFrameV1?api_.slide.hands->getPresentedHandFrameV1(owner,magazineHand_,&presented):Status::NotReady;
-    const auto& expected=poseWitnesses_[presented.frameIndex%poseWitnesses_.size()];
+    hands::HandFrame raw,presented;
+    const auto rawStatus=api_.slide.hands->getHandFrame(owner,magazineHand_,&raw);
+    const auto visualStatus=api_.slide.hands->getPresentedHandFrame?api_.slide.hands->getPresentedHandFrame(owner,magazineHand_,&presented):Status::NotReady;
+    const auto& expected=poseWitnesses_[presented.sample.frameIndex%poseWitnesses_.size()];
     const bool comparable=visualStatus==Status::Ok&&expected.hand==magazineHand_&&presented.hand==magazineHand_&&handMatches(presented,expected.frame);
     Transform rawLocal{},requestedLocal{},presentedLocal{},looseLocal{};float positionError=-1,rotationError=-1;
     if(rawStatus==Status::Ok&&handMatches(raw,traceFrame_))rawLocal=compose(inverse(traceWeaponWorld_),raw.transform);
@@ -315,24 +317,24 @@ void ReloadDriver::traceMagazine(const char* event,bool force) {
         for(int i=0;i<9;++i)rotationError=std::max(rotationError,std::abs(presented.transform.rotate[i]-expected.requested.rotate[i]));
     }
     spdlog::info("Magazine trace pose frame={} rawStatus={} rawFrame={} rawFlags={:08X} rawLocal=({:.3f},{:.3f},{:.3f}) visualStatus={} visualFrame={} visualFlags={:08X} requestFrame={} sameFrame={} positionError={:.3f} rotationError={:.4f} requestedLocal=({:.3f},{:.3f},{:.3f}) presentedLocal=({:.3f},{:.3f},{:.3f}) looseLocal=({:.3f},{:.3f},{:.3f})",
-        traceFrame_.frameIndex,static_cast<unsigned>(rawStatus),raw.frameIndex,raw.flags,rawLocal.translate[0],rawLocal.translate[1],rawLocal.translate[2],
-        static_cast<unsigned>(visualStatus),presented.frameIndex,presented.flags,expected.frame.frameIndex,comparable,positionError,rotationError,
+        traceFrame_.sample.frameIndex,static_cast<unsigned>(rawStatus),raw.sample.frameIndex,raw.flags,rawLocal.translate[0],rawLocal.translate[1],rawLocal.translate[2],
+        static_cast<unsigned>(visualStatus),presented.sample.frameIndex,presented.flags,expected.frame.sample.frameIndex,comparable,positionError,rotationError,
         requestedLocal.translate[0],requestedLocal.translate[1],requestedLocal.translate[2],presentedLocal.translate[0],presentedLocal.translate[1],presentedLocal.translate[2],looseLocal.translate[0],looseLocal.translate[1],looseLocal.translate[2]);
     if(magazineCommand_){
-        grab::InteractionCommandResultV1 result;
-        const auto status=api_.grab->v1_2.v1_1.v1.getInteractionCommandResultV1(owner,magazineCommand_,&result);
+        grab::InteractionCommandResult result;
+        const auto status=api_.grab->getInteractionCommandResult(owner,magazineCommand_,&result);
         spdlog::info("Magazine trace command={} status={} kind={} state={} failure={} stage={} failureStage={} target={:08X} body={} resultFrame={} accepted={} committed={} applied={}",
             magazineCommand_,static_cast<unsigned>(status),static_cast<unsigned>(result.kind),static_cast<unsigned>(result.state),static_cast<unsigned>(result.failure),static_cast<unsigned>(result.stage),static_cast<unsigned>(result.failureStage),result.targetFormId,result.targetBodyId,result.frameIndex,result.acceptedFrame,result.committedFrame,result.appliedFrame);
     }
 }
-bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Transform& weaponWorld,
-    const hands::HandFrameV1& hand,bool validHand,const Transform* /*palm*/) {
+bool ReloadDriver::updateMountedMagazine(const core::Snapshot& frame,const Transform& weaponWorld,
+    const hands::HandFrame& hand,bool validHand,const Transform* /*palm*/) {
     if(!api_.magazineOwner||unitLoading())return true;
     const auto local=validHand?compose(inverse(weaponWorld),hand.transform):Transform{};
-    weaponparts::WeaponPartGripStateV1 grip;
-    const bool attached=magazineHand_==mountedAdmissionHand_&&api_.slide.parts->getWeaponPartGripStateV1(api_.magazineOwner,magazineHand_,&grip)==Status::Ok&&
+    weaponparts::GripState grip;
+    const bool attached=magazineHand_==mountedAdmissionHand_&&api_.slide.parts->getGripState(api_.magazineOwner,magazineHand_,&grip)==Status::Ok&&
         grip.active&&grip.attachOnly&&grip.gripSequence&&grip.weaponGenerationKey==binding_.generation&&
-        grip.providerOwnerToken==api_.magazineOwner&&grip.providerGroupId==2;
+        grip.targetOwner==api_.magazineOwner&&grip.targetGroupId==2;
     // Control frames are separate from the authored visual wrist. Latching
     // the raw baseline before posing prevents the pose adjustment from pulling.
     const bool heldNow=validHand&&(attached||(insertedHold_&&grabHeld(validHand)));
@@ -381,7 +383,7 @@ bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Tra
             withdrawalDistance_=0;
             for(int i=0;i<3;++i)withdrawalDistance_+=(local.translate[i]-withdrawalStart_[i])*profile_->outward[i];
             withdrawalDistance_=std::max(0.f,withdrawalDistance_);
-            if(!native_.retainDrop(withdrawalDistance_,true)){spdlog::warn("Retained magazine distance rejected: frame={} distance={}",frame.frameIndex,withdrawalDistance_);return false;}
+            if(!native_.retainDrop(withdrawalDistance_,true)){spdlog::warn("Retained magazine distance rejected: frame={} distance={}",frame.sample.frameIndex,withdrawalDistance_);return false;}
             if(authoredHandLease_&&!leaseAuthoredHand(frame,compose(weaponWorld,magazineRailPose(*profile_,withdrawalDistance_))))return false;
             if(reference) {
                 // The body exists outside the magwell. Clear the part owner,
@@ -389,11 +391,11 @@ bool ReloadDriver::updateMountedMagazine(const core::SnapshotV1& frame,const Tra
                 // submitting the ordinary exact-reference ForceGrab command.
                 handoffSeconds_+=frame.deltaSeconds;
                 if(handoffSeconds_>1.5f){spdlog::warn("Retained magazine handoff timed out ref={:08X} partHeld={}",reference,attached);return false;}
-                Transform pose;grab::HandInteractionStateV1 state;
-                if(!attached&&native_.magazinePose(reference,pose)&&api_.grab->v1_2.v1_1.v1.getHandInteractionStateV1(api_.slide.owner,magazineHand_,&state)==Status::Ok&&handoffAvailable(state,frame,magazineHand_)) {
-                    grab::ForceGrabRequestV1 request;request.hand=magazineHand_;request.targetFormId=reference;request.maxDistanceGame=128;
-                    request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;request.providerGeneration=frame.providerGeneration;
-                    const auto status=api_.grab->v1_2.v1_1.v1.requestForceGrabV1(api_.slide.owner,&request,&magazineCommand_);
+                Transform pose;grab::HandInteractionState state;
+                if(!attached&&native_.magazinePose(reference,pose)&&api_.grab->getHandInteractionState(api_.slide.owner,magazineHand_,&state)==Status::Ok&&handoffAvailable(state,frame,magazineHand_)) {
+                    grab::ForceGrabRequest request;request.hand=magazineHand_;request.targetFormId=reference;request.maxDistanceGame=128;
+                    request.worldGeneration=frame.sample.worldGeneration;request.skeletonGeneration=frame.sample.skeletonGeneration;request.providerGeneration=frame.sample.providerGeneration;
+                    const auto status=api_.grab->requestForceGrab(api_.slide.owner,&request,&magazineCommand_);
                     if(status!=Status::RequestQueued||!magazineCommand_){spdlog::warn("Retained magazine ForceGrab submission rejected: status={} command={} ref={:08X}",static_cast<unsigned>(status),magazineCommand_,reference);return false;}
                     magazineReference_=reference;withdrawing_=mountedHeld_=false;retainedHandoff_=true;
                     cooldownReference_=reference;captureCooldown_=1.f;
@@ -445,11 +447,11 @@ bool ReloadDriver::clear() noexcept {
     profile_=nullptr;chambers_={};chamberProfiles_.clear();loadingChamber_=0;openBolt_=chamberlessFeed_=openingFeedAccess_=loadingAccessOpen_=false;restoreMechanism_={};native_.clear();magazine_.reset();
     bool ok=clearHand();ok=clearLoadingParts()&&ok;loadingProgress_=-1;const bool targetsCleared=clearMountedTargets(),reservationCleared=releaseMagazineReservation();ok=targetsCleared&&reservationCleared&&ok;
     if(magazineCollisionLease_) {
-        if(cleared(api_.partCollision->clearCollisionSuppression(api_.slide.owner)))magazineCollisionLease_=false;
+        if(cleared(api_.slide.parts->clearCollisionSuppression(api_.slide.owner,kReloadWeaponSlot)))magazineCollisionLease_=false;
         else ok=false;
     }
     if(magazineCommand_) {
-        const auto status=api_.grab->v1_2.v1_1.v1.cancelInteractionCommandV1(api_.slide.owner,magazineCommand_);
+        const auto status=api_.grab->cancelInteractionCommand(api_.slide.owner,magazineCommand_);
         if(cleared(status)||status==Status::RequestNotFound)magazineCommand_=0;
         else ok=false;
     }
@@ -458,7 +460,7 @@ bool ReloadDriver::clear() noexcept {
     magazineWait_=Status::Ok;paperWaiting_=false;mountedOriginValid_=false;mountedPullDistance_=0;
     mountedInputSeen_={};mountedInputHeld_={};mountedHandFree_={};mountedAdmissionHand_=Hand::None;mountedAdmissionFrame_=0;
     mountedTargetCount_=cooldownReference_=0;captureCooldown_=withdrawalDistance_=handoffSeconds_=0;
-    if(inputLease_&&cleared(api_.input->v1_3.clearReloadGesture(api_.slide.owner)))inputLease_=false;
+    if(inputLease_&&cleared(api_.input->clearReloadGesture(api_.slide.owner)))inputLease_=false;
     if(paperLease_) {
         const auto status=api_.slide.paper->clear(api_.slide.paperOwner);
         if(status==paper::api::Status::Ok||status==paper::api::Status::UnknownOwner)paperLease_=false;
@@ -466,10 +468,10 @@ bool ReloadDriver::clear() noexcept {
     lastTapSequence_=0;inputHand_=Hand::None;inputSeen_=emptyLatched_=chambered_=feedOnClose_=inserted_=manualLock_=spentCase_=cycleArmed_=restoreCatch_=false;
     return ok&&!inputLease_&&!paperLease_;
 }
-bool ReloadDriver::handPose(const core::SnapshotV1& frame,const Transform& magazineWorld) {
+bool ReloadDriver::handPose(const core::Snapshot& frame,const Transform& magazineWorld) {
     // ROCK owns the real held object and grip-button release. Do not reserve
     // the hand or suppress grab edges: that would make a supplied mag undroppable.
-    animation::HandVisualAuthorityRequestV1 pose;pose.hand=magazineHand_;pose.flags=3;
+    animation::HandVisualAuthorityRequest pose;pose.hand=magazineHand_;pose.flags=3;
     // This callback runs after ROCK's weapon collision solve. The installed
     // magazine pose already uses that resolved weapon frame, so it must beat
     // both ROCK's fixed part grip (100) and its collision reframe (110).
@@ -478,37 +480,37 @@ bool ReloadDriver::handPose(const core::SnapshotV1& frame,const Transform& magaz
     pose.fingerLocalTransformMask=32767;pose.worldTransform=compose(magazineWorld,magazineHand(*profile_,magazineHand_));
     const auto& fingers=magazineHand_==Hand::Right?profile_->rightGrip.fingers:profile_->fingers;
     std::copy(fingers.begin(),fingers.end(),pose.fingerLocalTransforms);
-    pose.leaseFrames=2;pose.worldGeneration=frame.worldGeneration;pose.skeletonGeneration=frame.skeletonGeneration;pose.providerGeneration=frame.providerGeneration;
-    const auto status=api_.animation->setHandVisualAuthorityV1(api_.slide.owner,&pose);
-    if(status!=Status::Ok){spdlog::warn("Magazine hand pose rejected: status={} frame={} hand={} position=({:.3f},{:.3f},{:.3f})",static_cast<unsigned>(status),frame.frameIndex,static_cast<unsigned>(magazineHand_),pose.worldTransform.translate[0],pose.worldTransform.translate[1],pose.worldTransform.translate[2]);return false;}
-    if(traceActive_)poseWitnesses_[frame.frameIndex%poseWitnesses_.size()]={frame,magazineHand_,pose.worldTransform,traceWeaponWorld_};
+    pose.leaseFrames=2;pose.worldGeneration=frame.sample.worldGeneration;pose.skeletonGeneration=frame.sample.skeletonGeneration;pose.providerGeneration=frame.sample.providerGeneration;
+    const auto status=api_.animation->setHandVisualAuthority(api_.slide.owner,&pose);
+    if(status!=Status::Ok){spdlog::warn("Magazine hand pose rejected: status={} frame={} hand={} position=({:.3f},{:.3f},{:.3f})",static_cast<unsigned>(status),frame.sample.frameIndex,static_cast<unsigned>(magazineHand_),pose.worldTransform.translate[0],pose.worldTransform.translate[1],pose.worldTransform.translate[2]);return false;}
+    if(traceActive_)poseWitnesses_[frame.sample.frameIndex%poseWitnesses_.size()]={frame,magazineHand_,pose.worldTransform,traceWeaponWorld_};
     handLease_=true;return true;
 }
-bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform& weaponWorld,const hands::HandFrameV1& hand,bool handValid,bool pouchGrab) {
-    auto& grabApi=api_.grab->v1_2.v1_1.v1;const auto owner=api_.slide.owner;
-    grab::HandInteractionStateV1 held;
-    const auto heldStatus=grabApi.getHandInteractionStateV1(owner,magazineHand_,&held);
+bool ReloadDriver::updateMagazine(const core::Snapshot& frame,const Transform& weaponWorld,const hands::HandFrame& hand,bool handValid,bool pouchGrab) {
+    const auto& grabApi=*api_.grab;const auto owner=api_.slide.owner;
+    grab::HandInteractionState held;
+    const auto heldStatus=grabApi.getHandInteractionState(owner,magazineHand_,&held);
     if(heldStatus!=Status::Ok||!(held.flags&1)||
-        held.worldGeneration!=frame.worldGeneration||held.skeletonGeneration!=frame.skeletonGeneration||held.providerGeneration!=frame.providerGeneration||
-        held.frameIndex>frame.frameIndex||frame.frameIndex-held.frameIndex>1){spdlog::warn("Magazine held publication rejected: status={} frame={} published={} flags={:08X} generations={}/{}/{} expected={}/{}/{}",static_cast<unsigned>(heldStatus),frame.frameIndex,held.frameIndex,held.flags,held.worldGeneration,held.skeletonGeneration,held.providerGeneration,frame.worldGeneration,frame.skeletonGeneration,frame.providerGeneration);return false;}
+        held.worldGeneration!=frame.sample.worldGeneration||held.skeletonGeneration!=frame.sample.skeletonGeneration||held.providerGeneration!=frame.sample.providerGeneration||
+        held.frameIndex>frame.sample.frameIndex||frame.sample.frameIndex-held.frameIndex>1){spdlog::warn("Magazine held publication rejected: status={} frame={} published={} flags={:08X} generations={}/{}/{} expected={}/{}/{}",static_cast<unsigned>(heldStatus),frame.sample.frameIndex,held.frameIndex,held.flags,held.worldGeneration,held.skeletonGeneration,held.providerGeneration,frame.sample.worldGeneration,frame.sample.skeletonGeneration,frame.sample.providerGeneration);return false;}
     if(magazineWait_!=Status::Ok&&(!held.heldBodyCount||held.targetFormId!=magazineReference_)){
         magazineWait_=Status::Ok;magazineReference_=0;magazine_.dropped();return clearHand();
     }
     if(magazineCommand_) {
-        grab::InteractionCommandResultV1 result;
-        const auto resultStatus=grabApi.getInteractionCommandResultV1(owner,magazineCommand_,&result);
+        grab::InteractionCommandResult result;
+        const auto resultStatus=grabApi.getInteractionCommandResult(owner,magazineCommand_,&result);
         if(resultStatus!=Status::Ok){spdlog::warn("Magazine command read rejected: status={} command={}",static_cast<unsigned>(resultStatus),magazineCommand_);return false;}
-        if(result.state==grab::InteractionCommandStateV1::Queued){
-            if(retainedHandoff_&&abandonHandoff_&&!abandonRelease_)grabApi.cancelInteractionCommandV1(owner,magazineCommand_);
+        if(result.state==grab::InteractionCommandState::Queued){
+            if(retainedHandoff_&&abandonHandoff_&&!abandonRelease_)grabApi.cancelInteractionCommand(owner,magazineCommand_);
             return true;
         }
-        if(retainedHandoff_&&abandonHandoff_&&(result.state==grab::InteractionCommandStateV1::Cancelled||
-           result.state==grab::InteractionCommandStateV1::Rejected||abandonRelease_)) {
-            if(abandonRelease_&&result.state!=grab::InteractionCommandStateV1::Succeeded)return false;
+        if(retainedHandoff_&&abandonHandoff_&&(result.state==grab::InteractionCommandState::Cancelled||
+           result.state==grab::InteractionCommandState::Rejected||abandonRelease_)) {
+            if(abandonRelease_&&result.state!=grab::InteractionCommandState::Succeeded)return false;
             magazineCommand_=0;magazineReference_=0;retainedHandoff_=abandonHandoff_=abandonRelease_=false;
             return clearHand()&&releaseMagazineReservation();
         }
-        if(result.state!=grab::InteractionCommandStateV1::Succeeded||result.targetFormId!=magazineReference_) {
+        if(result.state!=grab::InteractionCommandState::Succeeded||result.targetFormId!=magazineReference_) {
             spdlog::warn("Magazine handoff rejected: command={} state={} failure={} ref={:08X}",magazineCommand_,static_cast<unsigned>(result.state),static_cast<unsigned>(result.failure),magazineReference_);
             traceMagazine("command-rejected");magazineCommand_=0;return false;
         }
@@ -519,9 +521,9 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         magazineCommand_=0;
         if(retainedHandoff_&&abandonHandoff_) {
             if((held.flags&(1u<<3))&&held.targetFormId==magazineReference_) {
-                grab::ForceReleaseRequestV1 release;release.hand=magazineHand_;release.targetFormId=magazineReference_;release.flags=3;
-                release.worldGeneration=frame.worldGeneration;release.skeletonGeneration=frame.skeletonGeneration;release.providerGeneration=frame.providerGeneration;
-                if(grabApi.requestForceReleaseV1(owner,&release,&magazineCommand_)!=Status::RequestQueued||!magazineCommand_)return false;
+                grab::ForceReleaseRequest release;release.hand=magazineHand_;release.targetFormId=magazineReference_;release.flags=3;
+                release.worldGeneration=frame.sample.worldGeneration;release.skeletonGeneration=frame.sample.skeletonGeneration;release.providerGeneration=frame.sample.providerGeneration;
+                if(grabApi.requestForceRelease(owner,&release,&magazineCommand_)!=Status::RequestQueued||!magazineCommand_)return false;
                 abandonRelease_=true;return true;
             }
             retainedHandoff_=abandonHandoff_=false;magazineReference_=0;return clearHand()&&releaseMagazineReservation();
@@ -571,7 +573,7 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         if(magazine_.phase()==MagazinePhase::Waiting&&(held.flags&(1u<<3))&&native_.magazinePose(held.targetFormId,recovered)) {
             // Published interaction state may still describe a released grab.
             // Confirm live ownership before adopting it or logging recovery.
-            grab::v1_3::HeldObjectPose live;
+            grab::HeldObjectPose live;
             const auto status=api_.grab->getHeldObjectPose(owner,magazineHand_,&live);
             if(status==Status::HandUnavailable)return clearHand();
             if(retryMagazine(status)){magazineReference_=held.targetFormId;return waitForMagazine(status);}
@@ -581,9 +583,9 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
         }else if(pouchGrab&&pouchHandFree(held)&&native_.hasReserve()) {
             const auto desired=compose(hand.transform,inverse(magazineHand(*profile_,magazineHand_)));
             magazineReference_=native_.spawnMagazine(desired);if(!magazineReference_)return false;
-            grab::ForceGrabRequestV1 request;request.hand=magazineHand_;request.targetFormId=magazineReference_;request.maxDistanceGame=128;
-            request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;request.providerGeneration=frame.providerGeneration;
-            if(grabApi.requestForceGrabV1(owner,&request,&magazineCommand_)!=Status::RequestQueued||!magazineCommand_)return false;
+            grab::ForceGrabRequest request;request.hand=magazineHand_;request.targetFormId=magazineReference_;request.maxDistanceGame=128;
+            request.worldGeneration=frame.sample.worldGeneration;request.skeletonGeneration=frame.sample.skeletonGeneration;request.providerGeneration=frame.sample.providerGeneration;
+            if(grabApi.requestForceGrab(owner,&request,&magazineCommand_)!=Status::RequestQueued||!magazineCommand_)return false;
             spdlog::info("Ammo pouch: matching magazine drawn ref={:08X}; grab command={}",magazineReference_,magazineCommand_);
             return true;
         }
@@ -591,14 +593,14 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
     if(!magazine_.carried()){soundInsertion_=0;return true;}
     Transform actualWorld;
     if(!handValid||!native_.magazinePose(magazineReference_,actualWorld))return waitForMagazine(Status::NotReady);
-    grab::v1_3::HeldObjectPose physical;
+    grab::HeldObjectPose physical;
     const auto physicalStatus=api_.grab->getHeldObjectPose(owner,magazineHand_,&physical);
     if(physicalStatus==Status::HandUnavailable){magazineWait_=Status::Ok;magazineReference_=0;magazine_.dropped();return clearHand();}
     if(retryMagazine(physicalStatus))return waitForMagazine(physicalStatus);
     if(physicalStatus!=Status::Ok||physical.referenceFormId!=magazineReference_||physical.gripSequence!=held.gripSequence||!validTransform(physical.rootWorld))return false;
     const auto actualLocal=compose(inverse(weaponWorld),physical.rootWorld),raw=compose(inverse(weaponWorld),hand.transform);
     bool loadingContact=false;
-    if(magazine_.phase()==MagazinePhase::Free&&api_.slide.parts->queryWeaponContactAtPoint){
+    if(magazine_.phase()==MagazinePhase::Free&&api_.slide.parts->queryContact){
         const auto actualPoint=transformPoint(actualLocal,profile_->capturePointInMagazine),seatPoint=transformPoint(profile_->seat,profile_->capturePointInMagazine);
         Point offset{};float depth=0;for(int i=0;i<3;++i){offset[i]=actualPoint[i]-seatPoint[i];depth+=offset[i]*profile_->outward[i];}
         depth=std::clamp(depth,0.f,profile_->travel);float radialSquared=0;
@@ -609,9 +611,9 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             if(NativeReload::worldMagazine(magazineReference_,base,rendered,center,bodyRadius)){
                 const auto localCenter=transformPoint(inverse(rendered),center);
                 const auto physicalCenter=transformPoint(physical.rootWorld,localCenter);
-                weaponparts::WeaponContactQuery query;std::copy(physicalCenter.begin(),physicalCenter.end(),query.pointGame);
-                query.radiusGame=bodyRadius;weaponparts::WeaponContactResult result;
-                loadingContact=api_.slide.parts->queryWeaponContactAtPoint(api_.slide.owner,&query,&result)==Status::Ok&&result.valid&&result.weaponGenerationKey==binding_.generation;
+                weaponparts::ContactQuery query;query.pointGame={physicalCenter[0],physicalCenter[1],physicalCenter[2]};
+                query.radiusGame=bodyRadius;weaponparts::ContactResult result;
+                loadingContact=api_.slide.parts->queryContact(api_.slide.owner,kReloadWeaponSlot,&query,&result)==Status::Ok&&result.valid&&result.weaponGenerationKey==binding_.generation;
             }
         }
     }
@@ -636,19 +638,19 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
     if(inserting) {
         // Suppress the exact held body set, without releasing or replacing its
         // grab constraint. ROCK applies this after our callback, before physics.
-        storage::TargetV1 contact;contact.hand=magazineHand_;contact.gripSequence=held.gripSequence;
+        storage::Target contact;contact.hand=magazineHand_;contact.gripSequence=held.gripSequence;
         contact.reference.referenceFormId=magazineReference_;
-        contact.reference.worldGeneration=frame.worldGeneration;
-        contact.reference.skeletonGeneration=frame.skeletonGeneration;
-        contact.reference.providerGeneration=frame.providerGeneration;
-        const auto status=api_.contacts->suppressContacts(owner,&contact);
+        contact.reference.worldGeneration=frame.sample.worldGeneration;
+        contact.reference.skeletonGeneration=frame.sample.skeletonGeneration;
+        contact.reference.providerGeneration=frame.sample.providerGeneration;
+        const auto status=api_.contacts->suppressHeldContacts(owner,&contact);
         if(status!=Status::Ok){spdlog::warn("Magazine contact suppression rejected status={} ref={:08X} grip={}",static_cast<unsigned>(status),magazineReference_,held.gripSequence);return false;}
         contactLease_=true;
     }else if(contactLease_) {
-        if(!cleared(api_.contacts->clearContacts(owner)))return false;
+        if(!cleared(api_.contacts->clearHeldContacts(owner)))return false;
         contactLease_=false;
     }
-    grab::v1_3::HeldObjectTarget target;target.hand=magazineHand_;target.referenceFormId=magazineReference_;target.gripSequence=held.gripSequence;
+    grab::HeldObjectTarget target;target.hand=magazineHand_;target.referenceFormId=magazineReference_;target.gripSequence=held.gripSequence;
     if(grabApi.getSample(owner,&target.sample)!=Status::Ok)return false;
     target.rootWorld=compose(weaponWorld,magazine_.pose());
     // The contact lease covers every collision during insertion. Do not also
@@ -684,10 +686,10 @@ bool ReloadDriver::updateMagazine(const core::SnapshotV1& frame,const Transform&
             // a world/weapon grab from stealing this continuous squeeze.
             insertedHold_=!unitLoading()&&grabHeld(handValid);
             if(insertedHold_&&(!leaseAuthoredHand(frame,compose(weaponWorld,profile_->seat))||!handPose(frame,compose(weaponWorld,profile_->seat))))return false;
-            grab::ForceReleaseRequestV1 release;release.hand=magazineHand_;release.targetFormId=magazineReference_;
-            release.flags=static_cast<std::uint32_t>(grab::ForceReleaseFlagV1::RequireMatchingTarget)|static_cast<std::uint32_t>(grab::ForceReleaseFlagV1::ImmediateCollisionRestore);
-            release.worldGeneration=frame.worldGeneration;release.skeletonGeneration=frame.skeletonGeneration;release.providerGeneration=frame.providerGeneration;
-            if(grabApi.requestForceReleaseV1(owner,&release,&magazineCommand_)!=Status::RequestQueued||!magazineCommand_)return false;
+            grab::ForceReleaseRequest release;release.hand=magazineHand_;release.targetFormId=magazineReference_;
+            release.flags=static_cast<std::uint32_t>(grab::ForceReleaseFlag::RequireMatchingTarget)|static_cast<std::uint32_t>(grab::ForceReleaseFlag::ImmediateCollisionRestore);
+            release.worldGeneration=frame.sample.worldGeneration;release.skeletonGeneration=frame.sample.skeletonGeneration;release.providerGeneration=frame.sample.providerGeneration;
+            if(grabApi.requestForceRelease(owner,&release,&magazineCommand_)!=Status::RequestQueued||!magazineCommand_)return false;
             releasingMagazine_=true;
         }
     }
@@ -707,27 +709,26 @@ SlideUpdate ReloadDriver::fail(const char* reason,SlideDriver& slide,std::uint32
 // Physical occupancy chooses the magazine hand; primary is only a tie-break
 // when both hands are available. Keep queued transfers and carried magazines
 // on their acquired hand until the existing release path finishes.
-bool ReloadDriver::selectMagazineHand(const core::SnapshotV1& frame) {
+bool ReloadDriver::selectMagazineHand(const core::Snapshot& frame) {
     if(!profile_||ownsMagazineHand()||magazineCommand_)return true;
-    Hand primary{};
-    if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&primary)!=Status::Ok||
-       (primary!=Hand::Left&&primary!=Hand::Right))return false;
+    const Hand primary=firingHand(*api_.slide.weapon,api_.slide.owner);
+    if(primary!=Hand::Left&&primary!=Hand::Right)return false;
     const Hand preferred=primary==Hand::Right?Hand::Left:Hand::Right;
     const std::array<Hand,2> sides{preferred,primary};
     Hand free=Hand::None,held=Hand::None;
     for(const auto side:sides) {
         if(side==Hand::Right&&!supportsRightMagazine())continue;
-        weaponparts::WeaponPartGripStateV1 part;
-        if(api_.magazineOwner&&side==mountedAdmissionHand_&&api_.slide.parts->getWeaponPartGripStateV1(api_.magazineOwner,side,&part)==Status::Ok&&
+        weaponparts::GripState part;
+        if(api_.magazineOwner&&side==mountedAdmissionHand_&&api_.slide.parts->getGripState(api_.magazineOwner,side,&part)==Status::Ok&&
            part.active&&part.attachOnly&&part.gripSequence&&part.weaponGenerationKey==binding_.generation&&
-           part.providerOwnerToken==api_.magazineOwner&&part.providerGroupId==2){held=side;break;}
-        grab::HandInteractionStateV1 state;
-        if(api_.grab->v1_2.v1_1.v1.getHandInteractionStateV1(api_.slide.owner,side,&state)!=Status::Ok||
-           state.hand!=side||!(state.flags&1)||state.worldGeneration!=frame.worldGeneration||
-           state.skeletonGeneration!=frame.skeletonGeneration||state.providerGeneration!=frame.providerGeneration||
-           state.frameIndex>frame.frameIndex||frame.frameIndex-state.frameIndex>1)continue;
+           part.targetOwner==api_.magazineOwner&&part.targetGroupId==2){held=side;break;}
+        grab::HandInteractionState state;
+        if(api_.grab->getHandInteractionState(api_.slide.owner,side,&state)!=Status::Ok||
+           state.hand!=side||!(state.flags&1)||state.worldGeneration!=frame.sample.worldGeneration||
+           state.skeletonGeneration!=frame.sample.skeletonGeneration||state.providerGeneration!=frame.sample.providerGeneration||
+           state.frameIndex>frame.sample.frameIndex||frame.sample.frameIndex-state.frameIndex>1)continue;
         Transform world;
-        if(held==Hand::None&&(state.flags&static_cast<unsigned>(grab::HandInteractionFlagV1::LooseObject))&&
+        if(held==Hand::None&&(state.flags&static_cast<unsigned>(grab::HandInteractionFlag::LooseObject))&&
            state.heldBodyCount&&native_.magazinePose(state.targetFormId,world))held=side;
         if(free==Hand::None&&pouchHandFree(state))free=side;
     }
@@ -739,7 +740,7 @@ bool ReloadDriver::selectMagazineHand(const core::SnapshotV1& frame) {
     spdlog::info("Reload magazine hand selected: physical={} primary={}",static_cast<unsigned>(selected),static_cast<unsigned>(primary));
     return true;
 }
-SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slide,bool pouchGrab,const Transform* leftPalm,const Transform* rightPalm,const Transform* rawLeftPalm,const Transform* rawRightPalm) {
+SlideUpdate ReloadDriver::update(const core::Snapshot& frame,SlideDriver& slide,bool pouchGrab,const Transform* leftPalm,const Transform* rightPalm,const Transform* rawLeftPalm,const Transform* rawRightPalm) {
     native_.ejectionFrame(frame);
     traceFrame_=frame;
     if(!profile_)return slide.update(frame);
@@ -751,15 +752,15 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
     // Restore the sampled spent/uncocked presentation after save or rebind.
     if(spentCase_&&slide.mechanism()==Mechanism::ManualBolt)slide.shot();
     const float soundSlideBefore=slide.progress();const bool manualBefore=slide.held()||slide.active();const bool wasChambered=chambered_;
-    Hand firing{};
-    if(api_.slide.weapon->getPrimaryHandV1(api_.slide.owner,&firing)!=Status::Ok||(firing!=Hand::Right&&firing!=Hand::Left))
+    const Hand firing=firingHand(*api_.slide.weapon,api_.slide.owner);
+    if(firing!=Hand::Right&&firing!=Hand::Left)
         return fail("physical firing hand unavailable",slide);
     if(!prepareMountedAcquisition(frame))return fail("magazine contact acquisition unavailable",slide);
     if(!selectMagazineHand(frame))return fail("magazine hand transfer failed",slide);
     paper::api::physical_reload::Request request;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
     if(slide.mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::api::physical_reload::Flag::ManualCycle);
-    request.observedFrame=frame.frameIndex;request.worldGeneration=frame.worldGeneration;request.skeletonGeneration=frame.skeletonGeneration;
-    request.rockProviderGeneration=frame.providerGeneration;
+    request.observedFrame=frame.sample.frameIndex;request.worldGeneration=frame.sample.worldGeneration;request.skeletonGeneration=frame.sample.skeletonGeneration;
+    request.rockProviderGeneration=frame.sample.providerGeneration;
     const auto paperResult=api_.slide.paper->acquire(api_.slide.paperOwner,&request);
     if(paperResult!=paper::api::Status::Ok) {
         if(paperResult==paper::api::Status::NotReady||paperResult==paper::api::Status::StaleSnapshot){
@@ -773,7 +774,7 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
         paper::api::physical_reload::State lease;
         const auto read=api_.slide.paper->read(api_.slide.paperOwner,&lease);
         spdlog::warn("Reload PAPER rejected: result={} stateFlags={:08X} frame={} observed={} leaseRead={} active={} owner={} expires={}",
-            static_cast<unsigned>(paperResult),0u,frame.frameIndex,frame.frameIndex,static_cast<unsigned>(read),lease.active,lease.owner,lease.expiresAfterFrame);
+            static_cast<unsigned>(paperResult),0u,frame.sample.frameIndex,frame.sample.frameIndex,static_cast<unsigned>(read),lease.active,lease.owner,lease.expiresAfterFrame);
         return fail("PAPER declined physical reload session",slide,static_cast<std::uint32_t>(paperResult));
     }
     if(paperWaiting_){
@@ -782,18 +783,18 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
         spdlog::info("Reload resumed after PAPER readiness returned weapon={:08X}",binding_.weaponForm);paperWaiting_=false;
     }
     paperLease_=true;
-    input::v1_3::ReloadGestureRequest capture;capture.weaponFormId=binding_.weaponForm;capture.weaponGenerationKey=binding_.generation;
-    capture.hand=firing;capture.flags=firingBlocked(slide)?1u:0u;
-    if(api_.input->v1_3.v1_2.v1_1.v1.getSample(api_.slide.owner,&capture.sample)!=Status::Ok||api_.input->setGameplayReloadGesture(api_.slide.owner,&capture)!=Status::Ok)
+    input::ReloadGestureRequest capture;capture.weaponSlot=kReloadWeaponSlot;capture.weaponFormId=binding_.weaponForm;capture.weaponGenerationKey=binding_.generation;
+    capture.hand=firing;capture.flags=reloadGestureFlags(firingBlocked(slide));
+    if(api_.input->getSample(api_.slide.owner,&capture.sample)!=Status::Ok||api_.input->setReloadGesture(api_.slide.owner,&capture)!=Status::Ok)
         return fail("firing-hand reload gesture lease unavailable",slide);
-    inputLease_=true;input::v1_3::ReloadGestureState button;
-    if(api_.input->v1_3.getReloadGesture(api_.slide.owner,&button)!=Status::Ok||!button.active||button.owner!=api_.slide.owner||button.hand!=capture.hand)
+    inputLease_=true;input::ReloadGestureState button;
+    if(api_.input->getReloadGesture(api_.slide.owner,&button)!=Status::Ok||!button.active||button.owner!=api_.slide.owner||button.hand!=capture.hand)
         return fail("firing-hand reload gesture lease lost",slide);
     // Only ROCK's completed short release requests reload. Holding A/X remains
     // the provider's scope gesture, including while the chamber is empty.
     const bool pressed=inputSeen_&&inputHand_==firing&&button.tapSequence!=lastTapSequence_;
     lastTapSequence_=button.tapSequence;inputHand_=firing;
-    if(!inputSeen_)spdlog::info("Reload tap ownership active: frame={} hand={}; holds remain ROCK scopes",frame.frameIndex,static_cast<unsigned>(firing));
+    if(!inputSeen_)spdlog::info("Reload tap ownership active: frame={} hand={}; holds remain ROCK scopes",frame.sample.frameIndex,static_cast<unsigned>(firing));
     if(pressed)spdlog::info("Reload tap: hand={} sequence={}",static_cast<unsigned>(firing),lastTapSequence_);
     inputSeen_=true;
     std::uint32_t count{};
@@ -808,8 +809,8 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
         else if(manualBolt){chambered_=false;spentCase_=true;cycleArmed_=feedOnClose_=false;}
         else if(openBolt_) {
             chambered_=false;
-            input::RawWandButtonStateV1 trigger;
-            const bool held=api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,firing,33,&trigger)==Status::Ok&&trigger.available&&trigger.sampleAgeMilliseconds<=100&&trigger.held;
+            input::RawWandButtonState trigger;
+            const bool held=api_.input->getRawWandButtonState(api_.slide.owner,firing,33,&trigger)==Status::Ok&&trigger.available&&trigger.sampleAgeMilliseconds<=100&&trigger.held;
             if(!count&&held)slide.releaseLock();else slide.lockOpen();
         }else chambered_=feedPresent()&&count>0;
     }
@@ -821,11 +822,11 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
         slide.lockOpen();emptyLatched_=true;manualLock_=false;chambered_=false;feedOnClose_=false;
         spdlog::info("Reload: last shot; full slide/barrel group locked open");
     }
-    weaponparts::SourcePoseV1 anchor;
-    if(api_.slide.parts->querySourcePose(api_.slide.owner,binding_.generation,binding_.anchorKey,&anchor)!=Status::Ok||!validTransform(anchor.world))return fail("magazine weapon frame unavailable",slide);
+    weaponparts::SourcePose anchor;
+    if(api_.slide.parts->querySourcePose(api_.slide.owner,kReloadWeaponSlot,binding_.generation,binding_.anchorKey,&anchor)!=Status::Ok||!validTransform(anchor.world))return fail("magazine weapon frame unavailable",slide);
     traceWeaponWorld_=anchor.world;
-    hands::HandFrameV1 hand;
-    const bool handValid=api_.slide.hands->getHandFrameV1(api_.slide.owner,magazineHand_,&hand)==Status::Ok&&handMatches(hand,frame)&&(magazineHand_==Hand::Left||supportsRightMagazine());
+    hands::HandFrame hand;
+    const bool handValid=api_.slide.hands->getHandFrame(api_.slide.owner,magazineHand_,&hand)==Status::Ok&&handMatches(hand,frame)&&(magazineHand_==Hand::Left||supportsRightMagazine());
     if(pressed)traceMagazine("reload-tap",true);
     float soundExtractionBefore=native_.extractionProgress();
     if(!updateMountedMagazine(frame,anchor.world,hand,handValid,magazineHand_==Hand::Left?leftPalm:rightPalm))return fail("installed magazine grip or retained extraction failed",slide);
@@ -865,8 +866,8 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
     if(handLease_)slide.yieldFingerPose(magazineHand_);
     const bool wasLocked=slide.locked();
     if(slide.acceptsSlap())for(const auto side:{Hand::Left,Hand::Right}) {
-        grab::HandInteractionStateV1 state;
-        const bool free=side!=firing&&api_.grab->v1_2.v1_1.v1.getHandInteractionStateV1(api_.slide.owner,side,&state)==Status::Ok&&handoffAvailable(state,frame,side);
+        grab::HandInteractionState state;
+        const bool free=side!=firing&&api_.grab->getHandInteractionState(api_.slide.owner,side,&state)==Status::Ok&&handoffAvailable(state,frame,side);
         const auto* palm=free?(side==Hand::Left?rawLeftPalm:rawRightPalm):nullptr;
         if(slide.slapContact(frame,side,palm)){soundEvent(SoundTrigger::BoltRelease);manualLock_=false;emptyLatched_=true;spdlog::info("Reload: free-palm slap closed operating part");}
     }
@@ -977,9 +978,9 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
         soundCross(SoundTrigger::Opening,soundSlideBefore,slide.progress());soundCross(SoundTrigger::Closing,soundSlideBefore,slide.progress());
     }
     if(sounds_){
-        input::RawWandButtonStateV1 trigger;
-        const auto status=api_.input->v1_3.v1_2.v1_1.v1.getRawWandButtonStateV1(api_.slide.owner,firing,33,&trigger);
-        const bool available=status==Status::Ok&&trigger.available&&trigger.availabilityReason==input::InputAvailabilityReasonV1::Available&&trigger.sampleAgeMilliseconds<=100;
+        input::RawWandButtonState trigger;
+        const auto status=api_.input->getRawWandButtonState(api_.slide.owner,firing,33,&trigger);
+        const bool available=status==Status::Ok&&trigger.available&&trigger.availabilityReason==input::InputAvailabilityReason::Available&&trigger.sampleAgeMilliseconds<=100;
         if(!available)dryArmed_=false;
         else if(!trigger.held){dryArmed_=true;if(openBolt_&&slide.firingCycle())slide.lockOpen();}
         else if(dryArmed_){dryArmed_=false;
@@ -987,8 +988,8 @@ SlideUpdate ReloadDriver::update(const core::SnapshotV1& frame,SlideDriver& slid
             else if(!openBolt_&&(chamberlessFeed_?!lastCount_:(!wasChambered&&!chambered_))&&!slide.held())soundEvent(SoundTrigger::DryFire);
         }
     }
-    capture.flags=firingBlocked(slide)?1u:0u;
-    if(api_.input->setGameplayReloadGesture(api_.slide.owner,&capture)!=Status::Ok)return fail("physical reload trigger gate rejected",slide);
+    capture.flags=reloadGestureFlags(firingBlocked(slide));
+    if(api_.input->setReloadGesture(api_.slide.owner,&capture)!=Status::Ok)return fail("physical reload trigger gate rejected",slide);
     const auto savedAmmo=ammo();
     const auto flags=(savedAmmo.chambered?Chamber:0u)|(savedAmmo.magazinePresent?Installed:0u)|(spentCase_?SpentCase:0u)|
         (manualLock_?ManualCatch:0u)|(inserted_?NeedsCycle:0u)|(slide.locked()?CatchOpen:0u)|(chambers_.count()?chambers_.storedFlags():0u);

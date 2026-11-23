@@ -1,7 +1,7 @@
 #pragma once
 #include "AmmoPouch.h"
-#include <ROCK/Diagnostics.h>
-#include <RPSUIFrameworkApi.h>
+#include <RPS_UI_Framework/Framework.h>
+#include <RPS_UI_Framework/WorldDraw.h>
 #include <optional>
 
 namespace diamond {
@@ -16,7 +16,7 @@ inline const char* pouchHintText(PouchHint hint) noexcept {
     }
 }
 // The guide uses the very same local box and world transform as insidePouch.
-inline std::array<rock::api::diagnostics::DebugOverlayLineV1,12> pouchBoundary(
+inline std::array<rpsui::api::world_draw::Line,12> pouchBoundary(
     const PouchConfig& config,const rock::api::Transform& world,PouchHint hint) noexcept {
     std::array<Point,8> corners{};
     for(unsigned i=0;i<8;++i) {
@@ -26,15 +26,15 @@ inline std::array<rock::api::diagnostics::DebugOverlayLineV1,12> pouchBoundary(
     }
     const std::array<float,4> color=hint==PouchHint::Ready?std::array{.15f,1.f,.65f,.95f}:
         hint==PouchHint::Busy?std::array{1.f,.6f,.15f,.9f}:std::array{.25f,.7f,.85f,.65f};
-    std::array<rock::api::diagnostics::DebugOverlayLineV1,12> lines{};unsigned n=0;
+    std::array<rpsui::api::world_draw::Line,12> lines{};unsigned n=0;
     for(unsigned i=0;i<8;++i)for(unsigned axis=0;axis<3;++axis)if(!(i&(1u<<axis))) {
-        auto& line=lines[n++];std::copy(corners[i].begin(),corners[i].end(),line.startGame);
-        const auto& end=corners[i|(1u<<axis)];std::copy(end.begin(),end.end(),line.endGame);
+        auto& line=lines[n++];std::copy(corners[i].begin(),corners[i].end(),line.start);
+        const auto& end=corners[i|(1u<<axis)];std::copy(end.begin(),end.end(),line.end);
         std::copy(color.begin(),color.end(),line.color);
     }
     return lines;
 }
-inline std::optional<rpsui::sdk::PanelPoseV1> pouchHintPose(const PouchConfig& config,const rock::api::Transform& world,const Point& viewer) noexcept {
+inline std::optional<rpsui::api::framework::PanelPose> pouchHintPose(const PouchConfig& config,const rock::api::Transform& world,const Point& viewer) noexcept {
     if(!validTransform(world)||!validTransform(config.indicatorRotation))return {};
     // Start at the actual pickup center. A viewer-facing outward offset keeps
     // the panel away from the body even when the pouch has been rotated.
@@ -54,7 +54,7 @@ inline std::optional<rpsui::sdk::PanelPoseV1> pouchHintPose(const PouchConfig& c
     const auto position=transformPoint(base,config.indicatorOffset);std::copy(position.begin(),position.end(),base.translate);
     if(config.indicatorFacePlayer&&!faceViewer())return {};
     const auto oriented=compose(base,config.indicatorRotation);
-    rpsui::sdk::PanelPoseV1 pose;std::copy(position.begin(),position.end(),pose.center);
+    rpsui::api::framework::PanelPose pose;std::copy(position.begin(),position.end(),pose.center);
     std::copy_n(oriented.rotate,3,pose.right);std::copy_n(oriented.rotate+3,3,pose.up);std::copy_n(oriented.rotate+6,3,pose.front);
     pose.physicalWidth=18.f*world.scale;pose.physicalHeight=4.5f*world.scale;return pose;
 }

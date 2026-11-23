@@ -1,33 +1,29 @@
 #pragma once
 #include "WeaponHUD.h"
-#include <RPSUIPassivePanelApi.h>
+#include <RPS_UI_Framework/PassivePanel.h>
 #include <atomic>
-#include <memory>
 #include <mutex>
 
 namespace diamond {
 class AmmoUI {
 public:
-    enum class Kind { Weapon, MagazineRight, MagazineLeft };
-    explicit AmmoUI(Kind kind=Kind::Weapon);
-    ~AmmoUI();
-    void connect(const rpsui::sdk::ApiV1* base=rpsui::sdk::RequestApiV1(),
-        const rpsui::sdk::PassivePanelApiV1* passive=rpsui::sdk::RequestPassivePanelApiV1()) noexcept {ui_=base;passive_=passive;}
+    enum class Kind { MagazineRight, MagazineLeft };
+    explicit AmmoUI(Kind kind):kind_(kind){}
+    void connect() noexcept;
     // True means the replacement is healthy, including intentional view fade.
     bool present(const WeaponAmmo&,const WeaponHudPose&);
     void hide() noexcept;
 private:
     bool registerPanel();
-    static void RPSUI_CALL render(const rpsui::sdk::PanelRenderFrameV1*,void*) noexcept;
-    struct Renderer;
-    std::unique_ptr<Renderer> renderer_;
+    static void RPSUI_CALL render(const rpsui::api::framework::PanelDrawFrame*,void*) noexcept;
+    void draw(const rpsui::api::framework::PanelDrawFrame&,const WeaponAmmo&,float opacity) const;
     Kind kind_;
-    const rpsui::sdk::ApiV1* ui_{};
-    const rpsui::sdk::PassivePanelApiV1* passive_{};
+    const rpsui::api::framework::Api* ui_{};
+    const rpsui::api::passive_panel::Api* passive_{};
     std::uint64_t owner_{},panel_{},sequence_{};
     bool open_{};
-    rpsui::sdk::ResultV1 result_{rpsui::sdk::ResultV1::Ok};
-    // Render callback and animation owner exchange only a fixed value. Neither
+    rpsui::api::Result result_{rpsui::api::Result::Ok};
+    // Render callback and frame owner exchange only a fixed value. Neither
     // waits for the other: preserve the previous complete value if contended.
     std::mutex mutex_;
     WeaponAmmo ammo_;

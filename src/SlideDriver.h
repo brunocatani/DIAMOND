@@ -3,9 +3,9 @@
 #include <ROCK/Core.h>
 #include <ROCK/Hands.h>
 #include <ROCK/Animation.h>
-#include <ROCK/InputV1_4.h>
+#include <ROCK/Input.h>
 #include <ROCK/Weapon.h>
-#include <ROCK/WeaponPartsV1_6.h>
+#include <ROCK/WeaponParts.h>
 #include <PAPER/PhysicalReload.h>
 #include <utility>
 
@@ -13,14 +13,13 @@ namespace diamond {
     struct SlideServices {
         rock::api::OwnerToken owner{};
         std::uint64_t paperOwner{};
-        const rock::api::weaponparts::ApiV1* parts{};
-        const rock::api::hands::ApiV1* hands{};
-        const rock::api::weapon::ApiV1* weapon{};
-        const rock::api::input::v1_4::Api* input{};
+        const rock::api::weaponparts::Api* parts{};
+        const rock::api::hands::Api* hands{};
+        const rock::api::weapon::Api* weapon{};
+        const rock::api::input::Api* input{};
         const paper::api::physical_reload::Api* paper{};
         bool externalControl{};
-        const rock::api::weaponparts::v1_6::Api* grabLocations{};
-        const rock::api::animation::ApiV1* animation{};
+        const rock::api::animation::Api* animation{};
     };
     struct SlideBinding {
         std::uint64_t generation{},anchorKey{};
@@ -40,14 +39,14 @@ namespace diamond {
     public:
         void connect(SlideServices services) noexcept {api_=services;}
         rock::api::Status bind(const Profile& profile,const SlideBinding& binding,
-            std::span<const rock::api::weaponparts::WeaponPartTargetV1> targets) noexcept;
-        SlideUpdate update(const rock::api::core::SnapshotV1& frame);
+            std::span<const rock::api::weaponparts::Target> targets) noexcept;
+        SlideUpdate update(const rock::api::core::Snapshot& frame);
         SlideUpdate clear() noexcept;
         bool suspend() noexcept {return releaseControl()==0;}
         bool bound() const noexcept {return profile_!=nullptr;}
         const Profile* presentationProfile() const noexcept {return profile_;}
         std::span<const std::uint64_t> presentationTrackKeys() const noexcept {return binding_.trackKeys;}
-        std::span<const rock::api::weaponparts::WeaponPartDriveTargetV1> presentationDrives() const noexcept {return {presentationDrives_.data(),presentationDriveCount_};}
+        std::span<const rock::api::weaponparts::DriveTarget> presentationDrives() const noexcept {return {presentationDrives_.data(),presentationDriveCount_};}
         std::uint32_t weaponForm() const noexcept {return profile_?binding_.weaponForm:0;}
         float progress() const noexcept {return motion_.progress();}
         float boltProgress() const noexcept {return mechanism()==Mechanism::ChargingHandle?boltPull_:motion_.progress();}
@@ -77,7 +76,7 @@ namespace diamond {
         MagazineRelease magazineRelease() const noexcept {return profile_?profile_->magazineRelease:MagazineRelease::Button;}
         bool notched() const noexcept {return notched_;}
         void latchNotch() noexcept {if(!usesSlap())return;notched_=locked_=true;boltPull_=1;motion_.holdOpen();}
-        bool slapContact(const rock::api::core::SnapshotV1&,rock::api::Hand,const rock::api::Transform* palm) noexcept;
+        bool slapContact(const rock::api::core::Snapshot&,rock::api::Hand,const rock::api::Transform* palm) noexcept;
         void allowNotch(bool value) noexcept {notchAllowed_=value;}
         void allowManualUnlock(bool value) noexcept {manualUnlock_=value;}
         bool locked() const noexcept {return locked_;}
@@ -97,11 +96,11 @@ namespace diamond {
         SlideUpdate fail(const char* reason,std::uint32_t status=0) noexcept;
         std::uint32_t releaseControl() noexcept;
         std::uint32_t clearFingers() noexcept;
-        bool readHand(const rock::api::core::SnapshotV1&,rock::api::Hand,rock::api::hands::HandFrameV1&) const noexcept;
+        bool readHand(const rock::api::core::Snapshot&,rock::api::Hand,rock::api::hands::HandFrame&) const noexcept;
         SlideServices api_;
         const Profile* profile_{};
         SlideBinding binding_;
-        std::array<rock::api::weaponparts::WeaponPartDriveTargetV1,rock::api::weaponparts::kMaxDrives> presentationDrives_{};
+        std::array<rock::api::weaponparts::DriveTarget,rock::api::weaponparts::kMaxDrives> presentationDrives_{};
         std::uint32_t presentationDriveCount_{};
         SlideMotion motion_;
         rock::api::Hand hand_{rock::api::Hand::None},firing_{rock::api::Hand::None};

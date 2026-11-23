@@ -1,4 +1,5 @@
 #include "AuthoredGripPriority.h"
+#include "RockAccess.h"
 #include "SlideDriver.h"
 #include <algorithm>
 #include <cmath>
@@ -9,11 +10,11 @@ using namespace rock::api;
 namespace parts=rock::api::weaponparts;
 namespace {
     constexpr std::uint32_t group=1,priority=100;
-    constexpr auto targetMatch=static_cast<std::uint32_t>(parts::WeaponPartTargetFlagV1::MatchSourceKey);
+    constexpr auto targetMatch=static_cast<std::uint32_t>(parts::TargetFlag::MatchSourceKey);
     Point position(const Transform& t){return {t.translate[0],t.translate[1],t.translate[2]};}
 }
 Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
-    std::span<const parts::WeaponPartTargetV1> targets) noexcept {
+    std::span<const parts::Target> targets) noexcept {
     clear();
     presentationDriveCount_=0;
     if(cleanupPending_)return Status::Busy;
@@ -28,22 +29,22 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
         profile.slideTrack>=binding.trackKeys.size()||
         profile.slideTracks.size()>parts::kMaxDrives)return Status::InvalidArgument;
     for(const auto index:profile.slideTracks)if(index>=binding.trackKeys.size()||!binding.trackKeys[index])return Status::TargetUnavailable;
-    if(profile.grabPoints&&!disabled&&(!api_.grabLocations||!api_.grabLocations->setAnchoredOperatingGrabPoints))return Status::UnsupportedMinor;
-    if(profile.grabPoints&&profile.grabPoints->size()>parts::v1_3::kMaxGrabPoints)return Status::InvalidArgument;
-    if((profile.operatingFingers[0].hand!=Hand::None||profile.operatingFingers[1].hand!=Hand::None)&&(!api_.animation||!api_.animation->setHandVisualAuthorityV1||!api_.animation->clearHandVisualAuthorityV1))return Status::UnsupportedMinor;
+    if(profile.grabPoints&&!disabled&&(!api_.parts||!api_.parts->setGrabPoints))return Status::UnsupportedMinor;
+    if(profile.grabPoints&&profile.grabPoints->size()>parts::kMaxGrabPoints)return Status::InvalidArgument;
+    if((profile.operatingFingers[0].hand!=Hand::None||profile.operatingFingers[1].hand!=Hand::None)&&(!api_.animation||!api_.animation->setHandVisualAuthority||!api_.animation->clearHandVisualAuthority))return Status::UnsupportedMinor;
     if(!disabled){
-        const auto result=api_.parts->setWeaponPartTargetsV1(api_.owner,targets.data(),static_cast<std::uint32_t>(targets.size()));
+        const auto result=api_.parts->setPartTargets(api_.owner,kReloadWeaponSlot,targets.data(),static_cast<std::uint32_t>(targets.size()));
         if(result!=Status::Ok)return result;
         targets_=true;
         if(profile.grabPoints){
-            std::array<parts::v1_3::GrabPoint,parts::v1_3::kMaxGrabPoints> points{};
+            std::array<parts::GrabPoint,parts::kMaxGrabPoints> points{};
             for(std::size_t i=0;i<profile.grabPoints->size();++i){
                 const auto& saved=(*profile.grabPoints)[i];auto& point=points[i];
                 point.pointId=static_cast<unsigned>(i+1);point.weaponGenerationKey=binding.generation;
                 point.sourceKey=binding.trackKeys[profile.slideTrack];point.groupId=group;
-                point.handMask=saved.hands;point.radiusGame=saved.radius;std::copy(saved.position.begin(),saved.position.end(),point.pointInSource);
+                point.handMask=saved.hands;point.radiusGame=saved.radius;point.pointInSource={saved.position[0],saved.position[1],saved.position[2]};
             }
-            const auto status=api_.grabLocations->setAnchoredOperatingGrabPoints(api_.owner,points.data(),static_cast<unsigned>(profile.grabPoints->size()));
+            const auto status=api_.parts->setGrabPoints(api_.owner,kReloadWeaponSlot,points.data(),static_cast<unsigned>(profile.grabPoints->size()));
             if(status!=Status::Ok){(void)clear();return status;}
         }
     }
@@ -51,7 +52,7 @@ Status SlideDriver::bind(const Profile& profile,const SlideBinding& binding,
 }
 std::uint32_t SlideDriver::clearFingers() noexcept {
     if(fingerHand_==Hand::None)return 0;
-    const auto result=api_.animation->clearHandVisualAuthorityV1(api_.owner,fingerHand_);
+    const auto result=api_.animation->clearHandVisualAuthority(api_.owner,fingerHand_);
     if(result!=Status::Ok&&result!=Status::OwnerNotRegistered&&result!=Status::OwnerRevoked)return 0x50000u|static_cast<std::uint32_t>(result);
     fingerHand_=Hand::None;return 0;
 }
@@ -59,7 +60,7 @@ std::uint32_t SlideDriver::releaseControl() noexcept {
     if(const auto status=clearFingers())return status;
     const auto released=[](Status s){return s==Status::Ok||s==Status::OwnerNotRegistered||s==Status::OwnerRevoked;};
     if(drive_){
-        const auto status=api_.parts->clearWeaponPartDriveTargetsV1(api_.owner);
+        const auto status=api_.parts->clearDriveTargets(api_.owner,kReloadWeaponSlot);
         if(!released(status))return 0x10000u|static_cast<std::uint32_t>(status);
         drive_=false;
     }
@@ -70,7 +71,7 @@ std::uint32_t SlideDriver::releaseControl() noexcept {
         control_=false;
     }
     if(inputGate_){
-        const auto status=api_.input->v1_3.clearReloadGesture(api_.owner);
+        const auto status=api_.input->clearReloadGesture(api_.owner);
         if(!released(status))return 0x30000u|static_cast<std::uint32_t>(status);
         inputGate_=false;
     }
@@ -83,7 +84,7 @@ SlideUpdate SlideDriver::clear() noexcept {
     if(gripSequence_){blockedSequence_=gripSequence_;blockedHand_=hand_;}
     auto status=releaseControl();
     if(targets_){
-        const auto targetStatus=api_.parts->clearWeaponPartTargetsV1(api_.owner);
+        const auto targetStatus=api_.parts->clearPartTargets(api_.owner,kReloadWeaponSlot);
         if(targetStatus==Status::Ok||targetStatus==Status::OwnerNotRegistered||targetStatus==Status::OwnerRevoked)targets_=false;
         else if(!status)status=0x40000u|static_cast<std::uint32_t>(targetStatus);
     }
@@ -103,21 +104,21 @@ SlideUpdate SlideDriver::fail(const char* reason,std::uint32_t status) noexcept 
     if(cleanup){result.reason="cleanup incomplete after slide failure";result.status=cleanup;}
     return result;
 }
-bool SlideDriver::readHand(const core::SnapshotV1& frame,Hand hand,hands::HandFrameV1& out) const noexcept {
-    return api_.hands->getHandFrameV1(api_.owner,hand,&out)==Status::Ok&&(out.flags&1)&&
-        out.frameIndex==frame.frameIndex&&out.worldGeneration==frame.worldGeneration&&
-        out.skeletonGeneration==frame.skeletonGeneration&&out.providerGeneration==frame.providerGeneration&&validTransform(out.transform);
+bool SlideDriver::readHand(const core::Snapshot& frame,Hand hand,hands::HandFrame& out) const noexcept {
+    return api_.hands->getHandFrame(api_.owner,hand,&out)==Status::Ok&&(out.flags&1)&&
+        out.sample.frameIndex==frame.sample.frameIndex&&out.sample.worldGeneration==frame.sample.worldGeneration&&
+        out.sample.skeletonGeneration==frame.sample.skeletonGeneration&&out.sample.providerGeneration==frame.sample.providerGeneration&&validTransform(out.transform);
 }
-bool SlideDriver::slapContact(const core::SnapshotV1& frame,Hand hand,const Transform* palm) noexcept {
+bool SlideDriver::slapContact(const core::Snapshot& frame,Hand hand,const Transform* palm) noexcept {
     if(hand!=Hand::Left&&hand!=Hand::Right)return false;
     const auto slot=hand==Hand::Left?1u:0u;
     if(!acceptsSlap()||!(notched_||(profile_->slapClose&&motion_.progress()>.001f))||motion_.held()||!palm||!validTransform(*palm)||!profile_->grabPoints||
         !std::isfinite(frame.deltaSeconds)||frame.deltaSeconds<=0||frame.deltaSeconds>.1f){slapFrames_[slot]=0;return false;}
-    parts::SourcePoseV1 source;
-    if(api_.parts->querySourcePose(api_.owner,binding_.generation,binding_.trackKeys[profile_->slideTrack],&source)!=Status::Ok||!validTransform(source.world)){slapFrames_[slot]=0;return false;}
+    parts::SourcePose source;
+    if(api_.parts->querySourcePose(api_.owner,kReloadWeaponSlot,binding_.generation,binding_.trackKeys[profile_->slideTrack],&source)!=Status::Ok||!validTransform(source.world)){slapFrames_[slot]=0;return false;}
     const Point current=transformPoint(inverse(source.world),position(*palm)),previous=slapPrevious_[slot];
-    const bool consecutive=slapFrames_[slot]&&frame.frameIndex==slapFrames_[slot]+1;
-    slapFrames_[slot]=frame.frameIndex;slapPrevious_[slot]=current;
+    const bool consecutive=slapFrames_[slot]&&frame.sample.frameIndex==slapFrames_[slot]+1;
+    slapFrames_[slot]=frame.sample.frameIndex;slapPrevious_[slot]=current;
     if(!consecutive)return false;
     Point delta{};float length2=0;for(int i=0;i<3;++i){delta[i]=current[i]-previous[i];length2+=delta[i]*delta[i];}
     // Swept palm contact avoids tunnelling. A stationary hover or a newly
@@ -135,7 +136,7 @@ bool SlideDriver::slapContact(const core::SnapshotV1& frame,Hand hand,const Tran
     }
     return false;
 }
-SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
+SlideUpdate SlideDriver::update(const core::Snapshot& frame) {
     if(cleanupPending_){
         if(clearTargetsPending_){const auto cleared=clear();if(cleared.event==SlideEvent::Failed)return {};}
         else {if(releaseControl()!=0)return {};cleanupPending_=false;firing_=Hand::None;}
@@ -144,27 +145,27 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
     if(!profile_)return {};
     const auto allowed=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     if(!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||(frame.lifecycleFlags&allowed)!=allowed)return clear();
-    weapon::EquippedWeaponStateV1 equipped;
-    const auto required=static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::Valid)|static_cast<std::uint32_t>(weapon::EquippedWeaponStateFlagV1::WeaponDrawn);
-    if(api_.weapon->getEquippedWeaponStateV1(api_.owner,&equipped)!=Status::Ok||equipped.weaponGenerationKey!=binding_.generation||
+    weapon::WeaponState equipped;
+    const auto required=static_cast<std::uint32_t>(weapon::WeaponStateFlag::Valid)|static_cast<std::uint32_t>(weapon::WeaponStateFlag::WeaponDrawn);
+    if(api_.weapon->getWeaponState(api_.owner,kReloadWeaponSlot,&equipped)!=Status::Ok||equipped.weaponGenerationKey!=binding_.generation||
         equipped.weaponFormId!=binding_.weaponForm||(equipped.flags&required)!=required)return clear();
     if(profile_->mechanism==Mechanism::ManualCell)return {};
-    Hand firing{};if(api_.weapon->getPrimaryHandV1(api_.owner,&firing)!=Status::Ok||(firing!=Hand::Left&&firing!=Hand::Right))return clear();
+    const Hand firing=firingHand(*api_.weapon,api_.owner);if(firing!=Hand::Left&&firing!=Hand::Right)return clear();
     if((control_||inputGate_)&&firing!=firing_) {
         if(control_)return clear();
-        const auto status=api_.input->v1_3.clearReloadGesture(api_.owner);
+        const auto status=api_.input->clearReloadGesture(api_.owner);
         if(status!=Status::Ok)return fail("firing-hand gate transfer failed",static_cast<unsigned>(status));
         inputGate_=false;
     }
     firing_=firing;
-    parts::WeaponPartGripStateV1 grip;
+    parts::GripState grip;
     Hand holding=Hand::None;
     for(auto hand:{Hand::Left,Hand::Right}) {
         const auto mask=hand==Hand::Left?1u:2u;
         if(profile_->grabPoints&&std::none_of(profile_->grabPoints->begin(),profile_->grabPoints->end(),[&](const auto& p){return (p.hands&mask)!=0;}))continue;
-        parts::WeaponPartGripStateV1 candidate;
-        if(api_.parts->getWeaponPartGripStateV1(api_.owner,hand,&candidate)==Status::Ok&&candidate.active&&candidate.attachOnly&&candidate.gripSequence&&
-            candidate.weaponGenerationKey==binding_.generation&&candidate.providerOwnerToken==api_.owner&&candidate.providerGroupId==group){
+        parts::GripState candidate;
+        if(api_.parts->getGripState(api_.owner,hand,&candidate)==Status::Ok&&candidate.active&&candidate.attachOnly&&candidate.gripSequence&&
+            candidate.weaponGenerationKey==binding_.generation&&candidate.targetOwner==api_.owner&&candidate.targetGroupId==group){
             holding=hand;grip=candidate;break;
         }
     }
@@ -177,12 +178,12 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
     const bool persistent=profile_->mechanism!=Mechanism::Pistol;
     if(!persistent&&holding==Hand::None&&!motion_.active()&&!drive_)return event;
 
-    parts::SourcePoseV1 anchor;
-    const auto anchorStatus=api_.parts->querySourcePose(api_.owner,binding_.generation,binding_.anchorKey,&anchor);
+    parts::SourcePose anchor;
+    const auto anchorStatus=api_.parts->querySourcePose(api_.owner,kReloadWeaponSlot,binding_.generation,binding_.anchorKey,&anchor);
     if(anchorStatus!=Status::Ok||!validTransform(anchor.world)||!validTransform(anchor.weaponRootLocal))return fail("weapon coordinate frame unavailable",static_cast<std::uint32_t>(anchorStatus));
 
     if(holding!=Hand::None&&!motion_.held()) {
-        hands::HandFrameV1 hand;
+        hands::HandFrame hand;
         if(!readHand(frame,holding,hand))return fail("tracked hand unavailable");
         notchReleasedGrip_=false;hand_=holding;gripSequence_=grip.gripSequence;firing_=firing;closing_=false;
         if(!motion_.begin(*profile_,transformPoint(inverse(anchor.world),position(hand.transform))))
@@ -193,7 +194,7 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
     }
     if(!std::isfinite(frame.deltaSeconds)||frame.deltaSeconds<0)return fail("invalid frame timing");
     if(motion_.held()) {
-        hands::HandFrameV1 hand;
+        hands::HandFrame hand;
         if(!readHand(frame,hand_,hand))return fail("tracked hand lost while pulling");
         motion_.pull(transformPoint(inverse(anchor.world),position(hand.transform)));
         if(notched_&&manualUnlock_&&motion_.displaced()){releaseLock();notchReleasedGrip_=true;}
@@ -230,30 +231,30 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
         paper::api::physical_reload::Request request;
         if(mechanism()==Mechanism::ManualBolt)request.flags=static_cast<std::uint32_t>(paper::api::physical_reload::Flag::ManualCycle);
         request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
-        request.observedFrame=frame.frameIndex;request.worldGeneration=frame.worldGeneration;
-        request.skeletonGeneration=frame.skeletonGeneration;request.rockProviderGeneration=frame.providerGeneration;
+        request.observedFrame=frame.sample.frameIndex;request.worldGeneration=frame.sample.worldGeneration;
+        request.skeletonGeneration=frame.sample.skeletonGeneration;request.rockProviderGeneration=frame.sample.providerGeneration;
 
         const auto paperResult=api_.paper->acquire(api_.paperOwner,&request);
         if(paperResult!=paper::api::Status::Ok)return fail("PAPER declined slide control",static_cast<std::uint32_t>(paperResult));
         control_=true;
     }
     if(!api_.externalControl) {
-        input::v1_3::ReloadGestureRequest request;
-        request.hand=firing_;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
-        request.flags=(!persistent||motion_.active()||locked_||boltPull_>0)?1u:0u;
-        if(api_.input->v1_3.v1_2.v1_1.v1.getSample(api_.owner,&request.sample)!=Status::Ok)return fail("slide trigger gate sample unavailable");
-        const auto status=api_.input->setGameplayReloadGesture(api_.owner,&request);
+        input::ReloadGestureRequest request;
+        request.weaponSlot=kReloadWeaponSlot;request.hand=firing_;request.weaponFormId=binding_.weaponForm;request.weaponGenerationKey=binding_.generation;
+        request.flags=reloadGestureFlags(!persistent||motion_.active()||locked_||boltPull_>0);
+        if(api_.input->getSample(api_.owner,&request.sample)!=Status::Ok)return fail("slide trigger gate sample unavailable");
+        const auto status=api_.input->setReloadGesture(api_.owner,&request);
         if(status!=Status::Ok)return fail("slide trigger gate declined",static_cast<unsigned>(status));
         inputGate_=true;
     }
 
-    if(drive_&&frame.frameIndex>lastDriveFrame_) {
-        std::array<parts::WeaponPartDriveApplicationResultV1,parts::kMaxDrives> results;
+    if(drive_&&frame.sample.frameIndex>lastDriveFrame_) {
+        std::array<parts::DriveResult,parts::kMaxDrives> results;
         std::uint32_t count{},matches{};
-        const auto result=api_.parts->copyWeaponPartDriveApplicationResultsV1(api_.owner,results.data(),static_cast<std::uint32_t>(results.size()),&count);
+        const auto result=api_.parts->copyDriveResults(api_.owner,kReloadWeaponSlot,results.data(),static_cast<std::uint32_t>(results.size()),&count);
         if(result!=Status::Ok||count>results.size())return fail("drive result unavailable",static_cast<std::uint32_t>(result));
-        for(std::uint32_t i=0;i<count;++i)if(results[i].ownerToken==api_.owner&&results[i].groupId==group&&results[i].weaponGenerationKey==binding_.generation&&results[i].frameIndex>=lastDriveFrame_) {
-            if(results[i].result!=parts::WeaponPartDriveApplicationV1::Applied)return fail("part drive rejected",static_cast<std::uint32_t>(results[i].result));
+        for(std::uint32_t i=0;i<count;++i)if(results[i].owner==api_.owner&&results[i].groupId==group&&results[i].weaponGenerationKey==binding_.generation&&results[i].frameIndex>=lastDriveFrame_) {
+            if(results[i].result!=parts::DriveApplication::Applied)return fail("part drive rejected",static_cast<std::uint32_t>(results[i].result));
             ++matches;
         }
         if(matches==profile_->slideTracks.size()) {
@@ -271,13 +272,13 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
             }
             if(!applied_&&event.event==SlideEvent::None)event={SlideEvent::DrivesApplied,"all followers applied",0,motion_.progress(),motion_.peak()};
             applied_=true;
-        }else if(frame.frameIndex>firstDriveFrame_+2)return fail("part drives have no complete application result");
+        }else if(frame.sample.frameIndex>firstDriveFrame_+2)return fail("part drives have no complete application result");
     }
     if(motion_.progress()>0||boltPull_>0||locked_)closedReported_=false;
-    std::array<parts::WeaponPartDriveTargetV1,parts::kMaxDrives> drives;
+    std::array<parts::DriveTarget,parts::kMaxDrives> drives;
     std::uint32_t count=0;
     for(auto track:profile_->slideTracks) {
-        auto& drive=drives[count++];drive.flags=targetMatch;drive.driveSpace=parts::WeaponPartDriveSpaceV1::WeaponRootLocal;
+        auto& drive=drives[count++];drive.flags=targetMatch;drive.driveSpace=parts::DriveSpace::WeaponRootLocal;
         drive.weaponGenerationKey=binding_.generation;drive.sourceKey=binding_.trackKeys[track];drive.groupId=group;drive.priority=priority;drive.leaseFrames=2;
         const float pull=mechanism()==Mechanism::ChargingHandle&&!(profile_->singleHandle&&track==profile_->slideTrack)&&(track==profile_->boltTrack||profile_->tracks[track].boltFollower)?boltPull_:motion_.progress();
         const auto& source=profile_->tracks[track];
@@ -286,19 +287,19 @@ SlideUpdate SlideDriver::update(const core::SnapshotV1& frame) {
         drive.targetTransform=compose(anchor.weaponRootLocal,transform(pose));
         std::memcpy(drive.sourceName,profile_->tracks[track].name.c_str(),profile_->tracks[track].name.size()+1);
     }
-    const auto submitted=api_.parts->setWeaponPartDriveTargetsV1(api_.owner,drives.data(),count);
+    const auto submitted=api_.parts->setDriveTargets(api_.owner,kReloadWeaponSlot,drives.data(),count);
     if(submitted!=Status::Ok)return fail("part drive submission failed",static_cast<std::uint32_t>(submitted));
     std::copy_n(drives.begin(),count,presentationDrives_.begin());presentationDriveCount_=count;
-    if(!drive_)firstDriveFrame_=frame.frameIndex;
-    drive_=true;lastDriveFrame_=frame.frameIndex;
+    if(!drive_)firstDriveFrame_=frame.sample.frameIndex;
+    drive_=true;lastDriveFrame_=frame.sample.frameIndex;
     closing_=motion_.progress()==0&&boltPull_==0&&!locked_&&fireSeconds_<0;
     if(motion_.held())for(const auto& saved:profile_->operatingFingers)if(saved.hand==hand_) {
-        animation::HandVisualAuthorityRequestV1 pose;
-        pose.hand=hand_;pose.flags=static_cast<std::uint32_t>(animation::HandVisualAuthorityFlagV1::FingerLocalTransforms);
+        animation::HandVisualAuthorityRequest pose;
+        pose.hand=hand_;pose.flags=static_cast<std::uint32_t>(animation::HandVisualAuthorityFlag::FingerLocalTransforms);
         pose.priority=kAuthoredGripPriority;pose.fingerLocalTransformMask=0x7fff;pose.leaseFrames=2;
-        pose.worldGeneration=frame.worldGeneration;pose.skeletonGeneration=frame.skeletonGeneration;pose.providerGeneration=frame.providerGeneration;
+        pose.worldGeneration=frame.sample.worldGeneration;pose.skeletonGeneration=frame.sample.skeletonGeneration;pose.providerGeneration=frame.sample.providerGeneration;
         std::copy(saved.joints.begin(),saved.joints.end(),pose.fingerLocalTransforms);
-        const auto status=api_.animation->setHandVisualAuthorityV1(api_.owner,&pose);
+        const auto status=api_.animation->setHandVisualAuthority(api_.owner,&pose);
         if(status!=Status::Ok)return fail("operating finger pose declined",static_cast<unsigned>(status));
         fingerHand_=hand_;break;
     }

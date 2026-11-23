@@ -26,9 +26,9 @@ int main(int argc,char** argv) {
         for(const auto& g:loadGrabLocations(root/(std::string(name)+"Grabs.json")))if(matchesGrabSource(pack,g))points.push_back(g);
         assert(applyGrabLocations(pack,points)==pack.variants.size());
         for(const auto& snapshot:evidence["snapshots"]) {
-            std::vector<weaponparts::SourceV1> observed;
+            std::vector<weaponparts::Source> observed;
             for(const auto& item:snapshot["sources"]) {
-                weaponparts::SourceV1 s;s.sourceKey=item["key"];s.parentKey=item["parent"];s.bodyId=item["body"];s.weaponGenerationKey=77;
+                weaponparts::Source s;s.sourceKey=item["key"];s.parentKey=item["parent"];s.bodyId=item["body"];s.weaponGenerationKey=77;
                 const auto name=item["name"].get<std::string>();assert(name.size()<sizeof(s.name));std::strcpy(s.name,name.c_str());observed.push_back(s);
             }
             const auto mount=std::find_if(observed.begin(),observed.end(),[](const auto& s){return std::strcmp(s.name,"P-ModChargingHandle")==0;});assert(mount!=observed.end());
@@ -58,11 +58,11 @@ int main(int argc,char** argv) {
             assert(length>25&&length<55); // Actual native stroke, in game units.
             const auto fire=transform(sampleMechanism(p,p.slideTrack,0,false,false,p.fireDuration*.3f));
             for(int a=0;a<3;++a)assert(std::abs(fire.translate[a]-closed.translate[a])<.0001f);
-            std::array<weapon::WeaponCompositionEntryV1,3> entries{};
+            std::array<weapon::CompositionEntry,3> entries{};
             entries[0].omodFormId=form(v.receiver);entries[1].omodFormId=form(v.magazine);entries[2].omodFormId=form(v.operatingPart);
             for(auto& e:entries)e.flags=5;
             entries[1].attachPointFormId=resolved.magazineAttachPoint;entries[2].attachPointFormId=resolved.operatingAttachPoint;
-            weapon::WeaponCompositionStateV1 state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=77;state.entryCount=3;
+            weapon::CompositionState state;state.weaponFormId=resolved.weapon;state.weaponGenerationKey=77;state.entryCount=3;
             assert(selectSlideVariant(resolved,state,entries)==static_cast<int>(i));
             entries[0].omodFormId=0xfe00aaaa;assert(selectSlideVariant(resolved,state,entries)==static_cast<int>(i));
             entries[2].omodFormId=0xfe00bbbb;assert(selectSlideVariant(resolved,state,entries)==-1);
@@ -72,8 +72,8 @@ int main(int argc,char** argv) {
         }
         // The independent handle NIF and magazine root are exact allowed
         // wrappers, not permission to ignore arbitrary graph ancestry.
-        std::vector<weaponparts::SourceV1> sources;
-        const auto add=[&](const char* name,std::uint64_t parent){weaponparts::SourceV1 s;s.sourceKey=sources.size()+1;s.parentKey=parent;s.weaponGenerationKey=77;s.bodyId=0x7fffffff;std::strcpy(s.name,name);sources.push_back(s);return s.sourceKey;};
+        std::vector<weaponparts::Source> sources;
+        const auto add=[&](const char* name,std::uint64_t parent){weaponparts::Source s;s.sourceKey=sources.size()+1;s.parentKey=parent;s.weaponGenerationKey=77;s.bodyId=0x7fffffff;std::strcpy(s.name,name);sources.push_back(s);return s.sourceKey;};
         const auto weapon=add("Weapon",0),receiver=add("WEAPON",weapon),mount=add("ChargingHandle",receiver),handle=add("WeaponExtra1",mount);
         add("WeaponBolt",receiver);const auto mag=add("Mag",receiver);add("WeaponMagazine",mag);add("WeaponExtra3",mag);
         assert(resolveSource("Weapon/WeaponExtra1",resolved.weapon,77,sources)==handle);

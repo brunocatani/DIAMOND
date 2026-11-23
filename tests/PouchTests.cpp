@@ -25,7 +25,6 @@ int main(int argc,char** argv) {
 
     assert(argc==2);const std::filesystem::path path=argv[1];std::filesystem::remove(path);
     const auto config=loadPouchConfig(path,true);
-    assert((config.ammoHudOffset==Point{0,0,6}));
     assert((config.indicatorOffset==Point{0,0,8})&&config.indicatorFacePlayer&&validTransform(config.indicatorRotation));
     const auto read=[&]{std::ifstream input(path);return std::string(std::istreambuf_iterator<char>(input),{});};
     const auto created=read();assert(created.find("fUpGame = 6.7656")!=std::string::npos);
@@ -57,7 +56,7 @@ int main(int argc,char** argv) {
     PouchFeedback haptic;assert(haptic.update(true,.01f,.12f));
     for(int i=0;i<10;++i)assert(!haptic.update(true,.01f,.12f));
     assert(haptic.update(true,.03f,.12f));assert(!haptic.update(false,.01f,.12f));assert(haptic.update(true,.01f,.12f));
-    rock::api::grab::HandInteractionStateV1 hand;hand.flags=1;hand.phase=rock::api::grab::HandInteractionPhaseV1::Idle;
+    rock::api::grab::HandInteractionState hand;hand.flags=1;hand.phase=rock::api::grab::HandInteractionPhase::Idle;
     assert(pouchHandFree(hand));
     for(const auto flag:{3,4,5,6,7,8,10,12,13,14,22,23}){hand.flags=1|(1u<<flag);assert(!pouchHandFree(hand));}
     hand.flags=1;hand.heldBodyCount=1;assert(!pouchHandFree(hand));
@@ -65,13 +64,9 @@ int main(int argc,char** argv) {
     const auto custom=read();const auto changed=loadPouchConfig(path,true);
     assert(changed.chestLocal.translate[0]==-4.25f&&changed.chestLocal.scale==1.5f&&!changed.haptics&&validTransform(changed.chestLocal));
     assert(read()==custom);
-    assert((changed.ammoHudOffset==Point{0,0,6})); // Old INIs retain compiled HUD defaults without rewrites.
-    {std::ofstream out(path,std::ios::app);out<<"[AmmoHUD]\nfOffsetRightGame = -2.5\nfOffsetUpGame = 4\nfOffsetOutwardGame = 8.1\n";}
-    const auto withHud=loadPouchConfig(path);assert((withHud.ammoHudOffset==Point{-2.5f,4,8.1f}));
-    assert(withHud.chestLocal.translate[0]==changed.chestLocal.translate[0]);
     {std::ofstream out(path,std::ios::app);out<<"[PouchUI]\nfIndicatorRightGame = 2\nfIndicatorUpGame = 3\nfIndicatorOutwardGame = 4\nfIndicatorTurnDegrees = 90\nbIndicatorFacePlayer = false\n";}
     const auto withIndicator=loadPouchConfig(path);assert((withIndicator.indicatorOffset==Point{2,3,4})&&!withIndicator.indicatorFacePlayer);
-    assert(withIndicator.ammoHudOffset==withHud.ammoHudOffset&&withIndicator.chestLocal.translate[0]==withHud.chestLocal.translate[0]);
+    assert(withIndicator.chestLocal.translate[0]==changed.chestLocal.translate[0]);
     // PALM's settings caller and ROCK's frame callback are different threads.
     // The production mailbox publishes complete snapshots and keeps the latest.
     PouchSettingsMailbox mailbox;std::atomic_bool done{};
@@ -79,11 +74,10 @@ int main(int argc,char** argv) {
     int last=0;
     while(!done.load()){if(const auto value=mailbox.take()){assert(value->chestLocal.translate[0]==-value->grabCenter[0]);last=static_cast<int>(value->chestLocal.translate[0]);}std::this_thread::yield();}
     producer.join();if(const auto value=mailbox.take())last=static_cast<int>(value->chestLocal.translate[0]);assert(last==1000&&!mailbox.take());
-    mailbox.publish(withHud);assert(mailbox.take()->ammoHudOffset==withHud.ammoHudOffset);
     mailbox.publish(withIndicator);assert(mailbox.take()->indicatorOffset==withIndicator.indicatorOffset);
     const auto lines=pouchBoundary(config,pouch,PouchHint::Ready);
     assert(lines.size()==12);
-    for(const auto& line:lines)for(const auto* endpoint:{line.startGame,line.endGame}) {
+    for(const auto& line:lines)for(const auto* endpoint:{line.start,line.end}) {
         const auto local=transformPoint(inverse(pouch),{endpoint[0],endpoint[1],endpoint[2]});
         for(int axis=0;axis<3;++axis)assert(std::abs(std::abs(local[axis]-config.grabCenter[axis])-config.grabHalfExtents[axis])<.001f);
     }
@@ -104,7 +98,7 @@ int main(int argc,char** argv) {
     for(int i=0;i<3;++i)assert(fixed->center[i]==turnedHead->center[i]&&fixed->front[i]==turnedHead->front[i]);
     auto neutral=placed;neutral.indicatorRotation=identity;neutral.indicatorOffset={0,0,0};
     const auto beforeLines=pouchBoundary(neutral,identity,PouchHint::Ready),afterLines=pouchBoundary(placed,identity,PouchHint::Ready);
-    for(unsigned n=0;n<12;++n)for(int i=0;i<3;++i)assert(beforeLines[n].startGame[i]==afterLines[n].startGame[i]&&beforeLines[n].endGame[i]==afterLines[n].endGame[i]);
+    for(unsigned n=0;n<12;++n)for(int i=0;i<3;++i)assert(beforeLines[n].start[i]==afterLines[n].start[i]&&beforeLines[n].end[i]==afterLines[n].end[i]);
     // Outward comfort distance stays eight game units even on a resized bag.
     auto billboard=config;billboard.grabCenter={0,0,0};auto scaled=identity;scaled.scale=2;
     const auto front=pouchHintPose(billboard,scaled,{0,30,0});assert(front&&std::abs(front->center[1]-8)<.001f&&front->front[1]>.999f);
@@ -114,16 +108,14 @@ int main(int argc,char** argv) {
     for(const auto invalid:{"nan","999","invalid"}) {
         {std::ofstream out(path);out<<"[Pouch]\nfScale = "<<invalid<<'\n';}
         bool rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
-        {std::ofstream out(path);out<<"[AmmoHUD]\nfOffsetOutwardGame = "<<invalid<<'\n';}
-        rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
         {std::ofstream out(path);out<<"[PouchUI]\nfIndicatorTiltDegrees = "<<invalid<<'\n';}
         rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
     }
     {
     using namespace rock::api;const auto identity=transform(Pose{});
-    core::SnapshotV1 frame;frame.frameIndex=77;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;
-    SampleV1 sample;sample.frameIndex=77;sample.worldGeneration=1;sample.skeletonGeneration=2;sample.providerGeneration=3;
-    collision::PlayerColliderDescriptorV1 left;left.hand=Hand::Left;left.frameIndex=77;left.flags=1|2|4|8;left.transform=identity;
+    core::Snapshot frame;frame.sample.frameIndex=77;frame.sample.worldGeneration=1;frame.sample.skeletonGeneration=2;frame.sample.providerGeneration=3;
+    Sample sample;sample.frameIndex=77;sample.worldGeneration=1;sample.skeletonGeneration=2;sample.providerGeneration=3;
+    collision::PlayerColliderDescriptor left;left.hand=Hand::Left;left.frameIndex=77;left.flags=1|2|4|8;left.transform=identity;
     std::array entries{left};const auto center=palmSample(entries,sample,frame,Hand::Left);assert(center);
     PouchConfig pouch;pouch.grabCenter={0,0,0};pouch.grabHalfExtents={2,2,2};
     assert(insidePouch(pouch,identity,{center->translate[0],center->translate[1],center->translate[2]}));

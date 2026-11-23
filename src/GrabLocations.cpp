@@ -1,5 +1,5 @@
 #include "GrabLocations.h"
-#include <ROCK/WeaponPartsV1_3.h>
+#include <ROCK/WeaponParts.h>
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <charconv>
@@ -53,7 +53,7 @@ std::vector<GrabLocations> parseGrabLocations(std::string_view bytes) {
         require(g.group=="slide"||g.group=="charging_handle"||g.group=="operating_handle"||g.group=="bolt"||g.group=="cell_lever"||g.group=="cylinder"||g.group=="hinge","Invalid operating group");
         if(record.contains("inputTrack"))(void)integer(record.at("inputTrack"),4095);
         require(sources.insert(key+"|"+g.group+"|"+g.model+"|"+g.path).second,"Duplicate grab-location source");
-        const auto& points=record.at("points");require(points.is_array()&&points.size()<=rock::api::weaponparts::v1_3::kMaxGrabPoints,"Too many grab locations");
+        const auto& points=record.at("points");require(points.is_array()&&points.size()<=rock::api::weaponparts::kMaxGrabPoints,"Too many grab locations");
         std::set<std::string> ids;
         for(const auto& point:points) {
             Profile::GrabPoint p;p.id=normalized(text(point.at("id"),36));p.name=text(point.at("name"),128);

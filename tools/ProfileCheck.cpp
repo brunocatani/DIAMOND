@@ -15,10 +15,10 @@ int main(int argc,char** argv) {
     if(argc==3&&std::string_view(argv[1])=="--source-bindings") {
         try {
             const auto scene=nlohmann::json::parse(std::ifstream(argv[2]));
-            std::vector<rock::api::weaponparts::SourceV1> sources;
+            std::vector<rock::api::weaponparts::Source> sources;
             nlohmann::json truncated=nlohmann::json::array();
             for(const auto& row:scene.at("sources")) {
-                rock::api::weaponparts::SourceV1 source{};source.sourceKey=row.at("key");source.parentKey=row.at("parent");source.weaponGenerationKey=1;
+                rock::api::weaponparts::Source source{};source.sourceKey=row.at("key");source.parentKey=row.at("parent");source.weaponGenerationKey=1;
                 const auto name=row.at("name").get<std::string>();
                 const auto count=std::min(name.size(),sizeof(source.name)-1);
                 if(count!=name.size())truncated.push_back(name);

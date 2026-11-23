@@ -27,8 +27,8 @@ namespace diamond {
         AmbiguousMagazine,IncompatibleMagazine,MissingOperatingPart,AmbiguousOperatingPart,IncompatibleOperatingPart,MissingVariant};
     struct AdmissionDiagnostic {AdmissionReason reason{AdmissionReason::OtherWeapon};std::uint32_t record{};bool receiverFallback{};};
     std::string_view admissionReasonName(AdmissionReason) noexcept;
-    int selectSlideVariant(const ResolvedSlidePack&,const rock::api::weapon::WeaponCompositionStateV1&,
-        std::span<const rock::api::weapon::WeaponCompositionEntryV1>,CompatiblePart compatible=nullptr,AdmissionDiagnostic* diagnostic=nullptr) noexcept;
+    int selectSlideVariant(const ResolvedSlidePack&,const rock::api::weapon::CompositionState&,
+        std::span<const rock::api::weapon::CompositionEntry>,CompatiblePart compatible=nullptr,AdmissionDiagnostic* diagnostic=nullptr) noexcept;
     enum class SourceMatchReason {Ready,InvalidGeneration,MissingLeaf,UnmatchedChain,AmbiguousChain};
     struct SourceMatch {SourceMatchReason reason{SourceMatchReason::MissingLeaf};unsigned matches{};};
     std::string_view sourceMatchReasonName(SourceMatchReason) noexcept;
@@ -37,17 +37,17 @@ namespace diamond {
         SourceBindingStatus status{SourceBindingStatus::MissingFrame};
         std::uint64_t anchor{};
         std::array<std::uint64_t,64> tracks{};
-        std::array<rock::api::weaponparts::WeaponPartTargetV1,rock::api::weaponparts::kMaxTargets> targets;
+        std::array<rock::api::weaponparts::Target,rock::api::weaponparts::kMaxTargets> targets;
         std::uint32_t count{},failedTrack{};
         SourceMatch sourceMatch;
     };
     SourceBinding bindSlideSources(const Profile&,std::uint32_t weaponForm,std::uint64_t generation,
-        std::span<const rock::api::weaponparts::SourceV1>) noexcept;
+        std::span<const rock::api::weaponparts::Source>) noexcept;
 
     // Catalog keys are valid only for the exact generation supplied. Duplicate
     // native paths fail closed. Known attachment wrappers may separate HKX
     // bones; never skip an animated bone or choose the first named node.
     // absent is true only when no catalog node has the requested leaf name.
     std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
-        std::span<const rock::api::weaponparts::SourceV1> sources,bool* absent=nullptr,SourceMatch* diagnostic=nullptr) noexcept;
+        std::span<const rock::api::weaponparts::Source> sources,bool* absent=nullptr,SourceMatch* diagnostic=nullptr) noexcept;
 }

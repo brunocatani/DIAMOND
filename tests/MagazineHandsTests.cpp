@@ -3,44 +3,43 @@
 #include <cmath>
 using namespace rock::api;
 namespace {
-core::SnapshotV1 frame;
+core::Snapshot frame;
 bool held=true,driveActive{},poseActive{};
 std::uint32_t base=100;
 unsigned clears{};
 Hand heldHand=Hand::Left;
 Transform raw,physical;
-grab::v1_3::HeldObjectTarget target;
-animation::HandVisualAuthorityRequestV1 pose;
-Status ROCK_CALL interaction(OwnerToken,Hand h,grab::HandInteractionStateV1* out) noexcept {
+grab::HeldObjectTarget target;
+animation::HandVisualAuthorityRequest pose;
+Status ROCK_CALL interaction(OwnerToken,Hand h,grab::HandInteractionState* out) noexcept {
     *out={};out->flags=held&&h==heldHand?9:1;out->hand=h;out->targetFormId=99;out->gripSequence=44;
-    out->frameIndex=frame.frameIndex;out->worldGeneration=frame.worldGeneration;out->skeletonGeneration=frame.skeletonGeneration;out->providerGeneration=frame.providerGeneration;return Status::Ok;
+    out->frameIndex=frame.sample.frameIndex;out->worldGeneration=frame.sample.worldGeneration;out->skeletonGeneration=frame.sample.skeletonGeneration;out->providerGeneration=frame.sample.providerGeneration;return Status::Ok;
 }
-Status ROCK_CALL reference(OwnerToken,const references::ReferenceQueryV1* query,references::ReferenceInteractionV1* out) noexcept {
+Status ROCK_CALL reference(OwnerToken,const grab::ReferenceQuery* query,grab::ReferenceInteraction* out) noexcept {
     assert(query->referenceFormId==99);*out={};out->baseFormId=base;return Status::Ok;
 }
-Status ROCK_CALL hand(OwnerToken,Hand h,hands::HandFrameV1* out) noexcept {
-    *out={};out->flags=1;out->hand=h;out->transform=raw;out->frameIndex=frame.frameIndex;
-    out->worldGeneration=frame.worldGeneration;out->skeletonGeneration=frame.skeletonGeneration;out->providerGeneration=frame.providerGeneration;return Status::Ok;
+Status ROCK_CALL hand(OwnerToken,Hand h,hands::HandFrame* out) noexcept {
+    *out={};out->flags=1;out->hand=h;out->transform=raw;out->sample=frame.sample;return Status::Ok;
 }
-Status ROCK_CALL sample(OwnerToken,SampleV1* out) noexcept {*out={};out->frameIndex=frame.frameIndex;return Status::Ok;}
-Status ROCK_CALL body(OwnerToken,Hand h,grab::v1_3::HeldObjectPose* out) noexcept {*out={};out->hand=h;out->referenceFormId=99;out->gripSequence=44;out->rootWorld=physical;return Status::Ok;}
-Status ROCK_CALL drive(OwnerToken,const grab::v1_3::HeldObjectTarget* request) noexcept {target=*request;driveActive=true;assert(!request->connectedWeaponFormId);return Status::Ok;}
-Status ROCK_CALL fingers(OwnerToken,const animation::HandVisualAuthorityRequestV1* request) noexcept {pose=*request;poseActive=true;return Status::Ok;}
+Status ROCK_CALL sample(OwnerToken,Sample* out) noexcept {*out={};out->frameIndex=frame.sample.frameIndex;return Status::Ok;}
+Status ROCK_CALL body(OwnerToken,Hand h,grab::HeldObjectPose* out) noexcept {*out={};out->hand=h;out->referenceFormId=99;out->gripSequence=44;out->rootWorld=physical;return Status::Ok;}
+Status ROCK_CALL drive(OwnerToken,const grab::HeldObjectTarget* request) noexcept {target=*request;driveActive=true;assert(!request->connectedWeaponFormId);return Status::Ok;}
+Status ROCK_CALL fingers(OwnerToken,const animation::HandVisualAuthorityRequest* request) noexcept {pose=*request;poseActive=true;return Status::Ok;}
 Status ROCK_CALL clearDrive(OwnerToken,Hand h) noexcept {if(target.hand==h)driveActive=false;++clears;return Status::Ok;}
 Status ROCK_CALL clearPose(OwnerToken,Hand h) noexcept {if(pose.hand==h)poseActive=false;++clears;return Status::Ok;}
 void near(const Transform& a,const Transform& b) {for(int i=0;i<3;++i)assert(std::abs(a.translate[i]-b.translate[i])<.002f);for(int i=0;i<9;++i)assert(std::abs(a.rotate[i]-b.rotate[i])<.002f);}
 }
 int main(int argc,char** argv) {
     using namespace diamond;assert(argc==2);const auto profiles=loadMagazines(argv[1]);
-    grab::v1_3::Api grab{};grab.v1_2.v1_1.v1.getHandInteractionStateV1=&interaction;grab.v1_2.v1_1.v1.getSample=&sample;
+    grab::Api grab{};grab.getHandInteractionState=&interaction;grab.getSample=&sample;
     grab.getHeldObjectPose=&body;grab.setHeldObjectTarget=&drive;grab.clearHeldObjectTarget=&clearDrive;
-    references::ApiV1 refs{};refs.queryReferenceInteractionV1=&reference;
-    hands::ApiV1 hands{};hands.getHandFrameV1=&hand;
-    animation::ApiV1 animation{};animation.setHandVisualAuthorityV1=&fingers;animation.clearHandVisualAuthorityV1=&clearPose;
-    MagazineHands grips;grips.connect(1,&grab,&hands,&refs,&animation);
+    grab.queryReferenceInteraction=&reference;
+    hands::Api hands{};hands.getHandFrame=&hand;
+    animation::Api animation{};animation.setHandVisualAuthority=&fingers;animation.clearHandVisualAuthority=&clearPose;
+    MagazineHands grips;grips.connect(1,&grab,&hands,&animation);
     std::array<WorldMagazineGrip,128> bindings{};unsigned i=0;for(const auto& profile:profiles)for(int alternate=0;alternate<2;++alternate){bindings[i]={100+i,&profile};++i;}
     grips.profiles(std::span(bindings).first(i));
-    frame.frameIndex=10;frame.worldGeneration=1;frame.skeletonGeneration=2;frame.providerGeneration=3;frame.providerReady=frame.frikSkeletonReady=1;
+    frame.sample.frameIndex=10;frame.sample.worldGeneration=1;frame.sample.skeletonGeneration=2;frame.sample.providerGeneration=3;frame.providerReady=frame.frikSkeletonReady=1;
     frame.lifecycleFlags=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     raw=transform({{12,44,-9},{0,0,.70710678f,.70710678f},1});physical=transform({{10,40,-8},{0,0,0,1},1});
     for(const auto& entry:std::span(bindings).first(i))for(const auto side:{Hand::Left,Hand::Right}) {

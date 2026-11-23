@@ -11,8 +11,8 @@
 #include "MagazinePersistence.h"
 #include "MagazineRest.h"
 #include <ROCK/Client.h>
-#include <ROCK/StashConversion.h>
-#include <ROCK/InputV1_4.h>
+#include <ROCK/Storage.h>
+#include <ROCK/Input.h>
 #include <PAPER/Client.h>
 #include <PAPER/PhysicalReload.h>
 #include <optional>
@@ -33,27 +33,27 @@ namespace diamond {
         void prepareLoad();
         void resumeAfterSerialization() noexcept {magazinePersistence_.resumeFrames();}
     private:
-        static void ROCK_CALL onFrame(const rock::api::core::SnapshotV1*,void*) noexcept;
-        void frame(const rock::api::core::SnapshotV1&);
-        void claimPhysicalReload(const rock::api::core::SnapshotV1&);
+        static void ROCK_CALL onFrame(const rock::api::core::Snapshot*,void*) noexcept;
+        void frame(const rock::api::core::Snapshot&);
+        void claimPhysicalReload(const rock::api::core::Snapshot&);
         void report(int state,const char* message);
         void reportSlide(const SlideUpdate& update);
         void clearMechanisms();
-        void recover(const rock::api::core::SnapshotV1&,
-            const rock::api::weapon::EquippedWeaponStateV1&);
-        static rock::api::stash_conversion::Result ROCK_CALL convertStash(std::uint32_t,std::uint32_t,void*) noexcept;
-        rock::api::stash_conversion::Result returnMagazine(std::uint32_t,std::uint32_t);
-        void pouchReturn(const rock::api::core::SnapshotV1&);
-        const rock::api::stash_conversion::ApiV1* stashConversion_{};
+        void recover(const rock::api::core::Snapshot&,
+            const rock::api::weapon::WeaponState&);
+        static rock::api::storage::StashResult ROCK_CALL convertStash(std::uint32_t,std::uint32_t,void*) noexcept;
+        rock::api::storage::StashResult returnMagazine(std::uint32_t,std::uint32_t);
+        void pouchReturn(const rock::api::core::Snapshot&);
         rock::api::OwnerToken stashRegisteredOwner_{};
         std::array<std::uint32_t,2> returnCandidate_{};
         std::uint32_t returnWorld_{},returnSkeleton_{};
-        bool pouchInput(const rock::api::core::SnapshotV1&);
-        void samplePalms(const rock::api::core::SnapshotV1&);
-        void updateAmmoHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
-        void updateMagazineHUD(const rock::api::core::SnapshotV1&,const Point* viewer);
+        bool pouchInput(const rock::api::core::Snapshot&);
+        void samplePalms(const rock::api::core::Snapshot&);
+        void updateWeaponCounter(const rock::api::core::Snapshot&);
+        void releaseWeaponCounter() noexcept;
+        void updateMagazineHUD(const rock::api::core::Snapshot&,const Point* viewer);
         void hideMagazineHUD() noexcept;
-        void updateMagazineRest(const rock::api::core::SnapshotV1&);
+        void updateMagazineRest(const rock::api::core::Snapshot&);
         struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;std::string generatedPlugin;std::string packId;std::int64_t installed{};};
         std::vector<WeaponEntry> catalog_;
         std::filesystem::path contentPath_;
@@ -64,26 +64,21 @@ namespace diamond {
         const ResolvedSlidePack* forms_{};
         rock::api::Client rock_;
         rock::api::Client magazineRock_;
-        const rock::api::weapon::ApiV1* weapon_{};
-        const rock::api::weaponparts::ApiV1* parts_{};
-        const rock::api::weaponparts::v1_6::Api* grabLocations_{};
-        const rock::api::weaponparts::v1_2::Api* partCollision_{};
-        const rock::api::hands::ApiV1* hands_{};
-        const rock::api::collision::ApiV1* collision_{};
+        const rock::api::weapon::Api* weapon_{};
+        const rock::api::weaponparts::Api* parts_{};
+        const rock::api::hands::Api* hands_{};
+        const rock::api::collision::Api* collision_{};
         std::array<std::optional<rock::api::Transform>,2> palms_; // right, left
         std::array<std::optional<rock::api::Transform>,2> hudPalms_;
-        const rock::api::references::ApiV1* references_{};
-        const rock::api::input::v1_4::Api* input_{};
-        const rock::api::animation::ApiV1* animation_{};
-        const rock::api::touch::v1_1::Api* authoredHands_{};
-        const rock::api::grab::v1_3::Api* grab_{};
-        const rock::api::storage::ApiV1* contacts_{};
-        const rock::api::object_rest::ApiV1* objectRest_{};
-        const rock::api::ejection_contacts::v2::Api* ejectionContacts_{};
+        const rock::api::input::Api* input_{};
+        const rock::api::animation::Api* animation_{};
+        const rock::api::touch::Api* authoredHands_{};
+        const rock::api::grab::Api* grab_{};
+        const rock::api::storage::Api* storage_{};
         const paper::api::physical_reload::Api* physical_{};
         paper::api::Client paper_;
         std::uint64_t callback_{},paperOwner_{};
-        std::array<rock::api::weaponparts::SourceV1,rock::api::weaponparts::kMaxSources> sources_{};
+        std::array<rock::api::weaponparts::Source,rock::api::weaponparts::kMaxSources> sources_{};
         std::uint64_t checkedWeapon_{},checkedComposition_{};
         std::uint32_t checkedCollision_{};
         std::uint32_t world_{},skeleton_{},provider_{};
@@ -107,14 +102,13 @@ namespace diamond {
         std::filesystem::path settingsPath_;
         PouchSettingsMailbox pouchSettings_;
         PouchUI pouchUI_;
-        AmmoUI ammoUI_;
-        std::array<AmmoUI,2> magazineUI_{AmmoUI{AmmoUI::Kind::MagazineRight},AmmoUI{AmmoUI::Kind::MagazineLeft}};
+        AmmoUI magazineRightUI_{AmmoUI::Kind::MagazineRight},magazineLeftUI_{AmmoUI::Kind::MagazineLeft};
+        AmmoUI& magazineUI(unsigned hand) noexcept {return hand?magazineLeftUI_:magazineRightUI_;}
+        bool counterLease_{};
         struct MagazineType {std::uint32_t base{},full{},empty{},capacity{};};
         std::vector<MagazineType> magazineTypes_;
         const MagazineType* magazineType(std::uint32_t base) const noexcept;
-        WeaponHudAnchor hudAnchor_;
-        const char* hudReason_{};
-        std::uint64_t hudLogFrame_{};
+        rock::api::Status counterIssue_{rock::api::Status::Ok};
         rock::api::Hand pouchHand_{rock::api::Hand::None};
         rock::api::Transform pouchWorld_;
         bool pouchAvailable_{},pouchVisible_{},pouchInside_{},pouchFree_{},pouchNeedsConfigure_{};

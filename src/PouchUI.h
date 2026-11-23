@@ -1,37 +1,29 @@
 #pragma once
 #include "PouchGuide.h"
 #include <ROCK/Core.h>
-#include <RPSUIPassivePanelApi.h>
+#include <RPS_UI_Framework/PassivePanel.h>
+#include <RPS_UI_Framework/WorldDraw.h>
 #include <atomic>
-#include <memory>
 
 namespace diamond {
-// Control state belongs to ROCK's animation callback. Only the small hint enum
-// crosses to the RPS render callback; renderer resources belong to that thread.
+// Control state belongs to ROCK's frame callback. Only the small hint enum
+// crosses to RPS UI's render callback, which draws into the host's context.
 class PouchUI {
 public:
-    PouchUI();
-    ~PouchUI();
-    void connect(rock::api::OwnerToken owner,const rock::api::diagnostics::ApiV1* api,
-        const rpsui::sdk::ApiV1* ui=rpsui::sdk::RequestApiV1(),
-        const rpsui::sdk::PassivePanelApiV1* passive=rpsui::sdk::RequestPassivePanelApiV1()) noexcept {
-        owner_=owner;diagnostics_=api;ui_=ui;passive_=passive;
-    }
-    void present(const PouchConfig&,const rock::api::Transform&,const rock::api::core::SnapshotV1&,PouchHint,bool inside,const Point* viewer);
+    void connect() noexcept;
+    void present(const PouchConfig&,const rock::api::Transform&,PouchHint,bool inside,const Point* viewer);
     void hide() noexcept;
 private:
+    bool registerConsumer();
     bool registerPanel();
-    static void RPSUI_CALL render(const rpsui::sdk::PanelRenderFrameV1*,void*) noexcept;
-    struct Renderer;
-    std::unique_ptr<Renderer> renderer_;
-    rock::api::OwnerToken owner_{};
-    const rock::api::diagnostics::ApiV1* diagnostics_{};
-    const rpsui::sdk::ApiV1* ui_{};
-    const rpsui::sdk::PassivePanelApiV1* passive_{};
+    static void RPSUI_CALL render(const rpsui::api::framework::PanelDrawFrame*,void*) noexcept;
+    const rpsui::api::framework::Api* ui_{};
+    const rpsui::api::passive_panel::Api* passive_{};
+    const rpsui::api::world_draw::Api* draw_{};
     std::uint64_t uiOwner_{},panel_{},sequence_{};
     bool lines_{},open_{};
-    rock::api::Status lineResult_{rock::api::Status::Ok};
-    rpsui::sdk::ResultV1 uiResult_{rpsui::sdk::ResultV1::Ok};
+    rpsui::api::Result lineResult_{rpsui::api::Result::Ok};
+    rpsui::api::Result uiResult_{rpsui::api::Result::Ok};
     std::atomic<PouchHint> hint_{PouchHint::Outside};
     std::atomic_bool renderFailed_{};
 };

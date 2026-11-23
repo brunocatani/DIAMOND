@@ -88,8 +88,8 @@ int main(int argc,char** argv) {
     struct Entry{diamond::ResolvedSlidePack forms;};
     Entry a{{100,200,300,{{300,400,0}}}},b=a;b.forms.variants[0].magazine=401;
     std::vector<Entry> candidates{a,b};
-    rock::api::weapon::WeaponCompositionStateV1 state;state.weaponFormId=100;state.weaponGenerationKey=1;state.entryCount=1;
-    std::array<rock::api::weapon::WeaponCompositionEntryV1,1> parts{};parts[0].omodFormId=400;parts[0].flags=1;
+    rock::api::weapon::CompositionState state;state.weaponFormId=100;state.weaponGenerationKey=1;state.entryCount=1;
+    std::array<rock::api::weapon::CompositionEntry,1> parts{};parts[0].omodFormId=400;parts[0].flags=1;
     auto selection=diamond::selectContentVariant(candidates,state,parts);assert(selection.variant==0&&selection.index==0&&!selection.ambiguous);
     std::swap(candidates[0],candidates[1]);selection=diamond::selectContentVariant(candidates,state,parts);assert(selection.variant==0&&selection.index==1&&!selection.ambiguous);
     candidates.push_back(a);selection=diamond::selectContentVariant(candidates,state,parts);

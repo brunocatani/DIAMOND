@@ -3,25 +3,24 @@
 #include "SlideDriver.h"
 #include "AmmoState.h"
 #include "ReloadSounds.h"
-#include <ROCK/InputV1_4.h>
+#include <ROCK/Input.h>
 #include <ROCK/Animation.h>
-#include <ROCK/GrabV1_3.h>
+#include <ROCK/Grab.h>
 #include <ROCK/Storage.h>
-#include <ROCK/WeaponPartsV1_2.h>
-#include <ROCK/TouchV1_1.h>
+#include <ROCK/WeaponParts.h>
+#include <ROCK/Touch.h>
 
 namespace diamond {
     struct ReloadServices {
         SlideServices slide;
-        const rock::api::input::v1_4::Api* input{};
-        const rock::api::animation::ApiV1* animation{};
-        const rock::api::grab::v1_3::Api* grab{};
-        const rock::api::storage::ApiV1* contacts{};
-        const rock::api::weaponparts::v1_2::Api* partCollision{};
+        const rock::api::input::Api* input{};
+        const rock::api::animation::Api* animation{};
+        const rock::api::grab::Api* grab{};
+        const rock::api::storage::Api* contacts{};
         MagazineAmmo* ammunition{};
         rock::api::OwnerToken magazineOwner{}; // independent WeaponParts point/target set
-        const rock::api::touch::v1_1::Api* authoredHands{};
-        const rock::api::ejection_contacts::v2::Api* ejectionContacts{};
+        const rock::api::touch::Api* authoredHands{};
+        const rock::api::collision::Api* ejectionContacts{};
     };
     class ReloadDriver {
     public:
@@ -29,14 +28,14 @@ namespace diamond {
         void recoverPendingDrops() noexcept {native_.recoverPendingDrops();}
         bool ammunitionBound() const noexcept {return native_.ammunitionBound();}
         bool captureForSave(const SlideDriver&) noexcept;
-        bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::SourceV1>,const SoundProfile* sounds=nullptr,bool openBolt=false,Mechanism mechanism=Mechanism::Pistol);
-        SlideUpdate update(const rock::api::core::SnapshotV1&,SlideDriver&,bool pouchGrab=false,
+        bool bind(const MagazineProfile&,const SlideBinding&,std::span<const rock::api::weaponparts::Source>,const SoundProfile* sounds=nullptr,bool openBolt=false,Mechanism mechanism=Mechanism::Pistol);
+        SlideUpdate update(const rock::api::core::Snapshot&,SlideDriver&,bool pouchGrab=false,
             const rock::api::Transform* leftPalm=nullptr,const rock::api::Transform* rightPalm=nullptr,
             const rock::api::Transform* rawLeftPalm=nullptr,const rock::api::Transform* rawRightPalm=nullptr);
         // Until a queued supply is adopted, ordinary world-magazine posing can
         // handle its actual grab. Only the active insertion path owns the hand.
         bool ownsMagazineHand() const noexcept {return magazineWait_!=rock::api::Status::Ok||insertedHold_||mountedHeld_||withdrawing_||retainedHandoff_||magazine_.carried();}
-        bool selectMagazineHand(const rock::api::core::SnapshotV1&);
+        bool selectMagazineHand(const rock::api::core::Snapshot&);
         rock::api::Hand supplyHand() const noexcept {return magazineHand_;}
         bool supportsRightMagazine() const noexcept {return profile_&&profile_->rightGrip.hand==rock::api::Hand::Right;}
         bool releaseMagazineForReturn(std::uint32_t reference) noexcept {
@@ -47,9 +46,10 @@ namespace diamond {
         bool resolveMagazineAmmo(std::uint32_t reference) noexcept {std::uint32_t rounds{};return native_.magazineRounds(reference,rounds);}
         bool canSupplyMagazine() const noexcept {return profile_&&feedHasRoom()&&native_.hasReserve()&&!ownsMagazineHand()&&!magazineCommand_&&(magazine_.phase()==MagazinePhase::Seated||magazine_.phase()==MagazinePhase::Waiting);}
         bool clear() noexcept;
-        bool guardRecovery(const rock::api::core::SnapshotV1&,
+        bool guardRecovery(const rock::api::core::Snapshot&,
             std::uint32_t weapon,std::uint64_t generation,bool manualCycle);
         bool bound() const noexcept {return profile_!=nullptr;}
+        bool chamberless() const noexcept {return chamberlessFeed_;}
         WeaponAmmo ammo() const noexcept {
             const bool present=feedPresent();
             return {profile_&&present?lastCount_-(chambered_&&lastCount_?1u:0u):0u,chambered_,present,profile_!=nullptr};
@@ -63,22 +63,22 @@ namespace diamond {
         bool clearHand() noexcept;
         bool clearMagazineDrive() noexcept;
         bool clearAuthoredHand() noexcept;
-        bool leaseAuthoredHand(const rock::api::core::SnapshotV1&,const rock::api::Transform& magazineWorld);
+        bool leaseAuthoredHand(const rock::api::core::Snapshot&,const rock::api::Transform& magazineWorld);
         bool grabHeld(bool validHand) const noexcept;
         bool waitForMagazine(rock::api::Status);
         rock::api::Status updateMagazineCollision();
-        bool configureMountedTargets(std::span<const rock::api::weaponparts::SourceV1>);
-        bool prepareMountedAcquisition(const rock::api::core::SnapshotV1&);
+        bool configureMountedTargets(std::span<const rock::api::weaponparts::Source>);
+        bool prepareMountedAcquisition(const rock::api::core::Snapshot&);
         bool clearMountedTargets() noexcept;
-        bool reserveMagazineHand(const rock::api::core::SnapshotV1&);
+        bool reserveMagazineHand(const rock::api::core::Snapshot&);
         bool releaseMagazineReservation() noexcept;
         enum class RetainedGrab { Waiting, Adopted, Failed };
-        RetainedGrab adoptRetainedMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform& weaponWorld,
-            const rock::api::hands::HandFrameV1&,std::uint32_t reference);
+        RetainedGrab adoptRetainedMagazine(const rock::api::core::Snapshot&,const rock::api::Transform& weaponWorld,
+            const rock::api::hands::HandFrame&,std::uint32_t reference);
         void traceMagazine(const char* event,bool force=false);
-        bool updateMountedMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool,const rock::api::Transform*);
-        bool handPose(const rock::api::core::SnapshotV1&,const rock::api::Transform&);
-        bool updateMagazine(const rock::api::core::SnapshotV1&,const rock::api::Transform&,const rock::api::hands::HandFrameV1&,bool handValid,bool pouchGrab);
+        bool updateMountedMagazine(const rock::api::core::Snapshot&,const rock::api::Transform&,const rock::api::hands::HandFrame&,bool,const rock::api::Transform*);
+        bool handPose(const rock::api::core::Snapshot&,const rock::api::Transform&);
+        bool updateMagazine(const rock::api::core::Snapshot&,const rock::api::Transform&,const rock::api::hands::HandFrame&,bool handValid,bool pouchGrab);
         SlideUpdate fail(const char*,SlideDriver&,std::uint32_t status=0) noexcept;
         void soundEvent(SoundTrigger) noexcept;
         void soundCross(SoundTrigger,float before,float after) noexcept;
@@ -113,7 +113,7 @@ namespace diamond {
         bool firingBlocked(const SlideDriver&) const noexcept;
         rock::api::Hand magazineHand_{rock::api::Hand::Left},inputHand_{rock::api::Hand::None};
         bool inputSeen_{},emptyLatched_{},chambered_{},feedOnClose_{},inserted_{},manualLock_{};
-        std::array<rock::api::weaponparts::WeaponPartTargetV1,rock::api::weaponparts::kMaxTargets> mountedTargets_{};
+        std::array<rock::api::weaponparts::Target,rock::api::weaponparts::kMaxTargets> mountedTargets_{};
         std::uint32_t mountedTargetCount_{},cooldownReference_{};
         bool mountedTargetsActive_{},mountedHeld_{},withdrawing_{},retainedHandoff_{},abandonHandoff_{},abandonRelease_{},reservationLease_{};
         bool insertedHold_{},authoredHandLease_{};
@@ -133,12 +133,12 @@ namespace diamond {
         // Bounded evidence for the installed-grip -> loose-reference handoff.
         // Compare completed presentation only with its exact request frame.
         struct PoseWitness {
-            rock::api::core::SnapshotV1 frame;
+            rock::api::core::Snapshot frame;
             rock::api::Hand hand{rock::api::Hand::None};
             rock::api::Transform requested,weaponWorld;
         };
         std::array<PoseWitness,2> poseWitnesses_{};
-        rock::api::core::SnapshotV1 traceFrame_;
+        rock::api::core::Snapshot traceFrame_;
         rock::api::Transform traceWeaponWorld_;
         bool traceActive_{};
         unsigned traceSamples_{};

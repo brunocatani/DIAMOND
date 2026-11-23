@@ -15,17 +15,17 @@ std::string_view sourceMatchReasonName(SourceMatchReason reason) noexcept {
 bool ResolvedSlidePack::acceptsWeapon(std::uint32_t actual) const noexcept {
     return weapon&&actual&&(actual==weapon||std::find(weaponAliases.begin(),weaponAliases.end(),actual)!=weaponAliases.end());
 }
-int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::WeaponCompositionStateV1& state,
-    std::span<const rock::api::weapon::WeaponCompositionEntryV1> entries,CompatiblePart compatible,AdmissionDiagnostic* diagnostic) noexcept {
+int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::CompositionState& state,
+    std::span<const rock::api::weapon::CompositionEntry> entries,CompatiblePart compatible,AdmissionDiagnostic* diagnostic) noexcept {
     if(diagnostic)*diagnostic={};
     const auto fail=[&](AdmissionReason reason,std::uint32_t record=0){if(diagnostic){diagnostic->reason=reason;diagnostic->record=record;}return -1;};
     if(!pack.acceptsWeapon(state.weaponFormId))return fail(AdmissionReason::OtherWeapon);
     if(!state.weaponGenerationKey||state.entryCount!=entries.size()||entries.size()>64)return fail(AdmissionReason::InvalidComposition);
     if(diagnostic)diagnostic->reason=AdmissionReason::Ready;
     std::uint32_t magazine{},receiver{},operatingPart{};bool ambiguousReceiver=false;
-    constexpr auto active=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Active);
-    constexpr auto disabled=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::Disabled);
-    constexpr auto resolvedPoint=static_cast<std::uint32_t>(rock::api::weapon::WeaponCompositionFlagV1::AttachPointResolved);
+    constexpr auto active=static_cast<std::uint32_t>(rock::api::weapon::CompositionFlag::Active);
+    constexpr auto disabled=static_cast<std::uint32_t>(rock::api::weapon::CompositionFlag::Disabled);
+    constexpr auto resolvedPoint=static_cast<std::uint32_t>(rock::api::weapon::CompositionFlag::AttachPointResolved);
     std::uint32_t embedded{};
     for(const auto& entry:entries)if((entry.flags&active)&&!(entry.flags&disabled)&&entry.omodFormId) {
         if(std::find(pack.blockedMods.begin(),pack.blockedMods.end(),entry.omodFormId)!=pack.blockedMods.end())return fail(AdmissionReason::BlockedConversion,entry.omodFormId);
@@ -128,7 +128,7 @@ int selectSlideVariant(const ResolvedSlidePack& pack,const rock::api::weapon::We
     return fail(AdmissionReason::MissingVariant,magazine);
 }
 std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::uint64_t generation,
-    std::span<const rock::api::weaponparts::SourceV1> sources,bool* absent,SourceMatch* diagnostic) noexcept {
+    std::span<const rock::api::weaponparts::Source> sources,bool* absent,SourceMatch* diagnostic) noexcept {
     if(diagnostic)*diagnostic={};
     if(absent)*absent=false;
     if(path.empty()||!generation){if(diagnostic)diagnostic->reason=SourceMatchReason::InvalidGeneration;return 0;}
@@ -184,7 +184,7 @@ std::uint64_t resolveSource(std::string_view path,std::uint32_t weaponForm,std::
     return result;
 }
 SourceBinding bindSlideSources(const Profile& profile,std::uint32_t weaponForm,std::uint64_t generation,
-    std::span<const rock::api::weaponparts::SourceV1> sources) noexcept {
+    std::span<const rock::api::weaponparts::Source> sources) noexcept {
     using namespace rock::api::weaponparts;
     SourceBinding binding;
     binding.anchor=resolveSource(profile.framePath,weaponForm,generation,sources,nullptr,&binding.sourceMatch);
@@ -195,7 +195,7 @@ SourceBinding bindSlideSources(const Profile& profile,std::uint32_t weaponForm,s
         binding.tracks[index]=resolveSource(profile.tracks[index].runtimePath,weaponForm,generation,sources,nullptr,&binding.sourceMatch);
         if(!binding.tracks[index]){binding.status=SourceBindingStatus::MissingPart;binding.failedTrack=index;return binding;}
     }
-    const auto find=[&](std::uint64_t key)->const SourceV1* {
+    const auto find=[&](std::uint64_t key)->const Source* {
         for(const auto& node:sources)if(node.sourceKey==key&&node.weaponGenerationKey==generation)return &node;
         return nullptr;
     };
@@ -209,8 +209,8 @@ SourceBinding bindSlideSources(const Profile& profile,std::uint32_t weaponForm,s
         if(!descendant)continue;
         if(binding.count==binding.targets.size()){binding.status=SourceBindingStatus::TooManyColliders;return binding;}
         auto& target=binding.targets[binding.count++];
-        target.flags=static_cast<std::uint32_t>(WeaponPartTargetFlagV1::MatchSourceKey)|static_cast<std::uint32_t>(WeaponPartTargetFlagV1::NonExclusive);
-        target.grabMode=WeaponPartGrabModeV1::AttachOnly;target.weaponGenerationKey=generation;
+        target.flags=static_cast<std::uint32_t>(TargetFlag::MatchSourceKey)|static_cast<std::uint32_t>(TargetFlag::NonExclusive);
+        target.grabMode=GrabMode::AttachOnly;target.weaponGenerationKey=generation;
         target.sourceKey=source.sourceKey;target.bodyId=source.bodyId;target.groupId=1;target.priority=100;
     }
     binding.status=binding.count?SourceBindingStatus::Ready:SourceBindingStatus::NoColliders;return binding;

@@ -43,17 +43,16 @@ void clear() {
 }
 void save(const F4SE::SerializationInterface& serializer) {
     std::scoped_lock lock(mutex);
+    const auto write=[&](const void* data,std::uint32_t bytes){return serializer.WriteRecordData(data,bytes);};
     for(const auto& r:records)if(r.key.valid()) {
-        const auto bytes=recordBytes(r);
-        if(!serializer.WriteRecord(recordType,1,&r,static_cast<std::uint32_t>(bytes)))spdlog::error("Loose weapon presentation save failed");
+        if(!serializer.OpenRecord(recordType,kRecordVersion)||!writeRecord(r,write))spdlog::error("Loose weapon presentation save failed");
     }
 }
 bool loadRecord(const F4SE::SerializationInterface& serializer,std::uint32_t type,std::uint32_t version,std::uint32_t bytes) {
     if(type!=recordType)return false;
     Record r;
-    constexpr auto prefix=sizeof(r.key)+offsetof(contract::ItemState,parts);
-    if(version!=1||bytes<prefix||bytes>sizeof(r)||(bytes-prefix)%sizeof(contract::ItemPart)||serializer.ReadRecordData(&r,bytes)!=bytes||
-       !validRecord(r,bytes)) {
+    const auto read=[&](void* data,std::uint32_t length){return serializer.ReadRecordData(data,length)==length;};
+    if(!readRecord(version,bytes,r,read)) {
         spdlog::error("Loose weapon presentation record is invalid; ammunition records remain independent");return true;
     }
     const auto weapon=serializer.ResolveFormID(r.key.weapon),itemOwner=serializer.ResolveFormID(r.key.owner);

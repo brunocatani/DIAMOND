@@ -33,7 +33,7 @@ int main(int argc,char** argv) {
     }
     const auto rejects=[&](auto edit){auto invalid=data;edit(invalid);bool failed=false;
         try{(void)diamond::parseSlidePack(invalid.dump());}catch(const std::exception&){failed=true;}assert(failed);};
-    rejects([](auto& d){d["version"]=2;});
+    rejects([](auto& d){d["version"]=3;});
     rejects([](auto& d){d["weapon"]="Other.esp:123";});
     rejects([](auto& d){d["profiles"][0]["source"]["weaponRecord"]="Other.esp:123";});
     rejects([](auto& d){d["profiles"][0]["space"]="world";});

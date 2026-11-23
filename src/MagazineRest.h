@@ -2,45 +2,45 @@
 #include "MagazineAmmo.h"
 #include <ROCK/Core.h>
 #include <ROCK/Grab.h>
-#include <ROCK/ObjectRest.h>
+#include <ROCK/Collision.h>
 
 namespace diamond {
-inline std::uint32_t heldMagazineReference(const rock::api::core::SnapshotV1& frame,
-    rock::api::Hand side,const rock::api::grab::HandInteractionStateV1& held) noexcept {
-    using Phase=rock::api::grab::HandInteractionPhaseV1;
+inline std::uint32_t heldMagazineReference(const rock::api::core::Snapshot& frame,
+    rock::api::Hand side,const rock::api::grab::HandInteractionState& held) noexcept {
+    using Phase=rock::api::grab::HandInteractionPhase;
     return held.hand==side && (held.flags&9)==9 && (held.phase==Phase::Holding||held.phase==Phase::StashCandidate||held.phase==Phase::ConsumeCandidate) &&
-        held.targetFormId && held.heldBodyCount && held.gripSequence && held.frameIndex<=frame.frameIndex &&
-        frame.frameIndex-held.frameIndex<=1 && held.worldGeneration==frame.worldGeneration &&
-        held.skeletonGeneration==frame.skeletonGeneration && held.providerGeneration==frame.providerGeneration?held.targetFormId:0;
+        held.targetFormId && held.heldBodyCount && held.gripSequence && held.frameIndex<=frame.sample.frameIndex &&
+        frame.sample.frameIndex-held.frameIndex<=1 && held.worldGeneration==frame.sample.worldGeneration &&
+        held.skeletonGeneration==frame.sample.skeletonGeneration && held.providerGeneration==frame.sample.providerGeneration?held.targetFormId:0;
 }
 // Resting IDs are only a runtime acknowledgement cache, never ammunition or
 // persisted identity. Loading/lifecycle changes resubmit the real references.
 class MagazineRest {
 public:
     void reset() noexcept {reset_=true;}
-    void suspend(const rock::api::object_rest::ApiV1* api,rock::api::OwnerToken owner) noexcept {
-        if(active_&&api)api->cancel(owner,0);
+    void suspend(const rock::api::collision::Api* api,rock::api::OwnerToken owner) noexcept {
+        if(active_&&api)api->cancelObjectRest(owner,0);
         active_=false;restedCount_=cursor_=cleanup_=emptyCount_=emptyCleanup_=0;held_={};reset_=false;
         elapsed_=0;expired_=0;lastFrame_=0;
     }
     std::uint32_t expired() const noexcept {return expired_;}
-    rock::api::Status update(const rock::api::object_rest::ApiV1* api,rock::api::OwnerToken owner,
-        const rock::api::core::SnapshotV1& frame,std::span<const MagazineRounds> world,std::array<std::uint32_t,2> held) noexcept {
+    rock::api::Status update(const rock::api::collision::Api* api,rock::api::OwnerToken owner,
+        const rock::api::core::Snapshot& frame,std::span<const MagazineRounds> world,std::array<std::uint32_t,2> held) noexcept {
         using namespace rock::api;
         expired_=0;
         if(!api)return Status::NotReady;
         if(!frame.providerReady||!frame.frikSkeletonReady) {suspend(api,owner);return Status::Ok;}
-        if(reset_||world_!=frame.worldGeneration||skeleton_!=frame.skeletonGeneration||provider_!=frame.providerGeneration) {
-            suspend(api,owner);world_=frame.worldGeneration;skeleton_=frame.skeletonGeneration;provider_=frame.providerGeneration;
+        if(reset_||world_!=frame.sample.worldGeneration||skeleton_!=frame.sample.skeletonGeneration||provider_!=frame.sample.providerGeneration) {
+            suspend(api,owner);world_=frame.sample.worldGeneration;skeleton_=frame.sample.skeletonGeneration;provider_=frame.sample.providerGeneration;
         }
         // A menu pauses observation; it does not undo a native retirement or
         // discard its acknowledgement. Generations above still invalidate it.
         if(frame.menuBlocking||frame.configBlocking||
            !(frame.lifecycleFlags&static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)))return Status::Ok;
         active_=true;
-        if(lastFrame_!=frame.frameIndex&&std::isfinite(frame.deltaSeconds)&&frame.deltaSeconds>0)
+        if(lastFrame_!=frame.sample.frameIndex&&std::isfinite(frame.deltaSeconds)&&frame.deltaSeconds>0)
             elapsed_+=frame.deltaSeconds;
-        lastFrame_=frame.frameIndex;
+        lastFrame_=frame.sample.frameIndex;
         const auto find=[&](std::uint32_t id)->const MagazineRounds* {
             const auto it=std::lower_bound(world.begin(),world.end(),id,[](const auto& value,auto ref){return value.reference<ref;});
             return it!=world.end()&&it->reference==id?&*it:nullptr;
@@ -83,19 +83,19 @@ public:
                 }else {
                     if(emptyCount_==empty_.size()){issue=Status::CapacityFull;return;}
                     std::move_backward(pos,end,end+1);*pos={value->reference,elapsed_+10.0};++emptyCount_;
-                    api->cancel(owner,value->reference);
+                    api->cancelObjectRest(owner,value->reference);
                 }
                 return;
             }
             forgetEmpty(value->reference);
             const auto end=rested_.begin()+restedCount_,pos=std::lower_bound(rested_.begin(),end,value->reference);
             if(pos!=end&&*pos==value->reference)return;
-            object_rest::RequestV1 target;target.reference.referenceFormId=value->reference;
-            target.reference.worldGeneration=frame.worldGeneration;target.reference.skeletonGeneration=frame.skeletonGeneration;
-            target.reference.providerGeneration=frame.providerGeneration;
+            collision::ObjectRestRequest target;target.reference.referenceFormId=value->reference;
+            target.reference.worldGeneration=frame.sample.worldGeneration;target.reference.skeletonGeneration=frame.sample.skeletonGeneration;
+            target.reference.providerGeneration=frame.sample.providerGeneration;
             target.expectedBase=value->rounds?value->fullForm:value->emptyForm;
-            object_rest::State state;const auto status=api->watch(owner,&target,&state);
-            if(status==Status::Ok&&state==object_rest::State::Resting) {
+            collision::ObjectRestState state{};const auto status=api->watchObjectRest(owner,&target,&state);
+            if(status==Status::Ok&&state==collision::ObjectRestState::Resting) {
                 if(restedCount_==rested_.size()){issue=Status::CapacityFull;return;}
                 std::move_backward(pos,end,end+1);*pos=value->reference;++restedCount_;
             }else if(status!=Status::Ok&&status!=Status::RequestQueued&&status!=Status::NotReady&&status!=Status::TargetUnavailable&&status!=Status::Busy)issue=status;
@@ -103,7 +103,7 @@ public:
         for(unsigned i=0;i<2;++i)if(held[i]&&held[i]!=held_[i]&&find(held[i])) {
             const auto end=rested_.begin()+restedCount_,pos=std::lower_bound(rested_.begin(),end,held[i]);
             if(pos!=end&&*pos==held[i]){std::move(pos+1,end,pos);--restedCount_;}
-            api->cancel(owner,held[i]);
+            api->cancelObjectRest(owner,held[i]);
         }
         for(auto previous:held_)if(previous!=held[0]&&previous!=held[1])request(find(previous));
         held_=held;

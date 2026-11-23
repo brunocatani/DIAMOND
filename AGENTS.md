@@ -10,8 +10,9 @@ DIAMOND is the FO4VR runtime for physical weapon reloads authored in Reload Make
 
 ## Providers
 
-- Regular ROCK and PAPER are the runtime providers. Inspect `Runtime::connect`, provider headers and the build include bindings for the current contract. The pre-1.0 binding remains until its migration is assigned; authoring or export work does not authorize a ROCK 1.0 consumer migration.
-- Native helpers keep runtime byte qualification and ROCK's existing casing hook.
+- ROCK (provider API 2: Weapon 2.1, WeaponParts 2.1, Collision 2.1, Grab), PAPER 2.0 and RPS UI Framework 2.0 are the runtime providers. CMake binds their headers from their own repositories through `ROCK_INCLUDE_DIR`, `PAPER_INCLUDE_DIR`, `RPSUI_INCLUDE_DIR` and `RPS_FRAMEWORK_INCLUDE_DIR`; `Runtime::connect` acquires every table and fails closed when one is missing.
+- DIAMOND reloads weapon slot 0 (`src/RockAccess.h`). With two weapons equipped, holstering one moves the other into slot 0.
+- Native helpers keep runtime byte qualification and ROCK's existing casing hook. ROCK patches the entries of 330C80 and EC4B90; qualify their bodies past the patch and call the entries. The calls DIAMOND redirects that PAPER also redirects (331110, 3E1D74; PAPER reads FF41D9) resolve through `RPS/Runtime/HookChain.h` and call whatever they reached, so either plugin may patch first.
 - Input follows ROCK's firing-hand reload mapping: the standard right-hand Glock uses physical right A (OpenVR button 7).
 
 ## Private reload data
@@ -41,16 +42,14 @@ Preserve all of it:
 ## Ammo pouch
 
 - The vanilla Military Ammo Bag is an independent left-chest pouch: a fresh left grab inside its configured area draws a matching magazine whenever an authored reload is active, including before ejection.
-- Admission, haptics and availability use Collision 1.0's `PrimaryPalmAnchor` descriptor. Validate the descriptor, publication frame and generations and fail closed when absent or ambiguous; never enlarge the volume or substitute a wrist offset. Authored magazine placement and insertion stay wrist-based because that is their saved transform contract.
+- Admission, haptics and availability use ROCK Collision's `PrimaryPalmAnchor` descriptor. Validate the descriptor, publication frame and generations and fail closed when absent or ambiguous; never enlarge the volume or substitute a wrist offset. Authored magazine placement and insertion stay wrist-based because that is their saved transform contract.
 - PALM's DIAMOND page edits `DIAMOND.ini` and calls `DIAMONDAPI_ReloadSettingsV1` on its F4SE task thread, which is not ROCK's animation owner thread. Parse on the caller and publish complete `PouchConfig` values through `PouchSettingsMailbox`; the frame owner takes them without waiting and applies scene transforms only when visual writes are permitted. No thread-equality check, runtime `AmmoPouch.json` or file polling. `include/DIAMOND/Configuration.h` shares keys and ranges with PALM.
-- `ShowGrabZone` draws the exact transformed pickup box through ROCK's world-overlay lease; one passive RPS UI panel gives availability feedback without capturing input. The visual pouch stays available during menus when visual writes are allowed, while drawing and grabbing stay disabled. Hover haptics and feedback use the same free-hand and supported-magazine checks.
+- `ShowGrabZone` draws the exact transformed pickup box through RPS UI WorldDraw; one passive RPS UI panel gives availability feedback without capturing input. The visual pouch stays available during menus when visual writes are allowed, while drawing and grabbing stay disabled. Hover haptics and feedback use the same free-hand and supported-magazine checks.
 - The original pouch mesh and materials load through the game's virtual filesystem; no replacement NIF or ESP records. Attach the collision-free visual clone to the live Chest bone and detach on skeleton or lifecycle loss. Pouch mesh XY maps to chest XZ, with model Z facing chest-forward Y. Default chest placement copies the Virtual Holsters Holster6 transform but never reads or requires that mod at runtime.
 
-## Weapon HUD
+## Weapon counter
 
-- DIAMOND owns one transparent passive RPS UI panel for its active physical reload. Digits show magazine rounds; the thin cartridge is lit only for the actual chambered state. It uses a weapon-fixed 60-to-45-degree fade and 0.55 maximum opacity.
-- Capture the firing palm in weapon space once per binding; never require `getManualCycleRockGripBaselines` for a one-handed pistol.
-- Native suppression is only `HUDAmmoCounter`'s qualified vtable visibility slot, always keeping the original predicate and a short expiring replacement lease. Unsupported, stale or UI-failed states restore native behaviour. No native UI object or GFx pointer is retained.
+- DIAMOND draws no weapon ammo counter and never touches the native one. While its reload is bound it takes slot 0 of ROCK's shared counter with Weapon 2.1 `setCounterPresentation`, renewed every frame with a two-frame lease: the loaded count is the seated magazine's rounds and the chamber cartridge marks the chambered round (`[WeaponCounter] bChamberCartridge`; off, the chambered round counts with the magazine). Chamberless feeds show no cartridge. The presentation wins over PAPER's chamber marker and lapses by itself when DIAMOND stops.
 
 ## Pending API rework
 

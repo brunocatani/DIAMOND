@@ -1,4 +1,5 @@
 #include "PCH.h"
+#include "RockAccess.h"
 #include "LoadedFormID.h"
 #include "NativeReload.h"
 #include "LoosePresentation.h"
@@ -40,7 +41,7 @@ struct NativeReload::Scene {
     std::uint32_t fullForm{},emptyForm{};
     std::uint32_t weaponForm{},dropRounds{};
     std::uint64_t weaponGeneration{};
-    const rock::api::weaponparts::ApiV1* parts{};
+    const rock::api::weaponparts::Api* parts{};
     rock::api::OwnerToken partOwner{};
     std::uint64_t rootKey{};
     WeaponMagazineKey ammoKey;
@@ -128,11 +129,11 @@ RE::NiNode* findWeapon(RE::NiNode* root) noexcept {
     }
     return found;
 }
-RE::NiAVObject* sourceNode(RE::NiNode* root,OwnerToken owner,const weaponparts::ApiV1& api,std::uint64_t generation,std::uint64_t key,std::uint64_t rootKey) noexcept {
+RE::NiAVObject* sourceNode(RE::NiNode* root,OwnerToken owner,const weaponparts::Api& api,std::uint64_t generation,std::uint64_t key,std::uint64_t rootKey) noexcept {
     std::array<std::uint32_t,64> indices{};std::size_t count=0;
     while(key!=rootKey) {
         std::uint64_t parent{};std::uint32_t child{};
-        if(!key||count==indices.size()||api.querySourcePath(owner,generation,key,&parent,&child)!=Status::Ok||!parent)return nullptr;
+        if(!key||count==indices.size()||api.querySourcePath(owner,kReloadWeaponSlot,generation,key,&parent,&child)!=Status::Ok||!parent)return nullptr;
         indices[count++]=child;key=parent;
     }
     RE::NiAVObject* object=root;
@@ -214,10 +215,11 @@ bool NativeReload::initialize() noexcept {
     // and read/write +18. E4E3B0 calls both around its capacity/reserve clamp.
     // E50DA0 constructs the raw instance via E5F8B0. Toolkit's shell helper
     // and native FF41C1/FF41D9 use that same instance/equip-index contract.
-    // ROCK patches 22 bytes at 330C80; check the intact body at +16, then
-    // call the ENTRY so its casing-grace hook still runs.
+    // ROCK patches 22 bytes at 330C80 and 14 at EC4B90 (its shared-reserve
+    // clamp for two weapons on one ammunition); check each intact body past
+    // the patch, then call the ENTRY so ROCK's hooks still run.
     ready_=verified(0xEC48C0,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xEC,0x20,0x4C,0x8D,0x44,0x24,0x48,0x33,0xDB}))&&
-        verified(0xEC4B90,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xEC,0x30,0x41,0x8B,0xD8,0x4C,0x8D,0x44,0x24,0x20}))&&
+        verified(0xEC4B9E,std::to_array<std::uint8_t>({0x48,0xC7,0x44,0x24,0x20,0,0,0,0,0xE8,0x64,0xE7,0x01,0,0x48,0x8B,0x4C,0x24,0x20,0x84,0xC0,0x74,0x03,0x89,0x59,0x18}))&&
         verified(0xE50DA0,std::to_array<std::uint8_t>({0x40,0x53,0x48,0x83,0xEC,0x20,0x48,0x8B,0xDA,0xE8,0x02,0xEB,0,0}))&&
         verified(0x330C96,std::to_array<std::uint8_t>({0x48,0x8B,0x02,0x4C,0x8B,0xF1,0x48,0x85,0xC0,0x0F,0x84,0xB0,0x04,0,0}))&&
         verified(0x1C13FF0,std::to_array<std::uint8_t>({0x48,0x89,0x5C,0x24,0x08,0x48,0x89,0x74,0x24,0x10,0x57,0x48,0x83,0xEC,0x20,0x48,0x8B,0x01}))&&
@@ -288,7 +290,7 @@ bool NativeReload::saveAmmunition(std::uint32_t rounds,std::uint32_t flags,const
     auto next=*state;next.mechanism=mechanism;next.rounds=rounds;next.flags=flags|(state->flags&ReserveSeparated);if(!next.valid())return false;*state=next;reserve::renew(scene_->weaponForm);return true;
 }
 bool NativeReload::ammunitionBound() const noexcept {return scene_&&ammo_&&ammo_->find(scene_->ammoKey);}
-void NativeReload::capturePresentation(const Profile& profile,std::span<const std::uint64_t> trackKeys,std::span<const parts::WeaponPartDriveTargetV1> drives) noexcept {
+void NativeReload::capturePresentation(const Profile& profile,std::span<const std::uint64_t> trackKeys,std::span<const parts::DriveTarget> drives) noexcept {
     if(!scene_||!ammunitionBound())return;
     auto& s=*scene_;auto* root=s.weaponRoot.get();if(!root)return;
     loose_presentation::contract::ItemState state;
@@ -470,8 +472,8 @@ std::uint32_t NativeReload::liveCapacity(std::uint32_t weapon) const noexcept {
     return value;
 }
 std::uint32_t NativeReload::capacity() const noexcept {return scene_?scene_->capacity:0;}
-bool NativeReload::bindMagazine(const MagazineProfile& p,Mechanism mechanism,OwnerToken owner,const weaponparts::ApiV1& api,
-    std::uint32_t weapon,std::uint64_t generation,std::span<const weaponparts::SourceV1> sources) {
+bool NativeReload::bindMagazine(const MagazineProfile& p,Mechanism mechanism,OwnerToken owner,const weaponparts::Api& api,
+    std::uint32_t weapon,std::uint64_t generation,std::span<const weaponparts::Source> sources) {
     clear();if(!ready_||!equipped(weapon))return false;
     scene_=std::make_unique<Scene>();
     auto& s=*scene_;
@@ -739,11 +741,12 @@ bool NativeReload::present(const Transform& world,bool absent,float delta) noexc
                 return reject("counted loose-reference creation failed");
             }
             if(ejectionApi_) {
-                ejection_contacts::RequestV1 request;request.reference=ejectionKey_;
+                collision::EjectionClearanceRequest request;request.reference=ejectionKey_;
                 request.reference.referenceFormId=s.dropReference;
                 if(auto* ref=RE::TESForm::GetFormByID<RE::TESObjectREFR>(s.dropReference))request.reference.referenceNativeHandle=ref->GetHandle().native_handle();
-                request.weaponGenerationKey=s.weaponGeneration;request.weaponForm=s.weaponForm;request.expectedBase=s.dropRounds?s.fullForm:s.emptyForm;
-                const auto status=ejectionApi_->request(ejectionOwner_,&request);
+                request.weaponGenerationKey=s.weaponGeneration;request.weaponSlot=0;request.weaponFormId=s.weaponForm;request.expectedBase=s.dropRounds?s.fullForm:s.emptyForm;
+                request.flags=static_cast<std::uint32_t>(collision::EjectionClearanceFlag::IncludeHands);
+                const auto status=ejectionApi_->requestEjectionClearance(ejectionOwner_,&request);
                 if(status!=Status::Ok&&status!=Status::RequestQueued)spdlog::warn("Magazine ejection contact lease rejected ref={:08X} status={}",s.dropReference,static_cast<unsigned>(status));
             }
             if(!s.retainedDrop) {

@@ -1,6 +1,5 @@
 #include "PCH.h"
 #include "Runtime.h"
-#include "NativeAmmoHUD.h"
 #include "NativeMagazineHUD.h"
 #include <Windows.h>
 #include <ShlObj_core.h>
@@ -73,7 +72,6 @@ extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadIn
         const auto* messaging=F4SE::GetMessagingInterface();
         if(!messaging||!messaging->RegisterListener(&onMessage))return false;
         if(!runtime().initializePersistence()){spdlog::error("Magazine ammunition serialization is unavailable");return false;}
-        (void)diamond::native_ammo_hud::install();
         (void)diamond::native_magazine_hud::install();
         spdlog::info("DIAMOND Load complete; physical reload content uses authored packs and their generated object plugins");return true;
     }catch(const std::exception& error){try{spdlog::error("DIAMOND Load failed: {}",error.what());}catch(...){}return false;}
