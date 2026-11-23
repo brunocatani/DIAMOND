@@ -26,6 +26,12 @@ namespace diamond {
         bool magazineRounds(std::uint32_t reference,std::uint32_t& rounds) noexcept;
         void recoverPendingDrops() noexcept;
         static bool worldRounds(MagazineAmmo&,std::uint32_t reference,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,std::uint32_t& rounds) noexcept;
+        // A loose magazine's rounds and recorded ammunition without recording it.
+        static bool peekRounds(const MagazineAmmo&,std::uint32_t reference,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,
+            std::uint32_t& rounds,std::uint32_t& ammoForm) noexcept;
+        // The player's loose rounds of the bound magazine's ammunition, and
+        // the rounds one magazine drawn from the pouch takes.
+        bool reserveRounds(std::uint32_t& rounds,std::uint32_t& perMagazine) const noexcept;
         static bool worldMagazine(std::uint32_t reference,std::uint32_t& base,rock::api::Transform& world,Point& center,float& radius) noexcept;
         static bool expireEmptyMagazine(MagazineAmmo&,std::uint32_t reference) noexcept;
         bool count(std::uint32_t weapon,std::uint32_t& output) const noexcept;

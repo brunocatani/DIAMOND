@@ -3,9 +3,9 @@
 #include "SlideDriver.h"
 #include "ReloadDriver.h"
 #include "AmmoPouch.h"
-#include "PouchSettingsMailbox.h"
+#include "Settings.h"
 #include "PouchUI.h"
-#include "AmmoUI.h"
+#include "MagazineCounter.h"
 #include "PalmSample.h"
 #include "MagazineHands.h"
 #include "MagazinePersistence.h"
@@ -23,8 +23,6 @@ namespace diamond {
     class Runtime {
     public:
         void load(const std::filesystem::path& profilePath);
-        void settings(const std::filesystem::path& path);
-        bool reloadSettings(bool createIfMissing=false) noexcept;
         bool connect();
         void resolveForms();
         void reset() noexcept;
@@ -53,6 +51,9 @@ namespace diamond {
         void releaseWeaponCounter() noexcept;
         void updateMagazineHUD(const rock::api::core::Snapshot&,const Point* viewer);
         void hideMagazineHUD() noexcept;
+        // A magazine's rounds; peek reads a loose one without recording it.
+        bool readMagazine(std::uint32_t reference,bool peek,MagazineReadout&,Point& center,float& radius);
+        void takeSettings();
         void updateMagazineRest(const rock::api::core::Snapshot&);
         struct WeaponEntry {SlidePack pack;ResolvedSlidePack forms;std::vector<MagazineProfile> magazines;std::vector<SoundProfile> sounds;std::string generatedPlugin;std::string packId;std::int64_t installed{};};
         std::vector<WeaponEntry> catalog_;
@@ -96,14 +97,11 @@ namespace diamond {
         std::uint64_t magazineEpoch_{};
         ReloadDriver reload_;
         AmmoPouch pouch_;
-        std::optional<PouchConfig> pouchConfig_;
+        std::optional<Config> config_;
         PouchPress pouchPress_;
         PouchFeedback pouchFeedback_;
-        std::filesystem::path settingsPath_;
-        PouchSettingsMailbox pouchSettings_;
         PouchUI pouchUI_;
-        AmmoUI magazineRightUI_{AmmoUI::Kind::MagazineRight},magazineLeftUI_{AmmoUI::Kind::MagazineLeft};
-        AmmoUI& magazineUI(unsigned hand) noexcept {return hand?magazineLeftUI_:magazineRightUI_;}
+        MagazineCounter magazineCounter_;
         bool counterLease_{};
         struct MagazineType {std::uint32_t base{},full{},empty{},capacity{};};
         std::vector<MagazineType> magazineTypes_;
@@ -111,7 +109,7 @@ namespace diamond {
         rock::api::Status counterIssue_{rock::api::Status::Ok};
         rock::api::Hand pouchHand_{rock::api::Hand::None};
         rock::api::Transform pouchWorld_;
-        bool pouchAvailable_{},pouchVisible_{},pouchInside_{},pouchFree_{},pouchNeedsConfigure_{};
+        bool pouchAvailable_{},pouchVisible_{},pouchInside_{},pouchNear_{},pouchFree_{},pouchNeedsConfigure_{};
         MagazineHands magazineHands_;
         bool pouchGrab_{},magazineGripFailed_{};
         bool nativeReady_{},casingReady_{},cleanupPending_{};

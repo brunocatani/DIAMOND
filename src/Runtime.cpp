@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "RockAccess.h"
 #include "Runtime.h"
+#include "Configuration.h"
 #include "LoosePresentation.h"
 #include "NativeReserve.h"
 #include "NativeMagazineHUD.h"
@@ -39,14 +40,8 @@ bool sameMovingModel(std::uint32_t actual,std::uint32_t authored) noexcept {
 }
 }
 void pulsePouchHaptic(float intensity,bool rightHand) noexcept;
-void Runtime::settings(const std::filesystem::path& path) {settingsPath_=path;reloadSettings(true);}
-bool Runtime::reloadSettings(bool createIfMissing) noexcept {
-    try {
-        auto next=loadPouchConfig(settingsPath_,createIfMissing);
-        pouchSettings_.publish(next);
-        spdlog::info("DIAMOND settings validated and queued: {}",settingsPath_.string());return true;
-    }catch(const std::exception& error){spdlog::error("DIAMOND settings rejected; previous settings retained: {}",error.what());return false;}
-    catch(...){return false;}
+void Runtime::takeSettings() {
+    if(auto next=Configuration::instance().take()){config_=std::move(next);pouchNeedsConfigure_=true;}
 }
 void Runtime::load(const std::filesystem::path& path) {
     // Plugin activation indexes are authoritative only at GameDataReady.
@@ -99,7 +94,7 @@ bool Runtime::connect() {
     nativeReady_=reload_.connect({{rock_.owner(),paperOwner_,magazineParts,hands_,weapon_,input_,physical_,false,animation_},input_,animation_,grab_,storage_,&magazinePersistence_.ammo(),magazineRock_.owner(),authoredHands_,collision_});
     magazineHands_.connect(rock_.owner(),grab_,hands_,animation_);
     pouchUI_.connect();
-    magazineRightUI_.connect();magazineLeftUI_.connect();
+    magazineCounter_.connect();
     spdlog::info("Bound regular ROCK/PAPER; chest pouch supply and saved world-magazine grips; nativeReady={}",nativeReady_);
     return true;
 }
@@ -161,8 +156,8 @@ void Runtime::resolveForms() {
     std::stable_sort(types.begin(),types.end(),[](const auto& a,const auto& b){return a.base<b.base;});
     magazineHands_.profiles(grips);
     magazineTypes_.swap(types);
-    if(const auto config=pouchSettings_.take())pouchConfig_=config;
-    if(pouchConfig_&&!pouch_.prepare(*pouchConfig_))spdlog::error("Ammo pouch model preparation failed; pouch supply disabled");
+    takeSettings();
+    if(config_&&!pouch_.prepare(config_->pouch))spdlog::error("Ammo pouch model preparation failed; pouch supply disabled");
 
 }
 const Runtime::MagazineType* Runtime::magazineType(std::uint32_t base) const noexcept {
@@ -249,7 +244,12 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::Snapshot* snapshot,void* 
             const auto hint=snapshot->menuBlocking||snapshot->configBlocking?PouchHint::Paused:
                 !runtime.reload_.canSupplyMagazine()?PouchHint::Unavailable:
                 !runtime.pouchInside_?PouchHint::Outside:runtime.pouchFree_?PouchHint::Ready:PouchHint::Busy;
-            runtime.pouchUI_.present(pouch,runtime.pouchWorld_,hint,runtime.pouchInside_,headValid?&viewer:nullptr);
+            PouchStock stock;stock.known=runtime.reload_.reserve(stock.rounds,stock.magazines);
+            if(stock.known)stock.magazines=stock.rounds/stock.magazines;
+            // While the configurator is open the pouch is being adjusted: its
+            // outline and panel show as if the hand were inside.
+            const bool adjusting=snapshot->configBlocking!=0;
+            runtime.pouchUI_.present(pouch,runtime.pouchWorld_,hint,runtime.pouchInside_||adjusting,runtime.pouchNear_||adjusting,stock,headValid?&viewer:nullptr);
         }else runtime.pouchUI_.hide();
         const bool failed=!runtime.magazineHands_.update(*snapshot,runtime.reload_.ownsMagazineHand()?runtime.reload_.supplyHand():rock::api::Hand::None,runtime.slide_.operatingHand());
         if(failed&&!runtime.magazineGripFailed_)spdlog::warn("Saved world-magazine grip rejected; released its visual/drive leases");
@@ -263,7 +263,7 @@ void Runtime::prepareSave() {
 }
 void Runtime::prepareLoad() {auto lock=magazinePersistence_.pauseFrames();native_casing::resetMotion();reset();}
 void Runtime::hideMagazineHUD() noexcept {
-    for(unsigned i=0;i<2;++i){magazineUI(i).hide();native_magazine_hud::replace(i,0,false);}
+    for(unsigned i=0;i<2;++i){magazineCounter_.hide(i);native_magazine_hud::replace(i,0,false);}
 }
 void Runtime::updateMagazineRest(const rock::api::core::Snapshot& frame) {
     using namespace rock::api;
@@ -294,35 +294,43 @@ void Runtime::updateMagazineRest(const rock::api::core::Snapshot& frame) {
     if(result!=Status::Ok&&result!=restIssue_)spdlog::warn("Magazine rest registration pending: ROCK status={}",static_cast<unsigned>(result));
     restIssue_=result;
 }
+bool Runtime::readMagazine(std::uint32_t reference,bool peek,MagazineReadout& out,Point& center,float& radius) {
+    std::uint32_t base{};rock::api::Transform world;
+    if(!reference||!NativeReload::worldMagazine(reference,base,world,center,radius))return false;
+    const auto* type=magazineType(base);if(!type)return false;
+    auto& ledger=magazinePersistence_.ammo();out={};out.capacity=type->capacity;
+    if(peek)return NativeReload::peekRounds(ledger,reference,type->full,type->empty,type->capacity,out.rounds,out.ammoForm);
+    if(!NativeReload::worldRounds(ledger,reference,type->full,type->empty,type->capacity,out.rounds))return false;
+    // A recorded magazine keeps the capacity it was filled under.
+    if(const auto* saved=ledger.find(reference)){out.capacity=saved->capacity;out.ammoForm=saved->ammoForm;}
+    return true;
+}
 void Runtime::updateMagazineHUD(const rock::api::core::Snapshot& frame,const Point* viewer) {
     using namespace rock::api;
     constexpr auto writes=static_cast<std::uint32_t>(core::LifecycleFlag::PhysicsWriteAllowed)|static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
-    if(!viewer||!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||
+    if(!config_||!viewer||!frame.providerReady||!frame.frikSkeletonReady||frame.menuBlocking||frame.configBlocking||
        (frame.lifecycleFlags&writes)!=writes||!magazinePersistence_.ready()||!nativeReady_){hideMagazineHUD();return;}
+    const auto& settings=config_->magazine;
     const auto nativeTargets=native_magazine_hud::targets();std::uint32_t first{};bool firstHealthy{};
     for(unsigned i=0;i<2;++i) {
         grab::HandInteractionState held;
         const auto side=i?Hand::Left:Hand::Right;
         const auto heldReference=grab_->getHandInteractionState(rock_.owner(),side,&held)==Status::Ok?heldMagazineReference(frame,side,held):0;
-        std::uint32_t chosen{},rounds{};const MagazineType* type{};Transform world;Point center{};float radius{};
-        for(const auto reference:{heldReference}) {
-            std::uint32_t base{};
-            if(!reference||!NativeReload::worldMagazine(reference,base,world,center,radius))continue;
-            const auto* found=magazineType(base);
-            if(!found||!NativeReload::worldRounds(magazinePersistence_.ammo(),reference,found->full,found->empty,found->capacity,rounds))continue;
-            type=found;chosen=reference;break;
-        }
+        const auto aimed=nativeTargets[i].reference;
+        // The magazine in this hand; with HeldOrAimed, else the loose one it points at.
+        MagazineReadout readout;Point center{};float radius{};std::uint32_t shown{};
+        if(settings.enabled&&readMagazine(heldReference,false,readout,center,radius))shown=heldReference;
+        else if(settings.enabled&&settings.showOn==configuration::ShowOn::HeldOrAimed&&aimed!=heldReference&&readMagazine(aimed,true,readout,center,radius))shown=aimed;
         bool healthy{};
-        if(!chosen)magazineUI(i).hide();
-        else if(i&&chosen==first){magazineUI(i).hide();healthy=firstHealthy;}
-        else healthy=magazineUI(i).present({rounds,false,true,true,type->capacity},looseMagazineHudPose(center,radius,*viewer));
-        // Ground magazines have no label. Suppress only their exact native
-        // rollover; no custom panel or ammo-ledger entry is created by aiming.
+        if(!shown)magazineCounter_.hide(i);
+        else if(i&&shown==first){magazineCounter_.hide(i);healthy=firstHealthy;}
+        else healthy=magazineCounter_.present(i,settings,readout,center,radius,*viewer);
+        // Hide only the exact native take prompt of a magazine; no ammunition
+        // record is created by pointing at one.
         std::uint32_t aimedBase{};Transform aimedWorld;Point aimedCenter{};float aimedRadius{};
-        const bool aimedMagazine=nativeTargets[i].reference&&NativeReload::worldMagazine(nativeTargets[i].reference,aimedBase,aimedWorld,aimedCenter,aimedRadius)&&
-            magazineType(aimedBase)!=nullptr;
-        native_magazine_hud::replace(i,nativeTargets[i].handle,aimedMagazine&&(nativeTargets[i].reference!=heldReference||healthy));
-        if(!i){first=chosen;firstHealthy=healthy;}
+        const bool aimedMagazine=aimed&&NativeReload::worldMagazine(aimed,aimedBase,aimedWorld,aimedCenter,aimedRadius)&&magazineType(aimedBase)!=nullptr;
+        native_magazine_hud::replace(i,nativeTargets[i].handle,settings.hidePrompt&&aimedMagazine&&(aimed!=shown||healthy));
+        if(!i){first=shown;firstHealthy=healthy;}
     }
 }
 void Runtime::samplePalms(const rock::api::core::Snapshot& frame) {
@@ -344,15 +352,30 @@ void Runtime::samplePalms(const rock::api::core::Snapshot& frame) {
 void Runtime::updateWeaponCounter(const rock::api::core::Snapshot& frame) {
     using namespace rock::api;
     const auto visual=static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
-    if(!reload_.bound()||!pouchConfig_||!frame.providerReady||frame.menuBlocking||frame.configBlocking||!(frame.lifecycleFlags&visual)){releaseWeaponCounter();return;}
+    if(!reload_.bound()||!config_||!frame.providerReady||frame.menuBlocking||frame.configBlocking||!(frame.lifecycleFlags&visual)){releaseWeaponCounter();return;}
+    const auto& settings=config_->weapon;
     const auto ammo=reload_.ammo();
     using Field=weapon::CounterField;
+    const auto field=[](Field value){return static_cast<std::uint32_t>(value);};
     weapon::CounterPresentation presentation;
-    presentation.fields=static_cast<std::uint32_t>(Field::Loaded)|static_cast<std::uint32_t>(Field::Chamber);
+    presentation.fields=field(Field::Loaded)|field(Field::Chamber);
     // Chamberless feeds (cylinders, break actions, cells) have no round to mark.
-    const bool cartridge=pouchConfig_->counterChamberCartridge&&!reload_.chamberless();
+    const bool cartridge=settings.chamberCartridge&&!reload_.chamberless();
     presentation.loadedRounds=cartridge?ammo.magazine:ammo.magazine+(ammo.chambered?1u:0u);
     presentation.chamber=!cartridge?weapon::ChamberMarker::None:ammo.chambered?weapon::ChamberMarker::Chambered:weapon::ChamberMarker::Empty;
+    if(settings.noMagazineLabel&&reload_.magazineOut()) {
+        constexpr char kNoMagazine[]="NO MAG";
+        presentation.fields|=field(Field::Label);std::copy(std::begin(kNoMagazine),std::end(kNoMagazine),presentation.label);
+    }
+    std::uint32_t reserve{},perMagazine{};
+    if(settings.reserve==configuration::ReserveUnit::Magazines&&reload_.reserve(reserve,perMagazine)) {
+        presentation.fields|=field(Field::Reserve);presentation.reserveRounds=reserve/perMagazine;
+    }
+    // Only a low or empty magazine changes the counter style's colour.
+    if(settings.fillColors&&ammo.magazinePresent&&lowAmmo(ammo.magazine,ammo.capacity,settings.lowFraction)) {
+        const auto color=fillColor({1,1,1},ammo.magazine,ammo.capacity,settings.lowFraction);
+        presentation.fields|=field(Field::Color);std::copy(color.begin(),color.end(),presentation.color);
+    }
     const auto status=weapon_->setCounterPresentation(rock_.owner(),kReloadWeaponSlot,&presentation,2);
     if(status!=counterIssue_)spdlog::info("Weapon counter presentation status={} loaded={} cartridge={}",static_cast<unsigned>(status),presentation.loadedRounds,cartridge);
     counterIssue_=status;counterLease_=status==Status::Ok;
@@ -427,16 +450,14 @@ void Runtime::pouchReturn(const rock::api::core::Snapshot& frame) {
 }
 bool Runtime::pouchInput(const rock::api::core::Snapshot& frame) {
     using namespace rock::api;
-    pouchAvailable_=pouchVisible_=pouchInside_=pouchFree_=false;
-    if(const auto config=pouchSettings_.take()) {
-        pouchConfig_=config;pouchNeedsConfigure_=true;
-    }
+    pouchAvailable_=pouchVisible_=pouchInside_=pouchNear_=pouchFree_=false;
+    takeSettings();
     const auto visual=static_cast<std::uint32_t>(core::LifecycleFlag::VisualWriteAllowed);
     if(resetPending_||!frame.providerReady||!frame.frikSkeletonReady||!(frame.lifecycleFlags&visual)) {
         pouch_.detach();pouchPress_.reset();return false;
     }
-    if(pouchNeedsConfigure_&&pouchConfig_) {
-        const auto& config=pouchConfig_;pouch_.configure(*config);pouchNeedsConfigure_=false;pouchFeedback_.reset();
+    if(pouchNeedsConfigure_&&config_) {
+        const auto* config=&config_->pouch;pouch_.configure(*config);pouchNeedsConfigure_=false;pouchFeedback_.reset();
         spdlog::info("DIAMOND settings applied on frame {}: position=({:.2f},{:.2f},{:.2f}) scale={:.2f} pickupHalf=({:.2f},{:.2f},{:.2f})",frame.sample.frameIndex,
             config->chestLocal.translate[0],config->chestLocal.translate[1],config->chestLocal.translate[2],config->chestLocal.scale,
             config->grabHalfExtents[0],config->grabHalfExtents[1],config->grabHalfExtents[2]);
@@ -452,7 +473,9 @@ bool Runtime::pouchInput(const rock::api::core::Snapshot& frame) {
     input::RawWandButtonState grab;grab::HandInteractionState interaction;
     const bool available=pouchVisible_&&palms_[palm]&&
         input_->getRawWandButtonState(rock_.owner(),supply,2,&grab)==Status::Ok&&grab.available;
-    const bool inside=available&&insidePouch(pouch_.config(),pouchWorld_,{palms_[palm]->translate[0],palms_[palm]->translate[1],palms_[palm]->translate[2]});
+    const Point hand=available?Point{palms_[palm]->translate[0],palms_[palm]->translate[1],palms_[palm]->translate[2]}:Point{};
+    const bool inside=available&&insidePouch(pouch_.config(),pouchWorld_,hand);
+    pouchNear_=available&&nearPouch(pouch_.config(),pouchWorld_,hand);
     const bool free=inside&&grab_->getHandInteractionState(rock_.owner(),supply,&interaction)==Status::Ok&&
         interaction.worldGeneration==frame.sample.worldGeneration&&interaction.skeletonGeneration==frame.sample.skeletonGeneration&&interaction.providerGeneration==frame.sample.providerGeneration&&
         interaction.frameIndex<=frame.sample.frameIndex&&frame.sample.frameIndex-interaction.frameIndex<=1&&pouchHandFree(interaction);

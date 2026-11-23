@@ -1,25 +1,29 @@
 #pragma once
 #include "SlideMotion.h"
-#include <filesystem>
+#include <DIAMOND/Configuration.h>
 #include <memory>
 #include <ROCK/Grab.h>
 #include <algorithm>
 #include <cmath>
 
 namespace diamond {
+    using Visibility=configuration::Visibility;
     struct PouchConfig {
         rock::api::Transform chestLocal;
         Point grabCenter{},grabHalfExtents{};
+        Visibility outline{Visibility::Near};
+        bool enabled{true},haptics{true};
+        float hapticIntensity{.35f},hapticInterval{.12f};
+        // The panel beside the pouch.
+        Visibility indicatorShow{Visibility::Near};
+        bool showStatus{true},showMagazines{true},showRounds{false},statusColors{true};
+        // Index into configuration::kIndicatorColors; 0 follows the RPS UI theme.
+        std::uint32_t indicatorColor{0};
+        float indicatorSize{1},indicatorOpacity{.8f};
         Point indicatorOffset{0,0,8};
         rock::api::Transform indicatorRotation{transform(Pose{})};
         bool indicatorFacePlayer{true};
-        // The weapon counter shows the chambered round as a cartridge beside
-        // the magazine count; off, it counts it with the magazine.
-        bool counterChamberCartridge{true};
-        bool enabled{true},haptics{true},showGrabZone{true};
-        float hapticIntensity{.35f},hapticInterval{.12f};
     };
-    PouchConfig loadPouchConfig(const std::filesystem::path&,bool createIfMissing=false);
     bool insidePouch(const PouchConfig&,const rock::api::Transform& pouchWorld,const Point& handWorld) noexcept;
     inline bool pouchHandFree(const rock::api::grab::HandInteractionState& hand) noexcept {
         constexpr auto occupied=(1u<<3)|(1u<<4)|(1u<<5)|(1u<<6)|(1u<<7)|(1u<<8)|(1u<<10)|(1u<<12)|(1u<<13)|(1u<<14)|(1u<<22)|(1u<<23);

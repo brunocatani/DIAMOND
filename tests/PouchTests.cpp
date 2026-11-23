@@ -1,10 +1,8 @@
-#include "AmmoPouch.h"
+#include "Configuration.h"
 #include <cassert>
 #include <limits>
 #include <fstream>
 #include <iterator>
-#include <DIAMOND/Configuration.h>
-#include "PouchSettingsMailbox.h"
 #include "PouchGuide.h"
 #include "PalmSample.h"
 #include <thread>
@@ -23,12 +21,55 @@ int main(int argc,char** argv) {
         assert(diamond::pouchReleasedReference(held,0,rock::api::Status::HandUnavailable)==456);
     }
 
-    assert(argc==2);const std::filesystem::path path=argv[1];std::filesystem::remove(path);
-    const auto config=loadPouchConfig(path,true);
+    assert(argc==2);const std::filesystem::path directory=argv[1];std::filesystem::remove_all(directory);std::filesystem::create_directories(directory);
+    const auto toml=directory/"DIAMOND.toml",ini=directory/"DIAMOND.ini";
+    const auto read=[&](const std::filesystem::path& file){std::ifstream input(file);return std::string(std::istreambuf_iterator<char>(input),{});};
+    using S=configuration::Setting;
+    const auto valueOf=[](const configuration::Snapshot& snapshot,S id){return snapshot.values[static_cast<std::size_t>(id)];};
+    {
+        // A DIAMOND.ini of earlier versions carries its changed values over once.
+        {std::ofstream out(ini);out<<"; custom comment\n[Pouch]\nbEnabled = true\nfUpGame = -13.4\nfRotationXDegrees = 28.0\nfScale = 0.8\n"
+            "[GrabArea]\nfHalfHeight = 8.0\n[Feedback]\nbHaptics = false\nbShowGrabZone = false\n[AmmoHUD]\nfOffsetOutwardGame = 6.0\n"
+            "[PouchUI]\nfIndicatorRightGame = 12.9\nbIndicatorFacePlayer = false\n";}
+        Configuration migrated;assert(migrated.initialize(directory));
+        assert(std::filesystem::exists(toml)&&!std::filesystem::exists(ini));
+        configuration::Snapshot snapshot;assert(migrated.snapshot(&snapshot)==configuration::Status::Ok&&snapshot.count==configuration::kSettingCount);
+        assert(valueOf(snapshot,S::PouchUp)==-13.4f&&valueOf(snapshot,S::PouchRotationX)==28&&valueOf(snapshot,S::PickupHalfHeight)==8);
+        assert(valueOf(snapshot,S::Haptics)==0&&valueOf(snapshot,S::IndicatorRight)==12.9f&&valueOf(snapshot,S::IndicatorFacePlayer)==0);
+        assert(valueOf(snapshot,S::PickupOutline)==static_cast<float>(configuration::Visibility::Never));
+        assert(valueOf(snapshot,S::PouchForward)==9.8f); // never changed: the current default
+        const auto taken=migrated.take();assert(taken&&taken->pouch.chestLocal.translate[0]==-13.4f&&!taken->pouch.haptics&&!migrated.take());
+        // Writes go to DIAMOND.toml by name and reach the frame owner as a complete value.
+        std::string error;
+        assert(migrated.setValue(S::MagazineStyle,static_cast<float>(configuration::CounterStyle::Plain),error)==configuration::Status::Ok);
+        assert(migrated.setValue(S::IndicatorColor,3,error)==configuration::Status::Ok);
+        assert(migrated.setValue(S::PouchScale,1.5f,error)==configuration::Status::Ok);
+        assert(migrated.setValue(S::WeaponChamberCartridge,0,error)==configuration::Status::Ok);
+        assert(migrated.setValue(S::PouchScale,9,error)==configuration::Status::InvalidArgument);
+        assert(migrated.setValue(S::MagazineStyle,1.5f,error)==configuration::Status::InvalidArgument);
+        assert(migrated.setValue(S::MagazineStyle,3,error)==configuration::Status::InvalidArgument);
+        const auto next=migrated.take();
+        assert(next&&next->magazine.style==configuration::CounterStyle::Plain&&next->pouch.indicatorColor==3&&next->pouch.chestLocal.scale==1.5f&&!next->weapon.chamberCartridge);
+        const auto text=read(toml);
+        assert(text.find("Style = \"Plain\"")!=std::string::npos&&text.find("Color = \"Green\"")!=std::string::npos);
+        assert(text.find("Up = -13.4")!=std::string::npos);
+    }
+    {
+        // A later start reads the same file; the player's notes stay with their option.
+        auto text=read(toml);const auto at=text.find("Up = -13.4");assert(at!=std::string::npos);
+        text.insert(at,"# my chest rig\n");{std::ofstream out(toml);out<<text;}
+        Configuration again;assert(again.initialize(directory));
+        configuration::Snapshot snapshot;assert(again.snapshot(&snapshot)==configuration::Status::Ok);
+        assert(valueOf(snapshot,S::PouchUp)==-13.4f&&valueOf(snapshot,S::MagazineStyle)==0&&valueOf(snapshot,S::PouchScale)==1.5f);
+        assert(read(toml).find("# my chest rig")!=std::string::npos);
+        // A choice name the file does not know keeps the default.
+        {auto edited=read(toml);const auto style=edited.find("Style = \"Plain\"");edited.replace(style,16,"Style = \"Fancy\"");std::ofstream out(toml);out<<edited;}
+        Configuration unknown;assert(unknown.initialize(directory));
+        assert(unknown.snapshot(&snapshot)==configuration::Status::Ok&&valueOf(snapshot,S::MagazineStyle)==static_cast<float>(configuration::CounterStyle::Hud));
+    }
+    std::filesystem::remove_all(directory);std::filesystem::create_directories(directory);
+    const auto config=makeConfig(defaultValues()).pouch;
     assert((config.indicatorOffset==Point{0,0,8})&&config.indicatorFacePlayer&&validTransform(config.indicatorRotation));
-    const auto read=[&]{std::ifstream input(path);return std::string(std::istreambuf_iterator<char>(input),{});};
-    const auto created=read();assert(created.find("fUpGame = 6.7656")!=std::string::npos);
-    loadPouchConfig(path,true);assert(read()==created); // Existing files are never regenerated.
     const auto parent=transform({{2400,-400,50},{0,0,.70710678f,.70710678f},1.2f});
     const auto pouch=compose(parent,config.chestLocal);
     assert(insidePouch(config,pouch,transformPoint(pouch,config.grabCenter)));
@@ -38,6 +79,13 @@ int main(int argc,char** argv) {
         point[axis]+=sign*.02f;assert(!insidePouch(config,pouch,transformPoint(pouch,point)));
     }
     assert(!insidePouch(config,pouch,{std::numeric_limits<float>::quiet_NaN(),0,0}));
+    // Near is the pickup area grown by kNearPouchGame game units, on a resized bag too.
+    {
+        auto nearby=config;nearby.grabCenter={0,0,0};nearby.grabHalfExtents={2,2,2};auto doubled=transform(Pose{});doubled.scale=2;
+        assert(nearPouch(nearby,doubled,{4+kNearPouchGame-.1f,0,0})&&!nearPouch(nearby,doubled,{4+kNearPouchGame+.1f,0,0}));
+        assert(pouchPartShows(Visibility::Near,false,true)&&!pouchPartShows(Visibility::Inside,false,true)&&pouchPartShows(Visibility::Inside,true,true));
+        assert(!pouchPartShows(Visibility::Never,true,true)&&pouchPartShows(Visibility::Always,false,false));
+    }
     PouchPress gesture;
     assert(!gesture.update(true,true,true,true)); // initial held input is not a press
     assert(!gesture.update(true,false,true,true));assert(gesture.update(true,true,true,true));
@@ -60,21 +108,14 @@ int main(int argc,char** argv) {
     assert(pouchHandFree(hand));
     for(const auto flag:{3,4,5,6,7,8,10,12,13,14,22,23}){hand.flags=1|(1u<<flag);assert(!pouchHandFree(hand));}
     hand.flags=1;hand.heldBodyCount=1;assert(!pouchHandFree(hand));
-    {std::ofstream out(path);out<<"; custom comment\n[Pouch]\nfUpGame = -4.25\nfRotationXDegrees = 90\nfScale = 1.5\n[Feedback]\nbHaptics = false\n[Unrelated]\nKeep = intact\n";}
-    const auto custom=read();const auto changed=loadPouchConfig(path,true);
-    assert(changed.chestLocal.translate[0]==-4.25f&&changed.chestLocal.scale==1.5f&&!changed.haptics&&validTransform(changed.chestLocal));
-    assert(read()==custom);
-    {std::ofstream out(path,std::ios::app);out<<"[PouchUI]\nfIndicatorRightGame = 2\nfIndicatorUpGame = 3\nfIndicatorOutwardGame = 4\nfIndicatorTurnDegrees = 90\nbIndicatorFacePlayer = false\n";}
-    const auto withIndicator=loadPouchConfig(path);assert((withIndicator.indicatorOffset==Point{2,3,4})&&!withIndicator.indicatorFacePlayer);
-    assert(withIndicator.chestLocal.translate[0]==changed.chestLocal.translate[0]);
-    // PALM's settings caller and ROCK's frame callback are different threads.
-    // The production mailbox publishes complete snapshots and keeps the latest.
-    PouchSettingsMailbox mailbox;std::atomic_bool done{};
-    std::thread producer([&]{for(int n=1;n<=1000;++n){auto value=config;value.chestLocal.translate[0]=float(n);value.grabCenter[0]=float(-n);mailbox.publish(value);}done=true;});
+    // RPS UI's configurator thread and ROCK's frame callback are different threads.
+    // The production mailbox publishes complete values and keeps the latest.
+    SettingsMailbox mailbox;std::atomic_bool done{};
+    Config whole;whole.pouch=config;
+    std::thread producer([&]{for(int n=1;n<=1000;++n){auto value=whole;value.pouch.chestLocal.translate[0]=float(n);value.pouch.grabCenter[0]=float(-n);mailbox.publish(value);}done=true;});
     int last=0;
-    while(!done.load()){if(const auto value=mailbox.take()){assert(value->chestLocal.translate[0]==-value->grabCenter[0]);last=static_cast<int>(value->chestLocal.translate[0]);}std::this_thread::yield();}
-    producer.join();if(const auto value=mailbox.take())last=static_cast<int>(value->chestLocal.translate[0]);assert(last==1000&&!mailbox.take());
-    mailbox.publish(withIndicator);assert(mailbox.take()->indicatorOffset==withIndicator.indicatorOffset);
+    while(!done.load()){if(const auto value=mailbox.take()){assert(value->pouch.chestLocal.translate[0]==-value->pouch.grabCenter[0]);last=static_cast<int>(value->pouch.chestLocal.translate[0]);}std::this_thread::yield();}
+    producer.join();if(const auto value=mailbox.take())last=static_cast<int>(value->pouch.chestLocal.translate[0]);assert(last==1000&&!mailbox.take());
     const auto lines=pouchBoundary(config,pouch,PouchHint::Ready);
     assert(lines.size()==12);
     for(const auto& line:lines)for(const auto* endpoint:{line.start,line.end}) {
@@ -90,7 +131,8 @@ int main(int argc,char** argv) {
     // Independent six-axis placement: rotation changes the panel axes, never
     // its anchor/offset or the real pickup volume. Fixed mode ignores the head.
     const auto identity=transform(Pose{});
-    auto placed=withIndicator;placed.grabCenter={0,4,3};placed.grabHalfExtents={4,3,3};
+    auto placed=config;placed.indicatorOffset={2,3,4};placed.indicatorFacePlayer=false;
+    placed.indicatorRotation=transform({{},{0,.70710678f,0,.70710678f},1});placed.grabCenter={0,4,3};placed.grabHalfExtents={4,3,3};
     const auto fixed=pouchHintPose(placed,identity,{0,20,30});const auto turnedHead=pouchHintPose(placed,identity,{50,-20,10});
     assert(fixed&&turnedHead);
     assert(fixed->center[0]==2&&fixed->center[1]==7&&fixed->center[2]==7);
@@ -105,12 +147,6 @@ int main(int argc,char** argv) {
     billboard.indicatorRotation=transform({{}, {0,0,.70710678f,.70710678f},1});
     const auto rolled=pouchHintPose(billboard,scaled,{0,30,0});assert(rolled&&std::abs(rolled->right[2]-1)<.001f);
     for(int i=0;i<3;++i)assert(std::abs(rolled->center[i]-front->center[i])<.001f);
-    for(const auto invalid:{"nan","999","invalid"}) {
-        {std::ofstream out(path);out<<"[Pouch]\nfScale = "<<invalid<<'\n';}
-        bool rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
-        {std::ofstream out(path);out<<"[PouchUI]\nfIndicatorTiltDegrees = "<<invalid<<'\n';}
-        rejected=false;try{loadPouchConfig(path);}catch(...){rejected=true;}assert(rejected);
-    }
     {
     using namespace rock::api;const auto identity=transform(Pose{});
     core::Snapshot frame;frame.sample.frameIndex=77;frame.sample.worldGeneration=1;frame.sample.skeletonGeneration=2;frame.sample.providerGeneration=3;
@@ -127,6 +163,4 @@ int main(int argc,char** argv) {
     const std::array duplicate{left,left};assert(!palmSample(duplicate,sample,frame,Hand::Left));
 
     }
-    // Leave a valid generated fixture for PALM's separately built bridge test.
-    std::filesystem::remove(path);loadPouchConfig(path,true);
 }

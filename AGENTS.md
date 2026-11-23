@@ -5,7 +5,7 @@ DIAMOND is the FO4VR runtime for physical weapon reloads authored in Reload Make
 ## Identity and paths
 
 - Build with the auto-deploying `custom-fast` preset, `Release`; DLL and PDB deploy to `F4SE\Plugins` under the mod folder set by `COPY_PLUGIN_BASE_PATH` in `CMakeUserPresets.json`.
-- Config: `Documents\My Games\Fallout4VR\Mods_Config\DIAMOND\DIAMOND.ini`, created from compiled defaults only when missing.
+- Config: `Documents\My Games\Fallout4VR\Mods_Config\DIAMOND\DIAMOND.toml`, organized at startup by RPS Framework's settings store (`RPS::Settings`), which carries a `DIAMOND.ini` of earlier versions over once. DIAMOND owns the file; other mods change it only through Configuration 2.0 (`include/DIAMOND/Configuration.h`, `docs/api/Configuration.md`). DIAMOND is internal and never released, so its interfaces stay open.
 - Task scratch goes under the ignored `local/`; reusable reload procedures go in the skill and dated evidence follows workspace Docs routing. Change Reload Maker only when it is within the requested scope. Enabling DIAMOND's ESPs is the user's action.
 
 ## Providers
@@ -43,20 +43,14 @@ Preserve all of it:
 
 - The vanilla Military Ammo Bag is an independent left-chest pouch: a fresh left grab inside its configured area draws a matching magazine whenever an authored reload is active, including before ejection.
 - Admission, haptics and availability use ROCK Collision's `PrimaryPalmAnchor` descriptor. Validate the descriptor, publication frame and generations and fail closed when absent or ambiguous; never enlarge the volume or substitute a wrist offset. Authored magazine placement and insertion stay wrist-based because that is their saved transform contract.
-- PALM's DIAMOND page edits `DIAMOND.ini` and calls `DIAMONDAPI_ReloadSettingsV1` on its F4SE task thread, which is not ROCK's animation owner thread. Parse on the caller and publish complete `PouchConfig` values through `PouchSettingsMailbox`; the frame owner takes them without waiting and applies scene transforms only when visual writes are permitted. No thread-equality check, runtime `AmmoPouch.json` or file polling. `include/DIAMOND/Configuration.h` shares keys and ranges with PALM.
-- `ShowGrabZone` draws the exact transformed pickup box through RPS UI WorldDraw; one passive RPS UI panel gives availability feedback without capturing input. The visual pouch stays available during menus when visual writes are allowed, while drawing and grabbing stay disabled. Hover haptics and feedback use the same free-hand and supported-magazine checks.
+- RPS UI's configurator calls Configuration `setValue` on its own thread, which is not ROCK's frame owner. `Configuration` writes the file under its mutex and publishes a complete `Config` through `SettingsMailbox`; the frame owner takes it without waiting and applies scene transforms only when visual writes are permitted. No thread-equality check, file polling or watcher: hand edits apply at the next start. `kSettings` is the one catalog of keys, ranges, choices and help.
+- The pickup outline draws the exact transformed pickup box through RPS UI WorldDraw; one passive RPS UI panel shows what to do and the magazines and rounds left, without capturing input. Each shows Never, Inside, Near (within `kNearPouchGame` of the box) or Always, and both show while the configurator is open so the pouch can be placed. The panel follows the RPS UI theme unless a fixed colour is chosen. The visual pouch stays available during menus when visual writes are allowed, while drawing and grabbing stay disabled. Hover haptics and feedback use the same free-hand and supported-magazine checks.
 - The original pouch mesh and materials load through the game's virtual filesystem; no replacement NIF or ESP records. Attach the collision-free visual clone to the live Chest bone and detach on skeleton or lifecycle loss. Pouch mesh XY maps to chest XZ, with model Z facing chest-forward Y. Default chest placement copies the Virtual Holsters Holster6 transform but never reads or requires that mod at runtime.
+
+## Magazine counter
+
+- A held magazine (and, with `ShowOn = HeldOrAimed`, a loose one the wand points at) shows its rounds through an RPS UI NumberOverlay 2.1, drawn by the host in the chosen style, colour and size. Pointing at a loose magazine reads it without recording it in the ammunition ledger. The game's take prompt of a magazine is hidden through the wand label vtable slots only while `HidePickupPrompt` is on.
 
 ## Weapon counter
 
-- DIAMOND draws no weapon ammo counter and never touches the native one. While its reload is bound it takes slot 0 of ROCK's shared counter with Weapon 2.1 `setCounterPresentation`, renewed every frame with a two-frame lease: the loaded count is the seated magazine's rounds and the chamber cartridge marks the chambered round (`[WeaponCounter] bChamberCartridge`; off, the chambered round counts with the magazine). Chamberless feeds show no cartridge. The presentation wins over PAPER's chamber marker and lapses by itself when DIAMOND stops.
-
-## Pending API rework
-
-When work on DIAMOND's API starts, rework it the way ROCK's 1.0 reset did (master `AGENTS.md`, section 15):
-
-- Move the public headers into `include/DIAMOND/`, self-contained, with `kMajor`/`kMinor` in each interface header and one page per interface in `docs/api/`. Drop every SDK copy and bind other providers from their own `include/` directories.
-- Squash every earlier version and minor of each interface into exactly 2.0. Every request for a major-1 version fails closed: discovery returns a logged unsupported-version status and never a table.
-- Whatever is not carried into the squashed version is deleted with its code, tests and docs. No code or behaviour is kept to serve an older version: it is either in the new version or dead.
-- `include/DIAMOND/Configuration.h` and the `DIAMONDAPI_ReloadSettingsV1` export gain version constants as part of the rework.
-- Update `providers/DIAMOND.toml` in the API release registry (headers, `headers_ready = true`) and run `check.py`.
+- DIAMOND draws no weapon ammo counter and never touches the native one. While its reload is bound it takes slot 0 of ROCK's shared counter with Weapon 2.1 `setCounterPresentation`, renewed every frame with a two-frame lease: the loaded count is the seated magazine's rounds and the chamber cartridge marks the chambered round (`WeaponCounter.ChamberCartridge`; off, the chambered round counts with the magazine). Chamberless feeds show no cartridge. It also says `NO MAG` while a detachable magazine is out, can count the reserve in full magazines, and turns amber or red for a low or empty magazine, each by its `WeaponCounter` option. The presentation wins over PAPER's chamber marker and lapses by itself when DIAMOND stops.

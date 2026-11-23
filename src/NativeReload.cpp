@@ -397,6 +397,25 @@ bool NativeReload::worldRounds(MagazineAmmo& ammo,std::uint32_t id,std::uint32_t
     if(!saved||saved->fullForm!=full||saved->emptyForm!=empty)return false;
     rounds=saved->rounds;return true;
 }
+bool NativeReload::peekRounds(const MagazineAmmo& ammo,std::uint32_t id,std::uint32_t full,std::uint32_t empty,std::uint32_t capacity,
+    std::uint32_t& rounds,std::uint32_t& ammoForm) noexcept {
+    if(!magazineDataReady||!ammo.available)return false;
+    auto* ref=magazineRef(id,full,empty);if(!ref)return false;
+    const auto world=ammo.world();
+    const auto saved=std::lower_bound(world.begin(),world.end(),id,[](const auto& value,std::uint32_t reference){return value.reference<reference;});
+    if(saved!=world.end()&&saved->reference==id) {
+        if(saved->fullForm!=full||saved->emptyForm!=empty)return false;
+        rounds=saved->rounds;ammoForm=saved->ammoForm;return true;
+    }
+    // Untracked: its full or empty object says the rounds, as worldRounds would record them.
+    rounds=ref->GetObjectReference()->formID==full?capacity:0u;ammoForm=0;return true;
+}
+bool NativeReload::reserveRounds(std::uint32_t& rounds,std::uint32_t& perMagazine) const noexcept {
+    const auto* state=scene_&&ammo_?ammo_->find(scene_->ammoKey):nullptr;
+    if(!state||!state->ammoForm)return false;
+    rounds=reserve::count(state->ammoForm);perMagazine=scene_->profile->unitLoading?1u:scene_->capacity;
+    return perMagazine!=0;
+}
 bool NativeReload::compatibleObjectForms(std::uint32_t id,std::uint32_t& full,std::uint32_t& empty) const noexcept {
     if(!scene_)return false;full=scene_->fullForm;empty=scene_->emptyForm;
     if(!scene_->profile->unitLoading)return true;

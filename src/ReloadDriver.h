@@ -50,9 +50,13 @@ namespace diamond {
             std::uint32_t weapon,std::uint64_t generation,bool manualCycle);
         bool bound() const noexcept {return profile_!=nullptr;}
         bool chamberless() const noexcept {return chamberlessFeed_;}
+        // Loose rounds for the bound magazine and the rounds one drawn magazine takes.
+        bool reserve(std::uint32_t& rounds,std::uint32_t& perMagazine) const noexcept {return bound()&&native_.reserveRounds(rounds,perMagazine);}
+        // Detachable magazines can be out of the weapon; tube and cylinder feeds cannot.
+        bool magazineOut() const noexcept {return bound()&&!feedPresent();}
         WeaponAmmo ammo() const noexcept {
             const bool present=feedPresent();
-            return {profile_&&present?lastCount_-(chambered_&&lastCount_?1u:0u):0u,chambered_,present,profile_!=nullptr};
+            return {profile_&&present?lastCount_-(chambered_&&lastCount_?1u:0u):0u,chambered_,present,profile_!=nullptr,native_.capacity()};
         }
     private:
         bool unitLoading() const noexcept {return profile_&&profile_->unitLoading;}

@@ -1,5 +1,6 @@
 #include "PCH.h"
 #include "Runtime.h"
+#include "Configuration.h"
 #include "NativeMagazineHUD.h"
 #include <Windows.h>
 #include <ShlObj_core.h>
@@ -46,8 +47,32 @@ namespace {
         catch(...){OutputDebugStringA("DIAMOND lifecycle failed\n");}
     }
 }
-extern "C" __declspec(dllexport) bool DIAMONDAPI_ReloadSettingsV1() noexcept {
-    return runtime().reloadSettings();
+namespace {
+using ConfigStatus=diamond::configuration::Status;
+ConfigStatus setConfiguration(diamond::configuration::Setting id,float value,char* error,std::uint32_t capacity) noexcept {
+    if(error&&capacity)error[0]='\0';
+    try {
+        std::string message;const auto status=diamond::Configuration::instance().setValue(id,value,message);
+        if(error&&capacity) {
+            const auto count=(std::min)(message.size(),std::size_t{capacity-1});
+            std::copy_n(message.data(),count,error);error[count]='\0';
+        }
+        return status;
+    }catch(...){return ConfigStatus::InternalError;}
+}
+}
+extern "C" __declspec(dllexport) const diamond::configuration::Api* DIAMOND_GetConfiguration(
+    std::uint32_t major,std::uint32_t minor,std::uint32_t size) noexcept {
+    namespace config=diamond::configuration;
+    if(major!=config::kMajor||minor>config::kMinor||size<sizeof(config::Api)) {
+        // Major 1 (DIAMOND.ini and DIAMONDAPI_ReloadSettingsV1) is retired; it is refused, never served.
+        try{spdlog::warn("Configuration request refused: unsupported version {}.{} (table {} bytes); this build serves {}.{}",
+            major,minor,size,config::kMajor,config::kMinor);}catch(...){}
+        return nullptr;
+    }
+    static const config::Api table{sizeof(config::Api),config::kMajor,config::kMinor,0,
+        [](config::Snapshot* result) noexcept {return diamond::Configuration::instance().snapshot(result);},&setConfiguration};
+    return &table;
 }
 extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* f4se,F4SE::PluginInfo* info) noexcept {
     try {
@@ -67,7 +92,8 @@ extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Load(const F4SE::LoadIn
         PWSTR raw=nullptr;const auto result=SHGetKnownFolderPath(FOLDERID_Documents,KF_FLAG_DEFAULT,nullptr,&raw);
         const std::unique_ptr<wchar_t,decltype(&CoTaskMemFree)> documents(raw,&CoTaskMemFree);
         if(FAILED(result)||!documents)return false;
-        runtime().settings(std::filesystem::path(documents.get())/"My Games/Fallout4VR/Mods_Config/DIAMOND/DIAMOND.ini");
+        if(!diamond::Configuration::instance().initialize(std::filesystem::path(documents.get())/"My Games/Fallout4VR/Mods_Config/DIAMOND"))
+            spdlog::error("DIAMOND settings unavailable; the ammo pouch and counters stay off");
         runtime().load(std::filesystem::path(executable.data()).parent_path()/"Data/F4SE/Plugins/DIAMOND");
         const auto* messaging=F4SE::GetMessagingInterface();
         if(!messaging||!messaging->RegisterListener(&onMessage))return false;

@@ -1,5 +1,5 @@
 #pragma once
-#include "AmmoPouch.h"
+#include "Settings.h"
 #include <RPS_UI_Framework/Framework.h>
 #include <RPS_UI_Framework/WorldDraw.h>
 #include <optional>
@@ -10,9 +10,22 @@ inline const char* pouchHintText(PouchHint hint) noexcept {
     switch(hint) {
     case PouchHint::Ready:return "GRAB MAGAZINE";
     case PouchHint::Busy:return "Free your hand";
-    case PouchHint::Unavailable:return "No magazine available";
+    case PouchHint::Unavailable:return "No magazine left";
     case PouchHint::Paused:return "Adjusting pouch";
     default:return "Hold grab and reach in";
+    }
+}
+// Whether a pouch part shows for where the drawing hand is.
+inline bool pouchPartShows(Visibility visibility,bool inside,bool nearby) noexcept {
+    return visibility==Visibility::Always||(visibility==Visibility::Near&&(nearby||inside))||(visibility==Visibility::Inside&&inside);
+}
+// Green when a magazine is ready, amber while the hand is busy, red when none is left.
+inline std::optional<Rgb> pouchStatusColor(PouchHint hint) noexcept {
+    switch(hint) {
+    case PouchHint::Ready:return Rgb{.15f,1.f,.65f};
+    case PouchHint::Busy:return Rgb{1.f,.6f,.15f};
+    case PouchHint::Unavailable:return Rgb{1.f,.3f,.25f};
+    default:return std::nullopt;
     }
 }
 // The guide uses the very same local box and world transform as insidePouch.
@@ -24,8 +37,10 @@ inline std::array<rpsui::api::world_draw::Line,12> pouchBoundary(
         for(unsigned axis=0;axis<3;++axis)p[axis]+=config.grabHalfExtents[axis]*((i&(1u<<axis))?1.f:-1.f);
         corners[i]=transformPoint(world,p);
     }
-    const std::array<float,4> color=hint==PouchHint::Ready?std::array{.15f,1.f,.65f,.95f}:
-        hint==PouchHint::Busy?std::array{1.f,.6f,.15f,.9f}:std::array{.25f,.7f,.85f,.65f};
+    // Theme colours exist only in RPS UI's render callback; Theme draws the outline cyan.
+    const auto status=config.statusColors?pouchStatusColor(hint):std::nullopt;
+    const auto rgb=status?*status:config.indicatorColor?paletteColor(config.indicatorColor-1):paletteColor(3);
+    const std::array<float,4> color{rgb[0],rgb[1],rgb[2],status?.95f:.65f};
     std::array<rpsui::api::world_draw::Line,12> lines{};unsigned n=0;
     for(unsigned i=0;i<8;++i)for(unsigned axis=0;axis<3;++axis)if(!(i&(1u<<axis))) {
         auto& line=lines[n++];std::copy(corners[i].begin(),corners[i].end(),line.start);
@@ -56,6 +71,6 @@ inline std::optional<rpsui::api::framework::PanelPose> pouchHintPose(const Pouch
     const auto oriented=compose(base,config.indicatorRotation);
     rpsui::api::framework::PanelPose pose;std::copy(position.begin(),position.end(),pose.center);
     std::copy_n(oriented.rotate,3,pose.right);std::copy_n(oriented.rotate+3,3,pose.up);std::copy_n(oriented.rotate+6,3,pose.front);
-    pose.physicalWidth=18.f*world.scale;pose.physicalHeight=4.5f*world.scale;return pose;
+    pose.physicalWidth=18.f*world.scale*config.indicatorSize;pose.physicalHeight=4.5f*world.scale*config.indicatorSize;return pose;
 }
 }
