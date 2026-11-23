@@ -25,7 +25,7 @@ bool ReloadDriver::bind(const MagazineProfile& profile,const SlideBinding& bindi
         spdlog::warn("Magazine source binding failed: weapon={:08X} magazine={:06X} full={} empty={} paths='{}'/'{}'",
             binding.weaponForm,profile.record.localId,magazineSources_[0],magazineSources_[1],profile.fullPath,profile.emptyPath);return false;
     }
-    parkedMagazineCount_=0;
+    parkedMagazineCount_=0;spareWithoutBody_=false;
     if(profile.parkedMagazinePaths.size()>parkedMagazineSources_.size())return false;
     for(const auto& path:profile.parkedMagazinePaths) {
         bool absent{};const auto key=resolveSource(path,binding.weaponForm,binding.generation,sources,&absent);
@@ -138,7 +138,15 @@ Status ReloadDriver::updateMagazineCollision() {
         if(absent){request.sourceCount=magazineSources_[0]==magazineSources_[1]?1u:2u;std::copy_n(magazineSources_.begin(),request.sourceCount,request.sourceKeys);}
         for(std::size_t i=0;i<parkedMagazineCount_;++i)request.sourceKeys[request.sourceCount++]=parkedMagazineSources_[i];
         const auto sample=api_.slide.parts->getSample(api_.slide.owner,&request.sample);if(sample!=Status::Ok)return sample;
-        const auto status=api_.slide.parts->setCollisionSuppression(api_.slide.owner,kReloadWeaponSlot,&request);if(status!=Status::Ok)return status;
+        const auto status=api_.slide.parts->setCollisionSuppression(api_.slide.owner,kReloadWeaponSlot,&request);
+        // With the magazine seated only the parked spare is asked for. A spare
+        // ROCK built no collision body for (one parked away from the weapon is
+        // left out of the generated collision) has nothing to switch off.
+        if(status==Status::TargetUnavailable&&!absent){
+            if(!spareWithoutBody_)spdlog::info("Reload: parked spare magazine has no collision body; nothing to disable");
+            spareWithoutBody_=true;return Status::Ok;
+        }
+        if(status!=Status::Ok)return status;
         if(!magazineCollisionLease_)spdlog::info("Reload: installed magazine collision disabled sources={},{}; loose magazine collision retained",magazineSources_[0],magazineSources_[1]);
         magazineCollisionLease_=true;
     }else if(magazineCollisionLease_){

@@ -104,6 +104,7 @@ namespace diamond {
         std::array<std::uint64_t,2> magazineSources_{};
         std::array<std::uint64_t,14> parkedMagazineSources_{};
         std::size_t parkedMagazineCount_{};
+        bool spareWithoutBody_{}; // Logged once per binding.
         bool magazineCollisionLease_{};
         std::uint32_t lastCount_{};
         std::uint64_t lastTapSequence_{};
