@@ -1,12 +1,13 @@
 # AGENTS.md — DIAMOND
 
-DIAMOND is the FO4VR runtime for physical weapon reloads authored in Reload Maker. Before any change, read the `build-diamond-reloads` skill: it holds the reload contract shared with Reload Maker (admission and fallbacks, templates, completion, delivery). This file holds only DIAMOND's own rules.
+DIAMOND is the FO4VR runtime for physical weapon reloads authored in Reload Maker. `README.md` describes what players see and how to build it. The reload contract (admission and fallbacks, templates, completion, delivery) is shared with Reload Maker, which authors and exports the reload packs; this file holds only DIAMOND's own rules.
 
 ## Identity and paths
 
 - Build with the auto-deploying `custom-fast` preset, `Release`; DLL and PDB deploy to `F4SE\Plugins` under the mod folder set by `COPY_PLUGIN_BASE_PATH` in `CMakeUserPresets.json`.
-- Config: `Documents\My Games\Fallout4VR\Mods_Config\DIAMOND\DIAMOND.toml`, organized at startup by RPS Framework's settings store (`RPS::Settings`), which carries a `DIAMOND.ini` of earlier versions over once. DIAMOND owns the file; other mods change it only through Configuration 2.0 (`include/DIAMOND/Configuration.h`, `docs/api/Configuration.md`). DIAMOND is internal and never released, so its interfaces stay open.
-- Task scratch goes under the ignored `local/`; reusable reload procedures go in the skill and dated evidence follows workspace Docs routing. Change Reload Maker only when it is within the requested scope. Enabling DIAMOND's ESPs is the user's action.
+- Config: `Documents\My Games\Fallout4VR\Mods_Config\DIAMOND\DIAMOND.toml`, organized at startup by RPS Framework's settings store (`RPS::Settings`), which carries a `DIAMOND.ini` of earlier versions over once. DIAMOND owns the file; other mods change it only through Configuration 2.0 (`include/DIAMOND/Configuration.h`, `docs/api/Configuration.md`).
+- The build deploys only the DLL and PDB. Reload packs (the `DIAMOND_<source plugin>.esp` plugins, `F4SE/Plugins/DIAMOND/Packs`, `F4SE/Plugins/DIAMOND/Generated` and the magazine meshes) are exported by Reload Maker and installed as their own mod.
+- Task scratch goes under the ignored `local/`.
 
 ## Providers
 

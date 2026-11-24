@@ -1,0 +1,66 @@
+DIAMOND Personal Use License, version 1.0
+
+Copyright (C) 2026 Bruno Catani. All rights reserved except as granted below.
+
+"The Software" means the source code, documentation and every other file in
+this repository. "The Author" means Bruno Catani. "A Derivative" means any
+modified version of the Software, any work that contains part of it, and any
+build made from it, whether as source code or as a compiled file.
+
+1. What you may do
+
+   Free of charge, you may download, read, build, run and modify the Software,
+   and make Derivatives, for your own personal use and your own personal
+   modding.
+
+2. What you may not do without the Author's permission
+
+   Unless the Author has given you explicit written permission, you may not:
+
+   a. Release, publish, upload, distribute, share or otherwise make available
+      to other people the Software or a Derivative, in whole or in part, as
+      source code or as a compiled file. This includes, among others, Nexus
+      Mods, any other mod site, mod lists, mod packs and collections, file
+      hosts, chat servers and public or shared repositories.
+
+   b. Publish the Software or a Derivative on Nexus Mods. This is named
+      separately because it is never allowed without the Author's explicit
+      permission, whatever form the upload takes: a new mod page, an update,
+      a patch, a port, a translation or a file attached to another mod.
+
+   c. Use the Software or a Derivative commercially. This includes selling it,
+      licensing it for a fee, putting it or early access to it behind a
+      payment, subscription or donation, and using it to promote a paid
+      product or service.
+
+   d. Remove or change this license or the copyright notices in the Software.
+
+   A fork on GitHub, made with GitHub's own fork function as GitHub's Terms of
+   Service allow, is not a breach of 2a. The fork and everything in it remain
+   under this license.
+
+3. Permission
+
+   Permission is given only by the Author, explicitly and in writing. It
+   covers only what it names (which files, which version, which site) and
+   nothing beyond it. Silence, a lack of reply, or permission given to someone
+   else is not permission.
+
+4. Other people's work
+
+   The libraries and tools the Software is built with keep their own licenses.
+   This license covers only the Author's work.
+
+5. Ending
+
+   Your rights under this license end at once if you break it. You must then
+   stop using the Software and delete every copy and Derivative you have.
+
+6. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+   ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+   CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
