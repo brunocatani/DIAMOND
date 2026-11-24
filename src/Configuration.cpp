@@ -47,10 +47,6 @@ std::optional<float> valueOf(const config::Metadata& metadata,std::string_view t
     }
     }
 }
-bool validValue(const config::Metadata& metadata,float value) {
-    if(!std::isfinite(value)||value<metadata.minimum||value>metadata.maximum)return false;
-    return metadata.type==config::Type::Number||value==std::floor(value);
-}
 
 // DIAMOND.ini's keys before DIAMOND.toml, with the defaults that INI wrote.
 struct Legacy {const char* section;const char* oldKey;S id;const char* oldDefault;};
@@ -106,27 +102,31 @@ std::vector<settings::Definition> Configuration::definitions() {
     }
     return result;
 }
-Configuration::Configuration():values_(defaultValues()) {}
+Configuration::Configuration():fileValues_(defaultValues()),applied_(fileValues_) {}
 Configuration::~Configuration()=default;
 Configuration& Configuration::instance(){static Configuration value;return value;}
 bool Configuration::initialize(const std::filesystem::path& directory) {
-    std::scoped_lock lock(mutex_);
     if(store_||directory.empty())return false;
     try {
         std::filesystem::create_directories(directory);
         store_=std::make_unique<settings::Store>(
             settings::Files{directory,"DIAMOND",std::string(kFileName),{},
                 "## DIAMOND.toml - physical reload options: the ammo pouch, the magazine counter and the weapon counter\n"
-                "## Change these in game in the ROCK Family Configurator, or edit this file and restart the game.\n"
+                "## Change these in game in Mods Config FO4 VR, or edit this file and restart the game.\n"
                 "## Each option has its help above it. Values are true or false, numbers, or one of the choices its help names.\n"
                 "## When DIAMOND starts it adds new options with their defaults and rewrites its help lines (##).\n"
                 "## Your own notes are kept when they start with a single # on the lines above an option.\n",{}},
             definitions(),settings::LegacyIni{{directory/"DIAMOND.ini"},legacyKeys()});
-        (void)loadLocked(true);
+        (void)load(true);
         spdlog::info("DIAMOND configuration owner: {}",(directory/kFileName).string());return true;
     }catch(const std::exception& error){store_.reset();spdlog::error("DIAMOND configuration initialization failed: {}",error.what());return false;}
 }
-bool Configuration::loadLocked(bool startup) {
+void Configuration::reload() {
+    if(!store_)return;
+    try{(void)load(false);}
+    catch(const std::exception& error){spdlog::error("DIAMOND configuration reload failed: {}",error.what());}
+}
+bool Configuration::load(bool startup) {
     store_->load(startup);
     for(const auto& notice:store_->notices())spdlog::info("DIAMOND configuration: {}",notice);
     const auto& problems=store_->messages();
@@ -141,32 +141,35 @@ bool Configuration::loadLocked(bool startup) {
         if(const auto value=valueOf(metadata,setting->value))next[static_cast<std::size_t>(metadata.id)]=*value;
         else spdlog::warn("DIAMOND configuration: {}.{} = {} is not one of its values; using {}",metadata.table,metadata.key,setting->value,textOf(metadata,metadata.defaultValue));
     }
-    // Rotations that build no valid frame keep the last complete settings.
-    const auto built=makeConfig(next);
-    if(!revision_||next!=values_){values_=next;++revision_;mailbox_.publish(built);}
+    fileValues_=next;publish();
     return problems.empty();
 }
-config::Status Configuration::snapshot(config::Snapshot* result) const noexcept {
-    if(!result||result->size<sizeof(*result))return config::Status::InvalidArgument;
-    std::scoped_lock lock(mutex_);
-    if(!revision_)return config::Status::NotReady;
-    result->count=static_cast<std::uint32_t>(values_.size());result->revision=revision_;
-    std::copy(values_.begin(),values_.end(),result->values.begin());
-    return config::Status::Ok;
-}
-config::Status Configuration::setValue(config::Setting id,float value,std::string& error) {
-    if(static_cast<std::size_t>(id)>=config::kSettingCount)return config::Status::InvalidArgument;
-    const auto& metadata=config::metadata(id);
-    if(!validValue(metadata,value))return config::Status::InvalidArgument;
-    std::scoped_lock lock(mutex_);
-    if(!store_||!revision_)return config::Status::NotReady;
+// Builds the settings from the file's values with the previews over them and
+// hands them to the frame owner when they changed. Rotations that build no
+// valid frame keep the last complete settings.
+void Configuration::publish() {
+    auto next=fileValues_;
+    for(std::size_t i=0;i<next.size();++i)if(previews_[i])next[i]=*previews_[i];
+    if(published_&&next==applied_)return;
     try {
-        // A number within a rounding step of its default is the default.
-        const auto text=metadata.type==config::Type::Number&&std::fabs(value-metadata.defaultValue)<1.0e-4f?
-            textOf(metadata,metadata.defaultValue):textOf(metadata,value);
-        if(!store_->setValue(settings::Group::Player,metadata.table,metadata.key,text)){error=store_->error();return config::Status::IoError;}
-        (void)loadLocked(false);return config::Status::Ok;
-    }catch(const std::exception& exception){error=exception.what();return config::Status::IoError;}
+        pending_=makeConfig(next);applied_=next;published_=true;
+    }catch(const std::exception& error){spdlog::warn("DIAMOND configuration kept its last settings: {}",error.what());}
+}
+bool Configuration::setPreview(std::string_view table,std::string_view key,std::string_view text) {
+    const auto* metadata=config::find(table,key);
+    const auto value=store_&&metadata?valueOf(*metadata,text):std::nullopt;
+    if(!value){spdlog::warn("DIAMOND preview of {}.{} = '{}' ignored: no such option, or not a value of it",table,key,text);return false;}
+    previews_[static_cast<std::size_t>(metadata->id)]=*value;publish();
+    return true;
+}
+void Configuration::discardPreview(std::string_view table,std::string_view key) {
+    const auto* metadata=config::find(table,key);
+    if(!metadata||!previews_[static_cast<std::size_t>(metadata->id)])return;
+    previews_[static_cast<std::size_t>(metadata->id)].reset();publish();
+}
+void Configuration::clearPreviews() {
+    if(std::none_of(previews_.begin(),previews_.end(),[](const auto& preview){return preview.has_value();}))return;
+    previews_.fill(std::nullopt);publish();
 }
 }
 

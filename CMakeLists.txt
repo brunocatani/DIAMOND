@@ -39,7 +39,7 @@ find_package(RPSFramework CONFIG REQUIRED)
 
 add_library(DiamondProfile STATIC src/Profile.cpp src/WeaponPack.cpp src/Admission.cpp src/SlideMotion.cpp src/Magazine.cpp src/Settings.cpp src/ReloadSounds.cpp src/GrabLocations.cpp src/ContentCatalog.cpp)
 target_compile_features(DiamondProfile PUBLIC cxx_std_23)
-target_include_directories(DiamondProfile PUBLIC src include "${ROCK_INCLUDE_DIR}")
+target_include_directories(DiamondProfile PUBLIC src "${ROCK_INCLUDE_DIR}")
 target_link_libraries(DiamondProfile PRIVATE nlohmann_json::nlohmann_json)
 
 # RPS UI owns every panel's Dear ImGui context and renders it. DIAMOND's copy only
@@ -50,7 +50,7 @@ add_library(diamond_imgui STATIC "${IMGUI_DIR}/imgui.cpp" "${IMGUI_DIR}/imgui_dr
 target_include_directories(diamond_imgui PUBLIC "${IMGUI_DIR}" "${RPSUI_INCLUDE_DIR}")
 target_compile_features(diamond_imgui PUBLIC cxx_std_23)
 target_compile_definitions(diamond_imgui PUBLIC IMGUI_USER_CONFIG="RPS_UI_Framework/ImGuiBuild.h")
-# DIAMOND.toml, owned by the plugin and changed through its Configuration API.
+# DIAMOND.toml, owned by the plugin and edited in game through Mods Config FO4 VR.
 add_library(DiamondConfiguration STATIC src/Configuration.cpp)
 target_compile_features(DiamondConfiguration PUBLIC cxx_std_23)
 target_compile_options(DiamondConfiguration PRIVATE /utf-8)
@@ -62,7 +62,7 @@ target_compile_definitions(DiamondUI PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
 target_compile_options(DiamondUI PRIVATE /utf-8)
 target_link_libraries(DiamondUI PUBLIC DiamondProfile PRIVATE diamond_imgui spdlog::spdlog)
 
-add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeMagazineHUD.cpp src/NativeCasing.cpp src/NativeReserve.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/MagazinePersistence.cpp src/MagazineCounter.cpp src/exports.def)
+add_library(DIAMOND SHARED src/Plugin.cpp src/Runtime.cpp src/SlideDriver.cpp src/ReloadDriver.cpp src/NativeReload.cpp src/NativeSound.cpp src/NativeMagazineHUD.cpp src/NativeCasing.cpp src/NativeReserve.cpp src/AmmoPouch.cpp src/PouchHaptics.cpp src/MagazineHands.cpp src/MagazinePersistence.cpp src/MagazineCounter.cpp src/ModsConfigClient.cpp src/exports.def)
 target_compile_features(DIAMOND PRIVATE cxx_std_23)
 target_sources(DIAMOND PRIVATE src/LoosePresentation.cpp)
 target_compile_definitions(DIAMOND PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
@@ -75,9 +75,9 @@ target_compile_options(DIAMOND PRIVATE /W4 /permissive- /utf-8 /Zi /EHsc /extern
 target_link_options(DIAMOND PRIVATE /DEF:${CMAKE_CURRENT_SOURCE_DIR}/src/exports.def
   "$<$<CONFIG:Release>:/DEBUG:FULL;/INCREMENTAL:NO;/OPT:REF;/OPT:ICF>")
 
-# Framework builds deploy DLL/PDB only. Content is exported and built by Maker.
-# MO2 enablement remains a user action.
-option(POST_BUILD_COPY_PLUGIN "Deploy DIAMOND DLL/PDB" OFF)
+# Builds deploy the DLL, its PDB and data/mod (the Mods Config page). Reload
+# content is exported and built by Maker. MO2 enablement remains a user action.
+option(POST_BUILD_COPY_PLUGIN "Deploy DIAMOND DLL/PDB and data/mod" OFF)
 set(COPY_PLUGIN_BASE_PATH "" CACHE PATH "DIAMOND mod directory")
 if(POST_BUILD_COPY_PLUGIN)
   if(COPY_PLUGIN_BASE_PATH STREQUAL "")
@@ -87,6 +87,7 @@ if(POST_BUILD_COPY_PLUGIN)
     COMMAND ${CMAKE_COMMAND} -E make_directory "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:DIAMOND>" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_PDB_FILE:DIAMOND>" "${COPY_PLUGIN_BASE_PATH}/F4SE/Plugins/"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/data/mod" "${COPY_PLUGIN_BASE_PATH}"
     COMMENT "Deploying DIAMOND to ${COPY_PLUGIN_BASE_PATH}")
 endif()
 
@@ -194,6 +195,10 @@ target_link_libraries(DiamondPouchTests PRIVATE DiamondConfiguration)
 target_include_directories(DiamondPouchTests PRIVATE "${RPSUI_INCLUDE_DIR}")
 target_compile_options(DiamondPouchTests PRIVATE /UNDEBUG)
 add_test(NAME DiamondPouchTests COMMAND DiamondPouchTests "${CMAKE_CURRENT_BINARY_DIR}/test-output/pouch")
+add_executable(DiamondModsConfigSpecTests tests/ModsConfigSpecTests.cpp)
+target_link_libraries(DiamondModsConfigSpecTests PRIVATE DiamondProfile nlohmann_json::nlohmann_json)
+target_compile_options(DiamondModsConfigSpecTests PRIVATE /UNDEBUG /utf-8)
+add_test(NAME DiamondModsConfigSpecTests COMMAND DiamondModsConfigSpecTests "${CMAKE_CURRENT_SOURCE_DIR}/data/mod/ModsConfigFO4/Config/DIAMOND/spec.json")
 add_executable(DiamondPalmSampleTests tests/PalmSampleTests.cpp)
 target_link_libraries(DiamondPalmSampleTests PRIVATE DiamondUI)
 target_compile_options(DiamondPalmSampleTests PRIVATE /UNDEBUG)

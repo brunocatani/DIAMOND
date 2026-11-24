@@ -2,6 +2,7 @@
 #include "RockAccess.h"
 #include "Runtime.h"
 #include "Configuration.h"
+#include "ModsConfigClient.h"
 #include "LoosePresentation.h"
 #include "NativeReserve.h"
 #include "NativeMagazineHUD.h"
@@ -246,9 +247,9 @@ void ROCK_CALL Runtime::onFrame(const rock::api::core::Snapshot* snapshot,void* 
                 !runtime.pouchInside_?PouchHint::Outside:runtime.pouchFree_?PouchHint::Ready:PouchHint::Busy;
             PouchStock stock;stock.known=runtime.reload_.reserve(stock.rounds,stock.magazines);
             if(stock.known)stock.magazines=stock.rounds/stock.magazines;
-            // While the configurator is open the pouch is being adjusted: its
-            // outline and panel show as if the hand were inside.
-            const bool adjusting=snapshot->configBlocking!=0;
+            // While Mods Config shows a page of the pouch it is being placed:
+            // its outline and panel show as if the hand were inside.
+            const bool adjusting=mods_config_client::pouchPageShown();
             runtime.pouchUI_.present(pouch,runtime.pouchWorld_,hint,runtime.pouchInside_||adjusting,runtime.pouchNear_||adjusting,stock,headValid?&viewer:nullptr);
         }else runtime.pouchUI_.hide();
         const bool failed=!runtime.magazineHands_.update(*snapshot,runtime.reload_.ownsMagazineHand()?runtime.reload_.supplyHand():rock::api::Hand::None,runtime.slide_.operatingHand());

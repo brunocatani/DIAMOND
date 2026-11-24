@@ -1,6 +1,6 @@
 #pragma once
 #include "AmmoPouch.h"
-#include <DIAMOND/Configuration.h>
+#include "SettingsCatalog.h"
 #include <array>
 
 namespace diamond {

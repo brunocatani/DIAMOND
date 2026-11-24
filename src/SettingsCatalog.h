@@ -3,16 +3,12 @@
 #include <cstdint>
 #include <string_view>
 
-// DIAMOND configuration: DIAMOND.dll exports kQueryExport. DIAMOND owns
-// DIAMOND.toml in Documents\My Games\Fallout4VR\Mods_Config\DIAMOND; other mods
-// read and change its options only through this table. Major 1 (the DIAMOND.ini
-// page and its DIAMONDAPI_ReloadSettingsV1 export) is retired: the export
-// refuses it and returns null.
+// The one catalog of DIAMOND.toml's options: table, key, type, range, choices,
+// default and help. Configuration.cpp declares the file from it, and the Mods
+// Config page (data/mod/ModsConfigFO4/Config/DIAMOND/spec.json) shows every
+// option with the same range, choices and default, which
+// DiamondModsConfigSpecTests checks.
 namespace diamond::configuration {
-    inline constexpr std::uint32_t kMajor = 2;
-    inline constexpr std::uint32_t kMinor = 0;
-    inline constexpr char kQueryExport[] = "DIAMOND_GetConfiguration";
-
     // Toggle: 0 or 1. Number: minimum to maximum, moved by step. Choice: the
     // index of one of its choices; the file holds the choice's name.
     enum class Type : std::uint32_t { Toggle, Number, Choice };
@@ -28,7 +24,6 @@ namespace diamond::configuration {
         MagazineFillColors, MagazineLowPercent, MagazineSize, MagazineOpacity, MagazineHeight, MagazineHidePrompt,
         WeaponChamberCartridge, WeaponNoMagazineLabel, WeaponReserve, WeaponFillColors, WeaponLowPercent,
     };
-    enum class Status : std::uint32_t { Ok, NotReady, InvalidArgument, IoError, InternalError };
 
     // When a pouch part shows: never, while the drawing hand is inside the
     // pickup area, while it is near the pouch, or whenever the pouch shows.
@@ -207,34 +202,6 @@ namespace diamond::configuration {
         return nullptr;
     }
 
-    // values[Setting] as Type describes; revision advances with every change.
-    struct Snapshot {
-        std::uint32_t size{ sizeof(Snapshot) };
-        std::uint32_t count{};
-        std::uint64_t revision{};
-        std::array<float, 64> values{};
-    };
-
-    struct Api {
-        std::uint32_t size{ sizeof(Api) };
-        std::uint32_t major{ kMajor };
-        std::uint32_t minor{ kMinor };
-        std::uint32_t reserved{};
-        // Any thread, no file access. The caller sets result->size.
-        Status (*snapshot)(Snapshot* result) noexcept;
-        // Any thread except DIAMOND's frame callback: writes DIAMOND.toml and
-        // keeps the player's notes. The game applies it on its next frame. The
-        // error buffer is optional and NUL-terminated.
-        Status (*setValue)(Setting id, float value, char* error, std::uint32_t capacity) noexcept;
-    };
-
-    // Process-lifetime table for major 2 with minor >= minimumMinor and
-    // tableSize >= sizeof(Api); null for anything else, never a fallback.
-    using Query = const Api* (*)(std::uint32_t major, std::uint32_t minimumMinor, std::uint32_t tableSize) noexcept;
-
-    static_assert(sizeof(Snapshot) == 272);
-    static_assert(sizeof(Api) == 32);
-    static_assert(kSettingCount <= std::tuple_size_v<decltype(Snapshot::values)>);
     static_assert([] {
         for (std::size_t i = 0; i < kSettings.size(); ++i)
             if (static_cast<std::size_t>(kSettings[i].id) != i) return false;

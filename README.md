@@ -4,8 +4,6 @@
 
 > A Fallout 4 VR F4SE plugin for physical weapon reloads: take the magazine out, draw a fresh one from the pouch on your chest, push it into the weapon and work the action with your own hands.
 
-[API reference](docs/api/Configuration.md)
-
 **DIAMOND is source-available, not open source.** You may build, use and change it for yourself. You may not release it or anything made from it, on Nexus Mods or anywhere else, and you may not use it commercially, without the author's explicit permission. See [License](#license).
 
 ## Table of Contents
@@ -44,17 +42,19 @@ DIAMOND has no packaged release. This repository is its source: [build it](#buil
 - Fallout 4 VR `1.2.72.0` and [F4SEVR](https://f4se.silverlock.org/).
 - [ROCK](https://github.com/brunocatani/ROCK) 1.0 with its requirements.
 - [PAPER](https://github.com/brunocatani/PAPER) 2.0.
-- [RPS UI Framework](https://github.com/brunocatani/RPS_UI_Framework) 2.0, which draws the pouch panel and the counters and hosts DIAMOND's settings page.
+- [RPS UI Framework](https://github.com/brunocatani/RPS_UI_Framework) 2.0, which draws the pouch panel, its pickup outline and the magazine counter.
+- Recommended: [Mods Config FO4 VR](https://www.nexusmods.com/games/fallout4/mods/110945), the in-game menu with DIAMOND's settings page; without it, edit `DIAMOND.toml` by hand.
 - A reload pack for each weapon mod you want to reload by hand, and an ESL loader for Fallout 4 VR, because the packs' plugins are ESL-flagged.
 
 All three mods are required: when one is missing, or older than the one this build was made for, DIAMOND stays off and the game keeps running.
 
 ### Files
 
-The build puts the plugin into the mod folder you configure, under `Data`:
+The build puts the plugin and its Mods Config page into the mod folder you configure, under `Data`:
 
 ```text
 F4SE/Plugins/DIAMOND.dll
+ModsConfigFO4/Config/DIAMOND/spec.json
 ```
 
 Reload packs install beside it as their own mod:
@@ -94,42 +94,24 @@ My Games/Fallout4VR/Mods_Config/DIAMOND/DIAMOND.toml
 
 DIAMOND creates it with every option at its default the first time it starts, and later adds options a new version brings. Each option has its help above it, and your own `#` notes are kept. A `DIAMOND.ini` of an earlier version is carried over once.
 
-The DIAMOND page of the RPS UI settings menu (opened from RobCo PALM's Config or the RPS UI Settings holotape) edits the same options in game, with the pouch and its pickup area shown while you place them. Edits made in the file by hand apply at the next start.
+In game, [Mods Config FO4 VR](https://www.nexusmods.com/games/fallout4/mods/110945) edits the same options: hold both thumbsticks pressed in to open it, then pick **DIAMOND**. Each change shows in the game as you make it; Save writes it to the file and Discard undoes it. While the **Ammo Pouch** or **Pouch Indicator** page is shown, the pouch's pickup area and its panel show on your chest, so you can see where you place them. Edits made in the file by hand apply at the next start.
 
-| Table | What it sets |
-| --- | --- |
-| `[Pouch]` | Whether the pouch shows, and its place, turn and size on your chest |
-| `[Pouch.Pickup]` | The centre and size of the area your hand reaches into, and when its outline is drawn |
-| `[Pouch.Feedback]` | The vibration while a magazine is ready, its strength and interval |
-| `[Pouch.Indicator]` | The panel beside the pouch: when it shows, what it counts, its colours, size and place |
-| `[MagazineCounter]` | The number over a magazine: on held or also aimed-at magazines, its style, colours, size and height |
-| `[WeaponCounter]` | What DIAMOND shows on ROCK's weapon counter: the chamber cartridge, `NO MAG`, the reserve unit and the low-ammunition colours |
+| Mods Config page | Table | What it sets |
+| --- | --- | --- |
+| Ammo Pouch | `[Pouch]` | Whether the pouch shows, and its place, turn and size on your chest |
+| Ammo Pouch | `[Pouch.Pickup]` | The centre and size of the area your hand reaches into, and when its outline is drawn |
+| Ammo Pouch | `[Pouch.Feedback]` | The vibration while a magazine is ready, its strength and interval |
+| Pouch Indicator | `[Pouch.Indicator]` | The panel beside the pouch: when it shows, what it counts, its colours, size and place |
+| Magazine Counter | `[MagazineCounter]` | The number over a magazine: on held or also aimed-at magazines, its style, colours, size and height |
+| Weapon Counter | `[WeaponCounter]` | What DIAMOND shows on ROCK's weapon counter: the chamber cartridge, `NO MAG`, the reserve unit and the low-ammunition colours |
 
-The [Configuration page](docs/api/Configuration.md) and [include/DIAMOND/Configuration.h](include/DIAMOND/Configuration.h) list every option with its range, default and help.
+[src/SettingsCatalog.h](src/SettingsCatalog.h) lists every option with its range, default and help.
 
 The log is `Documents/My Games/Fallout4VR/F4SE/DIAMOND.log`. A pack DIAMOND refuses is named there with the reason. When reporting a problem, include the weapon, its mod, the magazine and the log from that game session.
 
 ## Building mods with DIAMOND
 
-DIAMOND publishes one interface, **Configuration 2.0**, which reads and changes its options. The header is [include/DIAMOND/Configuration.h](include/DIAMOND/Configuration.h). It needs only the C++ standard library, and there is nothing to link.
-
-```cpp
-#include <DIAMOND/Configuration.h>
-namespace cfg = diamond::configuration;
-
-const cfg::Api* diamond{};
-if (auto* module = GetModuleHandleW(L"DIAMOND.dll")) {
-    if (auto query = reinterpret_cast<cfg::Query>(GetProcAddress(module, cfg::kQueryExport)))
-        diamond = query(cfg::kMajor, cfg::kMinor, sizeof(cfg::Api));
-}
-```
-
-- The query returns null for anything but a matching major 2 request; major 1 is refused. If DIAMOND is not loaded or returns null, skip its options.
-- `snapshot` runs on any thread and does no file access. `setValue` writes the file, so never call it from DIAMOND's frame callback.
-- `kSettings` lists every option with its table, key, type, range, default and help. Read it rather than copying the list.
-- Change options through this interface. Never write `DIAMOND.toml` yourself.
-
-To add reloads for a weapon, author a pack in [Reload Maker](https://github.com/brunocatani/reload_maker); DIAMOND needs no change for a new weapon.
+DIAMOND publishes no interface for other mods. To add reloads for a weapon, author a pack in [Reload Maker](https://github.com/brunocatani/reload_maker); DIAMOND needs no change for a new weapon.
 
 ## Building DIAMOND from source
 
@@ -184,7 +166,7 @@ cmake --preset custom-fast
 cmake --build build-fast --config Release --target DIAMOND
 ```
 
-The build copies `DIAMOND.dll` and `.pdb` to `F4SE/Plugins` in that folder. It deploys no reload pack: packs are exported by Reload Maker.
+The build copies `DIAMOND.dll` and `.pdb` to `F4SE/Plugins` in that folder, and the contents of `data/mod` (the Mods Config page) to the folder itself. It deploys no reload pack: packs are exported by Reload Maker.
 
 DIAMOND requires each ROCK, PAPER and RPS UI interface at the minor version of the headers it was compiled against, so build against the headers of the mods you run.
 
@@ -197,21 +179,20 @@ cmake --build build-fast --config Release --target build_tests
 ctest --test-dir build-fast -C Release --output-on-failure
 ```
 
-They run the reload, slide, magazine, hand pose, sound and pack loading rules against the authored data of twelve weapons in [tests/fixtures](tests/fixtures/), and cover the pouch and the settings file. `DiamondProfileCheck` (from [tools/ProfileCheck.cpp](tools/ProfileCheck.cpp)) checks a pack's files the same way from the command line.
+They run the reload, slide, magazine, hand pose, sound and pack loading rules against the authored data of twelve weapons in [tests/fixtures](tests/fixtures/), and cover the pouch, the settings file and the Mods Config page against the option catalog. `DiamondProfileCheck` (from [tools/ProfileCheck.cpp](tools/ProfileCheck.cpp)) checks a pack's files the same way from the command line.
 
 ### Source layout
 
 | Path | Contents |
 | --- | --- |
-| [include/DIAMOND](include/DIAMOND/) | Public Configuration header |
-| [docs/api](docs/api/) | Configuration interface page |
+| [data/mod](data/mod/) | Game data the build deploys: the Mods Config page |
 | `src/Plugin.cpp`, `src/Runtime.cpp` | F4SE Query and Load, the provider connections and the frame update |
 | `src/ContentCatalog.cpp`, `src/WeaponPack.cpp`, `src/Profile.cpp`, `src/Admission.cpp` | Loading reload packs and choosing the profile that fits the equipped weapon |
 | `src/ReloadDriver.cpp`, `src/SlideDriver.cpp`, `src/SlideMotion.cpp` | The reload and the weapon's action |
 | `src/Magazine.cpp`, `src/MagazineHands.cpp`, `src/MagazinePersistence.cpp`, `src/LoosePresentation.cpp` | Magazines, how hands hold them, their saved rounds and loose weapons' state |
 | `src/AmmoPouch.cpp`, `src/PouchUI.cpp`, `src/PouchHaptics.cpp`, `src/MagazineCounter.cpp` | The pouch, its panel and vibration, and the magazine counter |
 | `src/NativeReload.cpp`, `src/NativeCasing.cpp`, `src/NativeReserve.cpp`, `src/NativeSound.cpp` | The game's own reload, casing, ammunition and sound functions |
-| `src/Configuration.cpp` | The settings file and the Configuration interface |
+| `src/SettingsCatalog.h`, `src/Configuration.cpp`, `src/ModsConfigClient.cpp` | The option catalog, the settings file with its live previews, and the client of Mods Config FO4 VR (`src/ModsConfigFO4Api.h` is Mods Config's header, copied as is) |
 | [tests](tests/) | Tests and their authored fixtures |
 
 ## License

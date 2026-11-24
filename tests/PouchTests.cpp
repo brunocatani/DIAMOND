@@ -5,8 +5,7 @@
 #include <iterator>
 #include "PouchGuide.h"
 #include "PalmSample.h"
-#include <thread>
-#include <atomic>
+#include <utility>
 using namespace diamond;
 int main(int argc,char** argv) {
     {
@@ -25,47 +24,60 @@ int main(int argc,char** argv) {
     const auto toml=directory/"DIAMOND.toml",ini=directory/"DIAMOND.ini";
     const auto read=[&](const std::filesystem::path& file){std::ifstream input(file);return std::string(std::istreambuf_iterator<char>(input),{});};
     using S=configuration::Setting;
-    const auto valueOf=[](const configuration::Snapshot& snapshot,S id){return snapshot.values[static_cast<std::size_t>(id)];};
+    const auto valueOf=[](const Configuration& owner,S id){return owner.values()[static_cast<std::size_t>(id)];};
     {
         // A DIAMOND.ini of earlier versions carries its changed values over once.
         {std::ofstream out(ini);out<<"; custom comment\n[Pouch]\nbEnabled = true\nfUpGame = -13.4\nfRotationXDegrees = 28.0\nfScale = 0.8\n"
             "[GrabArea]\nfHalfHeight = 8.0\n[Feedback]\nbHaptics = false\nbShowGrabZone = false\n[AmmoHUD]\nfOffsetOutwardGame = 6.0\n"
             "[PouchUI]\nfIndicatorRightGame = 12.9\nbIndicatorFacePlayer = false\n";}
+        Configuration unread;assert(!unread.setPreview("Pouch","Scale","1.5")); // no preview before the file is read
         Configuration migrated;assert(migrated.initialize(directory));
         assert(std::filesystem::exists(toml)&&!std::filesystem::exists(ini));
-        configuration::Snapshot snapshot;assert(migrated.snapshot(&snapshot)==configuration::Status::Ok&&snapshot.count==configuration::kSettingCount);
-        assert(valueOf(snapshot,S::PouchUp)==-13.4f&&valueOf(snapshot,S::PouchRotationX)==28&&valueOf(snapshot,S::PickupHalfHeight)==8);
-        assert(valueOf(snapshot,S::Haptics)==0&&valueOf(snapshot,S::IndicatorRight)==12.9f&&valueOf(snapshot,S::IndicatorFacePlayer)==0);
-        assert(valueOf(snapshot,S::PickupOutline)==static_cast<float>(configuration::Visibility::Never));
-        assert(valueOf(snapshot,S::PouchForward)==9.8f); // never changed: the current default
+        assert(valueOf(migrated,S::PouchUp)==-13.4f&&valueOf(migrated,S::PouchRotationX)==28&&valueOf(migrated,S::PickupHalfHeight)==8);
+        assert(valueOf(migrated,S::Haptics)==0&&valueOf(migrated,S::IndicatorRight)==12.9f&&valueOf(migrated,S::IndicatorFacePlayer)==0);
+        assert(valueOf(migrated,S::PickupOutline)==static_cast<float>(configuration::Visibility::Never));
+        assert(valueOf(migrated,S::PouchForward)==9.8f); // never changed: the current default
         const auto taken=migrated.take();assert(taken&&taken->pouch.chestLocal.translate[0]==-13.4f&&!taken->pouch.haptics&&!migrated.take());
-        // Writes go to DIAMOND.toml by name and reach the frame owner as a complete value.
-        std::string error;
-        assert(migrated.setValue(S::MagazineStyle,static_cast<float>(configuration::CounterStyle::Plain),error)==configuration::Status::Ok);
-        assert(migrated.setValue(S::IndicatorColor,3,error)==configuration::Status::Ok);
-        assert(migrated.setValue(S::PouchScale,1.5f,error)==configuration::Status::Ok);
-        assert(migrated.setValue(S::WeaponChamberCartridge,0,error)==configuration::Status::Ok);
-        assert(migrated.setValue(S::PouchScale,9,error)==configuration::Status::InvalidArgument);
-        assert(migrated.setValue(S::MagazineStyle,1.5f,error)==configuration::Status::InvalidArgument);
-        assert(migrated.setValue(S::MagazineStyle,3,error)==configuration::Status::InvalidArgument);
-        const auto next=migrated.take();
+        // Mods Config's pending values are previews over the file's values, by
+        // TOML table and key, and never write the file.
+        const auto saved=read(toml);
+        assert(migrated.setPreview("MagazineCounter","Style","Plain"));
+        assert(migrated.setPreview("Pouch.Indicator","Color","green")); // choice names ignore case
+        assert(migrated.setPreview("Pouch","Scale","1.5"));
+        assert(migrated.setPreview("WeaponCounter","ChamberCartridge","false"));
+        assert(!migrated.setPreview("Pouch","Missing","1")&&!migrated.setPreview("MagazineCounter","Style","Fancy"));
+        auto next=migrated.take();
         assert(next&&next->magazine.style==configuration::CounterStyle::Plain&&next->pouch.indicatorColor==3&&next->pouch.chestLocal.scale==1.5f&&!next->weapon.chamberCartridge);
-        const auto text=read(toml);
-        assert(text.find("Style = \"Plain\"")!=std::string::npos&&text.find("Color = \"Green\"")!=std::string::npos);
-        assert(text.find("Up = -13.4")!=std::string::npos);
+        assert(read(toml)==saved);
+        // A Discard returns that option to the file's value; the others stay previewed.
+        migrated.discardPreview("Pouch","Scale");next=migrated.take();
+        assert(next&&next->pouch.chestLocal.scale==.8f&&next->magazine.style==configuration::CounterStyle::Plain);
+        migrated.clearPreviews();next=migrated.take();
+        assert(next&&next->magazine.style==configuration::CounterStyle::Hud&&next->pouch.indicatorColor==0&&next->weapon.chamberCartridge);
+        // A Save writes the file in place; reading it again applies the saved
+        // values, and a preview still pending stays over them.
+        auto text=read(toml);
+        for(const auto& [from,to]:{std::pair<std::string,std::string>{"Style = \"Hud\"","Style = \"Plain\""},{"Scale = 0.8","Scale = 1.5"}}) {
+            const auto at=text.find(from);assert(at!=std::string::npos);text.replace(at,from.size(),to);
+        }
+        {std::ofstream out(toml);out<<text;}
+        assert(migrated.setPreview("Pouch","Up","5"));(void)migrated.take();
+        migrated.reload();next=migrated.take();
+        assert(next&&next->magazine.style==configuration::CounterStyle::Plain&&next->pouch.chestLocal.scale==1.5f&&next->pouch.chestLocal.translate[0]==5);
+        migrated.clearPreviews();assert(valueOf(migrated,S::PouchUp)==-13.4f);
+        assert(read(toml).find("Up = -13.4")!=std::string::npos);
     }
     {
         // A later start reads the same file; the player's notes stay with their option.
         auto text=read(toml);const auto at=text.find("Up = -13.4");assert(at!=std::string::npos);
         text.insert(at,"# my chest rig\n");{std::ofstream out(toml);out<<text;}
         Configuration again;assert(again.initialize(directory));
-        configuration::Snapshot snapshot;assert(again.snapshot(&snapshot)==configuration::Status::Ok);
-        assert(valueOf(snapshot,S::PouchUp)==-13.4f&&valueOf(snapshot,S::MagazineStyle)==0&&valueOf(snapshot,S::PouchScale)==1.5f);
+        assert(valueOf(again,S::PouchUp)==-13.4f&&valueOf(again,S::MagazineStyle)==0&&valueOf(again,S::PouchScale)==1.5f);
         assert(read(toml).find("# my chest rig")!=std::string::npos);
         // A choice name the file does not know keeps the default.
         {auto edited=read(toml);const auto style=edited.find("Style = \"Plain\"");edited.replace(style,16,"Style = \"Fancy\"");std::ofstream out(toml);out<<edited;}
         Configuration unknown;assert(unknown.initialize(directory));
-        assert(unknown.snapshot(&snapshot)==configuration::Status::Ok&&valueOf(snapshot,S::MagazineStyle)==static_cast<float>(configuration::CounterStyle::Hud));
+        assert(valueOf(unknown,S::MagazineStyle)==static_cast<float>(configuration::CounterStyle::Hud));
     }
     std::filesystem::remove_all(directory);std::filesystem::create_directories(directory);
     const auto config=makeConfig(defaultValues()).pouch;
@@ -108,14 +120,6 @@ int main(int argc,char** argv) {
     assert(pouchHandFree(hand));
     for(const auto flag:{3,4,5,6,7,8,10,12,13,14,22,23}){hand.flags=1|(1u<<flag);assert(!pouchHandFree(hand));}
     hand.flags=1;hand.heldBodyCount=1;assert(!pouchHandFree(hand));
-    // RPS UI's configurator thread and ROCK's frame callback are different threads.
-    // The production mailbox publishes complete values and keeps the latest.
-    SettingsMailbox mailbox;std::atomic_bool done{};
-    Config whole;whole.pouch=config;
-    std::thread producer([&]{for(int n=1;n<=1000;++n){auto value=whole;value.pouch.chestLocal.translate[0]=float(n);value.pouch.grabCenter[0]=float(-n);mailbox.publish(value);}done=true;});
-    int last=0;
-    while(!done.load()){if(const auto value=mailbox.take()){assert(value->pouch.chestLocal.translate[0]==-value->pouch.grabCenter[0]);last=static_cast<int>(value->pouch.chestLocal.translate[0]);}std::this_thread::yield();}
-    producer.join();if(const auto value=mailbox.take())last=static_cast<int>(value->pouch.chestLocal.translate[0]);assert(last==1000&&!mailbox.take());
     const auto lines=pouchBoundary(config,pouch,PouchHint::Ready);
     assert(lines.size()==12);
     for(const auto& line:lines)for(const auto* endpoint:{line.start,line.end}) {

@@ -1,0 +1,619 @@
+{
+  "minSchemaVersion": 1,
+  "modName": "DIAMOND",
+  "displayName": "DIAMOND",
+  "help": "Physical weapon reloads: the ammo pouch on your chest, the magazine counter and what DIAMOND shows on ROCK's weapon counter.",
+  "category": "VR",
+  "specVersion": 1,
+  "f4sePluginRequirements": ["DIAMOND"],
+  "files": {
+    "config": { "format": "toml", "root": "myGames", "path": "Mods_Config/DIAMOND/DIAMOND.toml" }
+  },
+  "defaultFile": "config",
+  "applies": "live",
+  "content": [
+    {
+      "type": "section",
+      "text": "About",
+      "content": [
+        {
+          "type": "text",
+          "text": "DIAMOND makes reloads physical: take the magazine out, draw a fresh one from the pouch on your chest, push it into the weapon and work the action with your own hands. Weapons need a reload pack made in Reload Maker."
+        },
+        {
+          "type": "text",
+          "text": "While the Ammo Pouch or Pouch Indicator page is shown, the pouch's pickup area and its panel show on your chest, so you can see where you place them. Every change shows in the game as you make it, before Save."
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "pageDisplayName": "Ammo Pouch",
+      "id": "pouch",
+      "help": "The pouch on your chest: its place, turn and size, the area your hand reaches into, and its vibration.",
+      "content": [
+        {
+          "type": "section",
+          "text": "Pouch",
+          "content": [
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "text": "Show the Ammo Pouch",
+              "help": "The ammo pouch on your chest. Reach into it with a free hand and grab to draw a magazine for the weapon you are reloading.",
+              "default": true,
+              "storage": { "path": ["Pouch", "Enabled"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Height",
+              "help": "How high the pouch sits on your chest, in game units.",
+              "default": 6.7656,
+              "valueOptions": { "min": -80.0, "max": 80.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Up"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Forward / Back",
+              "help": "How far in front of your chest the pouch sits, in game units.",
+              "default": 9.8,
+              "valueOptions": { "min": -80.0, "max": 80.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Forward"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Left / Right",
+              "help": "How far to the left of your chest's centre the pouch sits, in game units.",
+              "default": 7.8844,
+              "valueOptions": { "min": -80.0, "max": 80.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Left"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Rotate X",
+              "help": "Turns the pouch around its X axis, in degrees.",
+              "default": 0.0,
+              "valueOptions": { "min": -180.0, "max": 180.0, "step": 1.0 },
+              "display": { "unit": "°" },
+              "storage": { "path": ["Pouch", "RotationX"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Rotate Y",
+              "help": "Turns the pouch around its Y axis, in degrees.",
+              "default": 0.0,
+              "valueOptions": { "min": -180.0, "max": 180.0, "step": 1.0 },
+              "display": { "unit": "°" },
+              "storage": { "path": ["Pouch", "RotationY"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Rotate Z",
+              "help": "Turns the pouch around its Z axis, in degrees.",
+              "default": 0.0,
+              "valueOptions": { "min": -180.0, "max": 180.0, "step": 1.0 },
+              "display": { "unit": "°" },
+              "storage": { "path": ["Pouch", "RotationZ"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Pouch Size",
+              "help": "The pouch's size. Its pickup area grows and shrinks with it.",
+              "default": 0.8,
+              "valueOptions": { "min": 0.1, "max": 3.0, "step": 0.05 },
+              "storage": { "path": ["Pouch", "Scale"] }
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "text": "Pickup Area",
+          "content": [
+            {
+              "type": "dropdown",
+              "valueType": "string",
+              "text": "Pickup Outline",
+              "help": "When the pickup area's box is drawn. It turns green when a magazine is ready and amber when your hand is busy.",
+              "default": "Near",
+              "valueOptions": {
+                "options": [
+                  { "value": "Never", "text": "Never" },
+                  { "value": "Inside", "text": "Inside", "help": "While your drawing hand is in the pickup area." },
+                  { "value": "Near", "text": "Near", "help": "While your drawing hand is near the pouch." },
+                  { "value": "Always", "text": "Always" }
+                ]
+              },
+              "storage": { "path": ["Pouch", "Pickup", "Outline"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Pickup Centre X",
+              "help": "Moves the pickup area along the pouch's X axis, in pouch units (game units at size 1).",
+              "default": 0.0,
+              "valueOptions": { "min": -30.0, "max": 30.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Pickup", "CenterX"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Pickup Centre Y",
+              "help": "Moves the pickup area along the pouch's Y axis, in pouch units.",
+              "default": 4.0,
+              "valueOptions": { "min": -30.0, "max": 30.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Pickup", "CenterY"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Pickup Centre Z",
+              "help": "Moves the pickup area along the pouch's Z axis, in pouch units.",
+              "default": 3.0,
+              "valueOptions": { "min": -30.0, "max": 30.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Pickup", "CenterZ"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Pickup Half Width",
+              "help": "Half the pickup area's width, in pouch units.",
+              "default": 4.0,
+              "valueOptions": { "min": 1.0, "max": 30.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Pickup", "HalfWidth"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Pickup Half Height",
+              "help": "Half the pickup area's height, in pouch units.",
+              "default": 3.0,
+              "valueOptions": { "min": 1.0, "max": 30.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Pickup", "HalfHeight"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Pickup Half Depth",
+              "help": "Half the pickup area's depth, in pouch units.",
+              "default": 3.0,
+              "valueOptions": { "min": 1.0, "max": 30.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Pickup", "HalfDepth"] }
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "text": "Vibration",
+          "content": [
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "id": "pouchHaptics",
+              "text": "Pouch Vibration",
+              "help": "Your drawing hand vibrates while it is in the pickup area and a magazine is ready.",
+              "default": true,
+              "storage": { "path": ["Pouch", "Feedback", "Haptics"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Vibration Strength",
+              "help": "How strong the pouch vibration is.",
+              "default": 0.35,
+              "valueOptions": { "min": 0.0, "max": 1.0, "step": 0.01 },
+              "enabledWhen": { "setting": "pouchHaptics", "equals": true },
+              "storage": { "path": ["Pouch", "Feedback", "HapticIntensity"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Vibration Interval",
+              "help": "Seconds between the pouch's vibration pulses.",
+              "default": 0.12,
+              "valueOptions": { "min": 0.05, "max": 1.0, "step": 0.01 },
+              "display": { "unit": "s" },
+              "enabledWhen": { "setting": "pouchHaptics", "equals": true },
+              "storage": { "path": ["Pouch", "Feedback", "HapticIntervalSeconds"] }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pageDisplayName": "Pouch Indicator",
+      "id": "pouchIndicator",
+      "help": "The panel beside the pouch: when it shows, what it says, its colours, size and place.",
+      "content": [
+        {
+          "type": "section",
+          "text": "What It Shows",
+          "content": [
+            {
+              "type": "dropdown",
+              "valueType": "string",
+              "text": "Show the Indicator",
+              "help": "When the panel beside the pouch shows.",
+              "default": "Near",
+              "valueOptions": {
+                "options": [
+                  { "value": "Never", "text": "Never" },
+                  { "value": "Inside", "text": "Inside", "help": "While your drawing hand is in the pickup area." },
+                  { "value": "Near", "text": "Near", "help": "While your drawing hand is near the pouch." },
+                  { "value": "Always", "text": "Always" }
+                ]
+              },
+              "storage": { "path": ["Pouch", "Indicator", "Show"] }
+            },
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "text": "Show What to Do",
+              "help": "The panel says what the pouch needs: reach in, grab, free your hand, or that no magazine is left.",
+              "default": true,
+              "storage": { "path": ["Pouch", "Indicator", "ShowStatus"] }
+            },
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "text": "Show Magazines Left",
+              "help": "The panel counts the full magazines your loose rounds still fill for the weapon you are reloading.",
+              "default": true,
+              "storage": { "path": ["Pouch", "Indicator", "ShowMagazines"] }
+            },
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "text": "Show Rounds Left",
+              "help": "The panel counts your loose rounds for the weapon you are reloading.",
+              "default": false,
+              "storage": { "path": ["Pouch", "Indicator", "ShowRounds"] }
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "text": "Look",
+          "content": [
+            {
+              "type": "dropdown",
+              "valueType": "string",
+              "text": "Indicator Colour",
+              "help": "The panel's colour. Theme follows the RPS UI theme.",
+              "default": "Theme",
+              "valueOptions": {
+                "options": [
+                  { "value": "Theme", "text": "Theme", "help": "Follows the RPS UI theme." },
+                  { "value": "White", "text": "White" },
+                  { "value": "Amber", "text": "Amber" },
+                  { "value": "Green", "text": "Green" },
+                  { "value": "Cyan", "text": "Cyan" },
+                  { "value": "Blue", "text": "Blue" },
+                  { "value": "Red", "text": "Red" },
+                  { "value": "Orange", "text": "Orange" },
+                  { "value": "Yellow", "text": "Yellow" },
+                  { "value": "Pink", "text": "Pink" },
+                  { "value": "Purple", "text": "Purple" }
+                ]
+              },
+              "storage": { "path": ["Pouch", "Indicator", "Color"] }
+            },
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "text": "Status Colours",
+              "help": "The panel turns green when a magazine is ready, amber while your hand is busy and red when none is left. Off keeps one colour.",
+              "default": true,
+              "storage": { "path": ["Pouch", "Indicator", "StatusColors"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Indicator Size",
+              "help": "The panel's size.",
+              "default": 1.0,
+              "valueOptions": { "min": 0.25, "max": 3.0, "step": 0.05 },
+              "storage": { "path": ["Pouch", "Indicator", "Size"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Indicator Opacity",
+              "help": "How opaque the panel is.",
+              "default": 0.8,
+              "valueOptions": { "min": 0.1, "max": 1.0, "step": 0.05 },
+              "storage": { "path": ["Pouch", "Indicator", "Opacity"] }
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "text": "Placement",
+          "content": [
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Indicator Right / Left",
+              "help": "Moves the panel right from the pickup area's centre, in game units.",
+              "default": 0.0,
+              "valueOptions": { "min": -50.0, "max": 50.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Indicator", "Right"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Indicator Up / Down",
+              "help": "Moves the panel up from the pickup area's centre, in game units.",
+              "default": 0.0,
+              "valueOptions": { "min": -50.0, "max": 50.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Indicator", "Up"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Indicator Outward",
+              "help": "Moves the panel toward you from the pickup area's centre, in game units.",
+              "default": 8.0,
+              "valueOptions": { "min": -50.0, "max": 50.0, "step": 0.1 },
+              "storage": { "path": ["Pouch", "Indicator", "Outward"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Indicator Tilt",
+              "help": "Tilts the panel around its right axis, in degrees.",
+              "default": 0.0,
+              "valueOptions": { "min": -180.0, "max": 180.0, "step": 1.0 },
+              "display": { "unit": "°" },
+              "storage": { "path": ["Pouch", "Indicator", "TiltDegrees"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Indicator Turn",
+              "help": "Turns the panel around its up axis, in degrees.",
+              "default": 0.0,
+              "valueOptions": { "min": -180.0, "max": 180.0, "step": 1.0 },
+              "display": { "unit": "°" },
+              "storage": { "path": ["Pouch", "Indicator", "TurnDegrees"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Indicator Roll",
+              "help": "Rolls the panel around its front axis, in degrees.",
+              "default": 0.0,
+              "valueOptions": { "min": -180.0, "max": 180.0, "step": 1.0 },
+              "display": { "unit": "°" },
+              "storage": { "path": ["Pouch", "Indicator", "RollDegrees"] }
+            },
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "text": "Indicator Faces You",
+              "help": "The panel turns to face you. Off keeps it fixed to the pouch.",
+              "default": true,
+              "storage": { "path": ["Pouch", "Indicator", "FacePlayer"] }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pageDisplayName": "Magazine Counter",
+      "help": "The number over a magazine of DIAMOND's: when it shows, its style, colours, size and height.",
+      "content": [
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "id": "magazineCounter",
+          "text": "Show Magazine Rounds",
+          "help": "A number above a magazine of DIAMOND's shows the rounds in it.",
+          "default": true,
+          "storage": { "path": ["MagazineCounter", "Enabled"] }
+        },
+        {
+          "type": "section",
+          "text": "Counter",
+          "enabledWhen": { "setting": "magazineCounter", "equals": true },
+          "content": [
+            {
+              "type": "dropdown",
+              "valueType": "string",
+              "text": "Show On",
+              "help": "Which magazines show their rounds.",
+              "default": "Held",
+              "valueOptions": {
+                "options": [
+                  { "value": "Held", "text": "Held", "help": "A magazine in your hand." },
+                  { "value": "HeldOrAimed", "text": "Held or Aimed At", "help": "Also a loose magazine your hand points at." }
+                ]
+              },
+              "storage": { "path": ["MagazineCounter", "ShowOn"] }
+            },
+            {
+              "type": "dropdown",
+              "valueType": "string",
+              "id": "magazineCounterStyle",
+              "text": "Counter Style",
+              "help": "How the rounds are written.",
+              "default": "Hud",
+              "valueOptions": {
+                "options": [
+                  { "value": "Plain", "text": "Plain", "help": "The rounds alone." },
+                  { "value": "Hud", "text": "HUD", "help": "The rounds over the magazine's capacity, like the game's counter." },
+                  { "value": "HudBracketed", "text": "HUD in Brackets", "help": "The HUD style inside the game's brackets." }
+                ]
+              },
+              "storage": { "path": ["MagazineCounter", "Style"] }
+            },
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "text": "Show Capacity",
+              "help": "With the Plain style: the magazine's capacity follows the rounds, as 17 /30. The HUD styles always show it.",
+              "default": true,
+              "enabledWhen": { "setting": "magazineCounterStyle", "equals": "Plain" },
+              "storage": { "path": ["MagazineCounter", "ShowCapacity"] }
+            },
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "text": "Show Caliber",
+              "help": "The name of the magazine's ammunition, such as 10mm, goes beside the number.",
+              "default": true,
+              "storage": { "path": ["MagazineCounter", "ShowCaliber"] }
+            },
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "text": "Hide the Pickup Prompt",
+              "help": "Hides the game's take prompt on a loose magazine your hand points at. Off keeps the game's prompt.",
+              "default": true,
+              "storage": { "path": ["MagazineCounter", "HidePickupPrompt"] }
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "text": "Look",
+          "enabledWhen": { "setting": "magazineCounter", "equals": true },
+          "content": [
+            {
+              "type": "dropdown",
+              "valueType": "string",
+              "text": "Counter Colour",
+              "help": "The counter's colour.",
+              "default": "White",
+              "valueOptions": {
+                "options": [
+                  { "value": "White", "text": "White" },
+                  { "value": "Amber", "text": "Amber" },
+                  { "value": "Green", "text": "Green" },
+                  { "value": "Cyan", "text": "Cyan" },
+                  { "value": "Blue", "text": "Blue" },
+                  { "value": "Red", "text": "Red" },
+                  { "value": "Orange", "text": "Orange" },
+                  { "value": "Yellow", "text": "Yellow" },
+                  { "value": "Pink", "text": "Pink" },
+                  { "value": "Purple", "text": "Purple" }
+                ]
+              },
+              "storage": { "path": ["MagazineCounter", "Color"] }
+            },
+            {
+              "type": "switcher",
+              "valueType": "bool",
+              "id": "magazineFillColors",
+              "text": "Low Ammunition Colours",
+              "help": "The counter turns amber when the magazine is low and red when it is empty.",
+              "default": true,
+              "storage": { "path": ["MagazineCounter", "FillColors"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Low At",
+              "help": "A magazine at or below this share of its capacity counts as low.",
+              "default": 25.0,
+              "valueOptions": { "min": 0.0, "max": 100.0, "step": 5.0 },
+              "display": { "unit": "%" },
+              "enabledWhen": { "setting": "magazineFillColors", "equals": true },
+              "storage": { "path": ["MagazineCounter", "LowAmmoPercent"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Counter Size",
+              "help": "The counter's width, in game units.",
+              "default": 4.5,
+              "valueOptions": { "min": 1.0, "max": 20.0, "step": 0.5 },
+              "storage": { "path": ["MagazineCounter", "Size"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Counter Opacity",
+              "help": "How opaque the counter is.",
+              "default": 0.55,
+              "valueOptions": { "min": 0.1, "max": 1.0, "step": 0.05 },
+              "storage": { "path": ["MagazineCounter", "Opacity"] }
+            },
+            {
+              "type": "slider",
+              "valueType": "float",
+              "text": "Counter Height",
+              "help": "How far above the magazine the counter floats, in game units.",
+              "default": 1.5,
+              "valueOptions": { "min": 0.0, "max": 20.0, "step": 0.5 },
+              "storage": { "path": ["MagazineCounter", "Height"] }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pageDisplayName": "Weapon Counter",
+      "help": "What DIAMOND shows on ROCK's weapon ammo counter while it reloads your weapon.",
+      "content": [
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "text": "Chamber Cartridge",
+          "help": "While DIAMOND reloads your weapon, ROCK's ammo counter shows the magazine's rounds with a cartridge for the round in the chamber. Off counts the chambered round with the magazine.",
+          "default": true,
+          "storage": { "path": ["WeaponCounter", "ChamberCartridge"] }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "text": "Say When the Magazine Is Out",
+          "help": "While the magazine is out of the weapon, the counter says NO MAG instead of the caliber.",
+          "default": true,
+          "storage": { "path": ["WeaponCounter", "NoMagazineLabel"] }
+        },
+        {
+          "type": "dropdown",
+          "valueType": "string",
+          "text": "Reserve Shows",
+          "help": "The counter's reserve number.",
+          "default": "Rounds",
+          "valueOptions": {
+            "options": [
+              { "value": "Rounds", "text": "Rounds", "help": "Your loose rounds." },
+              { "value": "Magazines", "text": "Magazines", "help": "The full magazines your loose rounds fill." }
+            ]
+          },
+          "storage": { "path": ["WeaponCounter", "Reserve"] }
+        },
+        {
+          "type": "switcher",
+          "valueType": "bool",
+          "id": "weaponFillColors",
+          "text": "Low Ammunition Colours",
+          "help": "The counter turns amber when the magazine is low and red when it is empty.",
+          "default": true,
+          "storage": { "path": ["WeaponCounter", "FillColors"] }
+        },
+        {
+          "type": "slider",
+          "valueType": "float",
+          "text": "Low At",
+          "help": "A magazine at or below this share of its capacity counts as low.",
+          "default": 25.0,
+          "valueOptions": { "min": 0.0, "max": 100.0, "step": 5.0 },
+          "display": { "unit": "%" },
+          "enabledWhen": { "setting": "weaponFillColors", "equals": true },
+          "storage": { "path": ["WeaponCounter", "LowAmmoPercent"] }
+        }
+      ]
+    }
+  ]
+}

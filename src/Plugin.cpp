@@ -1,6 +1,7 @@
 #include "PCH.h"
 #include "Runtime.h"
 #include "Configuration.h"
+#include "ModsConfigClient.h"
 #include "NativeMagazineHUD.h"
 #include <Windows.h>
 #include <ShlObj_core.h>
@@ -26,6 +27,8 @@ namespace {
         if(!message)return;
         try {
             switch(message->type){
+            case F4SE::MessagingInterface::kPostLoad:
+                diamond::mods_config_client::connect();break;
             case F4SE::MessagingInterface::kPostPostLoad:
                 if(!runtime().connect())spdlog::info("Providers not ready; will retry at GameDataReady");
                 break;
@@ -46,33 +49,6 @@ namespace {
         }catch(const std::exception& error){try{spdlog::error("DIAMOND lifecycle failed: {}",error.what());}catch(...) {}}
         catch(...){OutputDebugStringA("DIAMOND lifecycle failed\n");}
     }
-}
-namespace {
-using ConfigStatus=diamond::configuration::Status;
-ConfigStatus setConfiguration(diamond::configuration::Setting id,float value,char* error,std::uint32_t capacity) noexcept {
-    if(error&&capacity)error[0]='\0';
-    try {
-        std::string message;const auto status=diamond::Configuration::instance().setValue(id,value,message);
-        if(error&&capacity) {
-            const auto count=(std::min)(message.size(),std::size_t{capacity-1});
-            std::copy_n(message.data(),count,error);error[count]='\0';
-        }
-        return status;
-    }catch(...){return ConfigStatus::InternalError;}
-}
-}
-extern "C" __declspec(dllexport) const diamond::configuration::Api* DIAMOND_GetConfiguration(
-    std::uint32_t major,std::uint32_t minor,std::uint32_t size) noexcept {
-    namespace config=diamond::configuration;
-    if(major!=config::kMajor||minor>config::kMinor||size<sizeof(config::Api)) {
-        // Major 1 (DIAMOND.ini and DIAMONDAPI_ReloadSettingsV1) is retired; it is refused, never served.
-        try{spdlog::warn("Configuration request refused: unsupported version {}.{} (table {} bytes); this build serves {}.{}",
-            major,minor,size,config::kMajor,config::kMinor);}catch(...){}
-        return nullptr;
-    }
-    static const config::Api table{sizeof(config::Api),config::kMajor,config::kMinor,0,
-        [](config::Snapshot* result) noexcept {return diamond::Configuration::instance().snapshot(result);},&setConfiguration};
-    return &table;
 }
 extern "C" __declspec(dllexport) bool F4SEAPI F4SEPlugin_Query(const F4SE::QueryInterface* f4se,F4SE::PluginInfo* info) noexcept {
     try {

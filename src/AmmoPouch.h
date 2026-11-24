@@ -1,6 +1,6 @@
 #pragma once
 #include "SlideMotion.h"
-#include <DIAMOND/Configuration.h>
+#include "SettingsCatalog.h"
 #include <memory>
 #include <ROCK/Grab.h>
 #include <algorithm>
