@@ -40,9 +40,9 @@ DIAMOND has no packaged release. This repository is its source: [build it](#buil
 ### Requirements
 
 - Fallout 4 VR `1.2.72.0` and [F4SEVR](https://f4se.silverlock.org/).
-- [ROCK](https://github.com/brunocatani/ROCK) 1.0 with its requirements.
-- [PAPER](https://github.com/brunocatani/PAPER) 2.0.
-- [RPS UI Framework](https://github.com/brunocatani/RPS_UI_Framework) 2.0, which draws the pouch panel, its pickup outline and the magazine counter.
+- [ROCK](https://github.com/brunocatani/ROCK) 1.0.4 or newer with its requirements.
+- [PAPER](https://github.com/brunocatani/PAPER) 2.0.2 or newer.
+- [RPS UI Framework](https://github.com/brunocatani/RPS_UI_Framework) 2.0.2 or newer, which draws the pouch panel, its pickup outline and the magazine counter.
 - Recommended: [Mods Config FO4 VR](https://www.nexusmods.com/games/fallout4/mods/110945), the in-game menu with DIAMOND's settings page; without it, edit `DIAMOND.toml` by hand.
 - A reload pack for each weapon mod you want to reload by hand, and an ESL loader for Fallout 4 VR, because the packs' plugins are ESL-flagged.
 
