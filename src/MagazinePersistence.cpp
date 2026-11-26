@@ -3,6 +3,9 @@
 #include "MagazineArchive.h"
 #include "LoosePresentation.h"
 #include <RE/Bethesda/Events.h>
+#include <RE/Bethesda/TESDataHandler.h>
+#include <RE/Bethesda/TESFile.h>
+#include <RE/Bethesda/TESForms.h>
 #include <spdlog/spdlog.h>
 #include <Windows.h>
 #include <cstring>
@@ -19,6 +22,10 @@ static_assert(sizeof(IdentityEvent)==16&&offsetof(IdentityEvent,oldId)==12);
 bool resolve(const F4SE::SerializationInterface& api,std::uint32_t& form) {
     if(!form)return true;const auto mapped=api.ResolveFormID(form);if(!mapped||!*mapped)return false;form=*mapped;return true;
 }
+namespace saved_forms=RPS::Runtime::SavedForms;
+using SavedFormDirectory=saved_forms::EngineFormDirectory<RE::TESDataHandler,RE::TESForm>;
+// Entries dropped on a load are named one by one up to this many.
+constexpr unsigned kDroppedLogLines=8;
 }
 struct MagazinePersistence::IdentityEvents : RE::BSTEventSink<IdentityEvent>, RE::BSTEventSink<RE::TESContainerChangedEvent> {
     using AddInventory=void(*)(RE::TESObjectREFR*,RE::TESBoundObject*,RE::BSTSmartPointer<RE::ExtraDataList>*,std::uint32_t,RE::TESObjectREFR*,const void*,RE::TESObjectREFR*);
@@ -180,7 +187,15 @@ void MagazinePersistence::save(const F4SE::SerializationInterface* api) noexcept
         auto copy=std::make_unique<MagazineAmmo>();
         {std::scoped_lock lock(instance->mutex_);instance->identities_->apply(instance->ammo_,true);*copy=instance->ammo_;}
         const auto world=copy->world();const auto weapons=copy->weapons();
-        const bool ok=magazine_archive::save(*copy,[&](auto type,auto version,const void* data,std::uint32_t bytes){return api->WriteRecord(type,version,data,bytes);});
+        auto* handler=RE::TESDataHandler::GetSingleton();
+        if(!handler){spdlog::error("Magazine ammunition save failed: no data handler");return;}
+        const SavedFormDirectory directory{*handler};
+        const auto saveForm=[&](std::uint32_t form){
+            auto saved=saved_forms::save(form,directory);
+            if(!saved)spdlog::warn("Magazine ammunition: form {:08X} names no loaded plugin; its entry is not saved",form);
+            return saved;
+        };
+        const bool ok=magazine_archive::save(*copy,[&](auto type,auto version,const void* data,std::uint32_t bytes){return api->WriteRecord(type,version,data,bytes);},saveForm);
         loose_presentation::save(*api);
         if(!ok)spdlog::error("Magazine ammunition serialization write failed");
         else spdlog::info("Saved magazine ammunition: loose={} weapons={}",world.size(),weapons.size());
@@ -191,6 +206,16 @@ void MagazinePersistence::load(const F4SE::SerializationInterface* api) noexcept
         if(!api||!instance)return;
         auto loaded=std::make_unique<MagazineAmmo>();
         loose_presentation::clear();
+        auto* handler=RE::TESDataHandler::GetSingleton();
+        if(!handler){spdlog::error("Magazine ammunition load failed: no data handler");return;}
+        const SavedFormDirectory directory{*handler};
+        unsigned dropped{};
+        const auto resolveSaved=[&](const saved_forms::SavedForm& form,std::uint32_t& formId){
+            const auto resolved=saved_forms::resolve(form,directory);
+            if(resolved||resolved.status==saved_forms::Status::None){formId=resolved.formID;return true;}
+            if(dropped++<kDroppedLogLines)spdlog::info("Magazine ammunition entry dropped: {} {:06X} {}",form.file,form.id,saved_forms::statusName(resolved.status));
+            return false;
+        };
         magazine_archive::load(*loaded,[&](auto& type,auto& revision,auto& length){
             for(unsigned n=0;n<MagazineAmmo::kWeaponLimit+64;++n) {
                 if(!api->GetNextRecordInfo(type,revision,length))return false;
@@ -199,9 +224,9 @@ void MagazinePersistence::load(const F4SE::SerializationInterface* api) noexcept
             return false;
         },
             [&](void* data,std::size_t bytes){return api->ReadRecordData(data,static_cast<std::uint32_t>(bytes));},
-            [&](std::uint32_t& form){return resolve(*api,form);});
+            [&](std::uint32_t& form){return resolve(*api,form);},resolveSaved);
         if(!loaded->available)spdlog::error("Magazine ammunition save data invalid; physical reload/supply disabled to avoid refilling unknown magazines");
-        else spdlog::info("Loaded magazine ammunition: loose={} weapons={}",loaded->world().size(),loaded->weapons().size());
+        else spdlog::info("Loaded magazine ammunition: loose={} weapons={} dropped={}",loaded->world().size(),loaded->weapons().size(),dropped);
         {std::scoped_lock lock(instance->mutex_);instance->identities_->clear();instance->ammo_=*loaded;++instance->epoch_;}
     }catch(...){if(instance){std::scoped_lock lock(instance->mutex_);instance->ammo_.available=false;++instance->epoch_;}try{spdlog::error("Magazine ammunition load failed");}catch(...) {}}
 }
