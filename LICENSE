@@ -1,66 +1,82 @@
-DIAMOND Personal Use License, version 1.0
+Personal Mod License, version 1.0
 
-Copyright (C) 2026 Bruno Catani. All rights reserved except as granted below.
+Copyright (C) 2026 Bruno Catani.
 
-"The Software" means the source code, documentation and every other file in
-this repository. "The Author" means Bruno Catani. "A Derivative" means any
-modified version of the Software, any work that contains part of it, and any
-build made from it, whether as source code or as a compiled file.
+"The Mod" means the source code, data, documentation and every other file in
+this repository, and every build made from them. "The Author" means Bruno
+Catani. "The GPL" means the GNU General Public License, version 3, as
+published by the Free Software Foundation:
+https://www.gnu.org/licenses/gpl-3.0.txt
+
+The Mod is a personal mod. The Author publishes its source for others to
+read, to build for themselves and to learn from. It is not released as a mod
+for players, and nobody supports it.
 
 1. What you may do
 
-   Free of charge, you may download, read, build, run and modify the Software,
-   and make Derivatives, for your own personal use and your own personal
-   modding.
+   You may do with the Mod everything the GPL allows, on the GPL's
+   conditions, except what section 2 forbids. That includes reading it,
+   building it, running it and changing it for yourself, and using its code
+   in your own mods as section 3 says.
 
 2. What you may not do without the Author's permission
 
-   Unless the Author has given you explicit written permission, you may not:
+   Unless the Author has given you explicit permission, you may not:
 
-   a. Release, publish, upload, distribute, share or otherwise make available
-      to other people the Software or a Derivative, in whole or in part, as
-      source code or as a compiled file. This includes, among others, Nexus
-      Mods, any other mod site, mod lists, mod packs and collections, file
-      hosts, chat servers and public or shared repositories.
+   a. Release the Mod. You may not publish, upload or otherwise offer the
+      Mod, a build or package of it, or a renamed, repackaged, ported,
+      translated or modified version of it, on Nexus Mods or any other mod
+      site, or in a mod list, collection or pack.
 
-   b. Publish the Software or a Derivative on Nexus Mods. This is named
-      separately because it is never allowed without the Author's explicit
-      permission, whatever form the upload takes: a new mod page, an update,
-      a patch, a port, a translation or a file attached to another mod.
+   b. Vendor the Mod. You may not put the Mod, a build or package of it, or
+      a version of it as described in 2a, inside your own mod, mod list,
+      collection or pack, or ship it together with one. A mod that needs the
+      Mod names it as a requirement and points to this repository.
 
-   c. Use the Software or a Derivative commercially. This includes selling it,
-      licensing it for a fee, putting it or early access to it behind a
-      payment, subscription or donation, and using it to promote a paid
-      product or service.
+   c. Remove or change this license or the copyright notices in the Mod.
 
-   d. Remove or change this license or the copyright notices in the Software.
-
-   A fork on GitHub, made with GitHub's own fork function as GitHub's Terms of
-   Service allow, is not a breach of 2a. The fork and everything in it remain
+   A fork on GitHub, made with GitHub's own fork function as GitHub's Terms
+   of Service allow, does not break 2a. The fork and everything in it stay
    under this license.
 
-3. Permission
+3. Using the code in your own mods
 
-   Permission is given only by the Author, explicitly and in writing. It
-   covers only what it names (which files, which version, which site) and
-   nothing beyond it. Silence, a lack of reply, or permission given to someone
-   else is not permission.
+   You may copy parts of the Mod's source code into a mod of your own, when
+   that mod is a different mod: one that does something of its own, not the
+   Mod under another name or with small changes. Inside your mod, those
+   parts are licensed to you under the GPL, version 3 only, and section 2
+   does not apply to them. Keep the Author's copyright notice with them and
+   say where they came from.
 
-4. Other people's work
+4. Permission
 
-   The libraries and tools the Software is built with keep their own licenses.
-   This license covers only the Author's work.
+   Permission is given only by the Author, explicitly. It covers only what
+   it names (who, which files, which use) and nothing beyond it. Silence, a
+   lack of reply, or permission given to someone else is not permission.
 
-5. Ending
+5. This is not the GPL
 
-   Your rights under this license end at once if you break it. You must then
-   stop using the Software and delete every copy and Derivative you have.
+   This license uses the GPL's terms and adds sections 2 to 4 to them. Those
+   sections are part of this license. They are not "additional terms" or
+   "further restrictions" that the GPL lets a recipient remove, and nobody
+   who receives the Mod may drop them. Where this license and the GPL
+   disagree, this license decides.
 
-6. No warranty
+6. Other people's work
 
-   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-   AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
-   ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-   CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+   The libraries, tools and third-party files the Mod uses keep their own
+   licenses. This license covers only the Author's work.
+
+7. Ending
+
+   Your rights under this license end at once if you break it.
+
+8. No warranty
+
+   You use the Mod at your own risk. THE MOD IS PROVIDED "AS IS", WITHOUT
+   WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+   WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+   OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE MOD OR THE USE
+   OR OTHER DEALINGS IN THE MOD.

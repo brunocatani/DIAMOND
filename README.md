@@ -1,10 +1,10 @@
 # DIAMOND
 
-[![License: personal use only](https://img.shields.io/badge/license-personal%20use%20only-orange.svg?style=flat-square)](LICENSE)
+[![License: personal mod](https://img.shields.io/badge/license-personal%20mod-orange.svg?style=flat-square)](LICENSE)
 
 > A Fallout 4 VR F4SE plugin for physical weapon reloads: take the magazine out, draw a fresh one from the pouch on your chest, push it into the weapon and work the action with your own hands.
 
-**DIAMOND is source-available, not open source.** You may build, use and change it for yourself. You may not release it or anything made from it, on Nexus Mods or anywhere else, and you may not use it commercially, without the author's explicit permission. See [License](#license).
+**DIAMOND is a personal mod.** It is not on Nexus Mods and will not be released there. It has no packaged release and no support: this repository is its source, and you build and use it at your own risk. You may use its code in your own mods. You may not release it, or bundle it into your own mod, mod list or pack, without the author's explicit permission. See [License](#license).
 
 ## Table of Contents
 
@@ -197,10 +197,13 @@ They run the reload, slide, magazine, hand pose, sound and pack loading rules ag
 
 ## License
 
-[DIAMOND Personal Use License](LICENSE). In short:
+[Personal Mod License](LICENSE): the GNU GPL v3's terms with two added rules. In short:
 
-- You may download, build, run and modify DIAMOND, and make things from it, for your own personal use and personal modding.
-- You may not release, publish or share DIAMOND or anything made from it, as source or as a built file, without the author's explicit written permission. Publishing it on Nexus Mods is never allowed without that permission.
-- You may not use it commercially without that permission.
+- You may read, build, run and change DIAMOND for yourself.
+- You may copy parts of its code into a different mod of your own. Those parts are then under the GNU GPL v3.
+- You may not release DIAMOND, a build of it or a renamed or repackaged version of it, on Nexus Mods or any other mod site, mod list, collection or pack, without the author's explicit permission.
+- You may not bundle it into your own mod, mod list or pack without that permission. Name it as a requirement and link to this repository.
+
+The author has given that permission to Cylon.
 
 The license text decides; this summary does not replace it. The libraries DIAMOND is built with keep their own licenses.
